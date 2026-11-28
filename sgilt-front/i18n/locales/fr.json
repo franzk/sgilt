@@ -1326,6 +1326,11 @@
         "prochaines": {
           "title": "Vos prochaines prestations",
           "empty": "Aucune prestation confirmée à venir."
+        },
+        "activite": {
+          "title": "Activité récente",
+          "empty": "Aucune activité pour le moment.",
+          "error": "Votre activité n'a pas pu être chargée. Rechargez la page pour réessayer."
         }
       }
     },

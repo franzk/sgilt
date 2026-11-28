@@ -1,8 +1,8 @@
 <!--
   Bloc condensé de l'accueil prestataire (/pro) : un titre (avec nombre éventuel), un lien vers la
-  liste complète, et au plus les 3 premières réservations de la liste reçue (dans l'ordre où la
-  page la fournit), regroupées dans une carte.
-  Phrase courte si la liste est vide.
+  liste complète, et le contenu passé en slot (quelques lignes : réservations, notifications…)
+  regroupé dans une carte, avec un séparateur entre chaque ligne.
+  Lignes squelettes pendant le chargement, phrase courte si la liste est vide.
 -->
 <template>
   <section class="pro-home-block">
@@ -26,14 +26,10 @@
       </div>
     </div>
 
-    <p v-else-if="reservations.length === 0" class="empty">{{ emptyText }}</p>
+    <p v-else-if="empty" class="empty">{{ emptyText }}</p>
 
     <div v-else class="card">
-      <ProReservationRow
-        v-for="reservation in reservations.slice(0, MAX_ITEMS)"
-        :key="reservation.id"
-        :reservation="reservation"
-      />
+      <slot />
     </div>
   </section>
 </template>
@@ -41,10 +37,6 @@
 <script setup lang="ts">
 import { ArrowRightIcon } from '@remixicons/vue/line'
 import Sk from '~/components/basics/Sk.vue'
-import ProReservationRow from '~/components/pro/ProReservationRow.vue'
-import type { ProReservationSummary } from '~/data/reservation/domain/ProReservationSummary'
-
-const MAX_ITEMS = 3
 
 defineProps<{
   title: string
@@ -52,7 +44,8 @@ defineProps<{
   count?: number
   to: string
   linkLabel: string
-  reservations: ProReservationSummary[]
+  /** Aucune ligne à afficher : la phrase emptyText remplace la carte. */
+  empty: boolean
   emptyText: string
   loading?: boolean
 }>()

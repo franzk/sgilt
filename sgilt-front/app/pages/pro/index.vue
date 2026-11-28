@@ -1,8 +1,9 @@
 <!--
   Accueil de l'espace prestataire (/pro) : salutation et tuiles de compteurs, puis trois blocs
-  condensés (3 réservations chacun, la date la plus proche d'abord) avec un lien vers la liste
+  condensés de réservations (3 chacun, la date la plus proche d'abord) avec un lien vers la liste
   complète — À contacter et À conclure vers l'onglet Réservations filtré, Vos prochaines
-  prestations vers le Calendrier.
+  prestations vers le Calendrier — et un bloc Activité récente (3 dernières notifications, lien
+  vers la page des notifications).
 -->
 <template>
   <div class="pro-home">
@@ -22,30 +23,56 @@
           :count="loading ? undefined : aContacter.length"
           to="/pro/reservations"
           :link-label="$t('pro.home.see-all')"
-          :reservations="aContacter"
+          :empty="aContacter.length === 0"
           :empty-text="$t('pro.home.blocks.a-contacter.empty')"
           :loading="loading"
-        />
+        >
+          <ProReservationRow v-for="r in aContacter.slice(0, MAX_ITEMS)" :key="r.id" :reservation="r" />
+        </ProHomeBlock>
 
         <ProHomeBlock
           :title="$t('pro.home.blocks.a-conclure.title')"
           :count="loading ? undefined : aConclure.length"
           to="/pro/reservations?filtre=a-conclure"
           :link-label="$t('pro.home.see-all')"
-          :reservations="aConclure"
+          :empty="aConclure.length === 0"
           :empty-text="$t('pro.home.blocks.a-conclure.empty')"
           :loading="loading"
-        />
+        >
+          <ProReservationRow v-for="r in aConclure.slice(0, MAX_ITEMS)" :key="r.id" :reservation="r" />
+        </ProHomeBlock>
 
         <ProHomeBlock
           :title="$t('pro.home.blocks.prochaines.title')"
           to="/pro/calendrier"
           :link-label="$t('pro.home.calendar-link')"
-          :reservations="upcoming"
+          :empty="upcoming.length === 0"
           :empty-text="$t('pro.home.blocks.prochaines.empty')"
           :loading="loading"
-        />
+        >
+          <ProReservationRow v-for="r in upcoming.slice(0, MAX_ITEMS)" :key="r.id" :reservation="r" />
+        </ProHomeBlock>
       </template>
+
+      <ProHomeBlock
+        :title="$t('pro.home.blocks.activite.title')"
+        to="/account/notifications"
+        :link-label="$t('pro.home.see-all')"
+        :empty="activity.length === 0"
+        :empty-text="
+          notificationsError
+            ? $t('pro.home.blocks.activite.error')
+            : $t('pro.home.blocks.activite.empty')
+        "
+        :loading="notificationsLoading && activity.length === 0"
+      >
+        <NotificationItem
+          v-for="n in activity"
+          :key="n.id"
+          :notification="n"
+          @click="onNotificationClick"
+        />
+      </ProHomeBlock>
     </div>
   </div>
 </template>
@@ -53,6 +80,9 @@
 <script setup lang="ts">
 import ProBoardGreeting from '~/components/pro/ProBoardGreeting.vue'
 import ProHomeBlock from '~/components/pro/ProHomeBlock.vue'
+import ProReservationRow from '~/components/pro/ProReservationRow.vue'
+import NotificationItem from '~/components/notifications/NotificationItem.vue'
+import { useNotifications } from '~/data/notification/useNotifications'
 import { useProReservations } from '~/data/reservation/useProReservations'
 import {
   fetchProReservationsToHandle,
@@ -62,6 +92,8 @@ import type { ProReservationSummary } from '~/data/reservation/domain/ProReserva
 import { ficheCoverImageRef } from '~/data/prestataire/usePrestataire'
 
 definePageMeta({ layout: 'pro' })
+
+const MAX_ITEMS = 3
 
 // ── Image de la fiche (filigrane du header) ─────────────────────────────────────
 const currentUser = useCurrentUser()
@@ -115,6 +147,23 @@ const thisMonth = computed<number>(() => {
   ).length
 })
 
+// ── Activité récente (notifications, état partagé avec la cloche) ─────────────────
+const {
+  notifications,
+  loading: notificationsLoading,
+  error: notificationsError,
+  markAsRead,
+} = useNotifications()
+
+const activity = computed(() => notifications.value.slice(0, MAX_ITEMS))
+
+// Même comportement qu'un clic dans la popin de la cloche : marquer lue, puis suivre le lien.
+function onNotificationClick(id: string): void {
+  markAsRead(id)
+  const n = notifications.value.find((n) => n.id === id)
+  if (n?.href) navigateTo(n.href)
+}
+
 const counts = computed(() => ({
   aContacter: aContacter.value.length,
   aConclure: aConclure.value.length,
@@ -129,7 +178,7 @@ const counts = computed(() => ({
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: $surface-soft;
+  background-color: $surface-white;
 
   .blocks {
     display: flex;
