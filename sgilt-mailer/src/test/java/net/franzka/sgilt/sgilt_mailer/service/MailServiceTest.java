@@ -106,6 +106,23 @@ class MailServiceTest {
             verify(mailSender).send(captor.capture());
             assertThat(captor.getValue().getSubject()).isEqualTo("Bienvenue sur Sgilt");
         }
+
+        @Test
+        void givenEventTitleWithApostrophe_whenSendMail_thenSubjectIsNotHtmlEscaped() throws MessagingException, UnsupportedEncodingException {
+            MailRequest request = new MailRequest();
+            request.setTo("recipient@example.com");
+            request.setMailType(MailType.RESERVATION_STATUS_CONFIRMED_EMAIL);
+            request.setContext(Map.of(
+                    "actorName", "Franz Ka",
+                    "eventTitle", "L'anniversaire qui déchire",
+                    "actionUrl", "https://app.sgilt.fr/app"));
+
+            ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+            mailService.sendMail(request);
+
+            verify(mailSender).send(captor.capture());
+            assertThat(captor.getValue().getSubject()).isEqualTo("Réservation confirmée pour L'anniversaire qui déchire");
+        }
     }
 
     @Nested

@@ -293,13 +293,21 @@ const details = computed(() => {
 const metaPending = computed(() => clientData?.pending.value ?? proData?.loading.value ?? false)
 const status = computed(() => reservation.value?.status ?? '')
 
+// Titre de l'onglet : côté client, le prestataire et l'événement (titre passé par la page) ; côté
+// prestataire, le client et l'événement, tous deux dans la réservation (comme le bandeau).
 useHead(
-  computed(() => ({
-    title:
-      reservation.value && props.eventTitle
-        ? `${reservation.value.prestataireName} / ${props.eventTitle}`
-        : '',
-  })),
+  computed(() => {
+    if (proReservation.value) {
+      const { clientInfo, event } = proReservation.value
+      return { title: `${clientInfo.firstName} ${clientInfo.lastName} / ${event.title}` }
+    }
+    return {
+      title:
+        reservation.value && props.eventTitle
+          ? `${reservation.value.prestataireName} / ${props.eventTitle}`
+          : '',
+    }
+  }),
 )
 
 const {

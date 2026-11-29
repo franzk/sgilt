@@ -35,7 +35,7 @@ public class MailService {
 
         templateRenderer.validate(request.getMailType(), template, context);
 
-        String subject = templateRenderer.render(template.subjectTemplate(), context, template.htmlSafeVariables());
+        String subject = templateRenderer.renderText(template.subjectTemplate(), context);
         String html = templateRenderer.render(template.htmlTemplate(), context, template.htmlSafeVariables());
 
         MimeMessage message = mailSender.createMimeMessage();

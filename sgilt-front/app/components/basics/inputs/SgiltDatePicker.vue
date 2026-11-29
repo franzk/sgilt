@@ -1,7 +1,8 @@
 <!--
   Sélecteur de date Sgilt (VueDatePicker), en champ ou en calendrier inline. En mode consultation
   (`displayOnly`), les `bookedDates` sont affichées comme une sélection multiple non modifiable,
-  avec une légende sous le calendrier.
+  avec une légende sous le calendrier ; il s'ouvre toujours sur le mois courant (sinon la lib
+  s'ouvrirait sur la dernière date réservée, sans émettre update-month-year).
 -->
 <template>
   <ClientOnly>
@@ -21,6 +22,8 @@
       }"
       :placeholder="placeholder"
       :min-date="displayOnly ? undefined : new Date()"
+      :start-date="displayOnly ? new Date() : undefined"
+      :focus-start-date="displayOnly"
       :disabled-dates="displayOnly ? disableEveryDay : undefined"
       :teleport="inline ? false : 'body'"
       :inline="inline"
@@ -168,6 +171,11 @@ $cell-border-radius: 0.5em;
 $cell-padding: 1.2rem;
 $cell-padding-small: 1rem;
 $cell-padding-fullwidth: 0.25rem;
+// Marge intérieure du menu, en deux valeurs comme --dp-menu-padding de la lib (« 6px 8px » par
+// défaut) : la valeur horizontale sert aussi au calcul de la largeur des cases en mode fullwidth.
+$menu-padding-block: 0.375rem;
+$menu-padding-inline: 0.5rem;
+$menu-border-width: 1px;
 $menu-border-radius: 1.4rem;
 $menu-box-shadow: 0 2px 8px $shadow-s;
 $menu-background: $surface-white;
@@ -196,18 +204,21 @@ $menu-background: $surface-white;
 // de .sgilt-date-picker un container de taille (container-type: inline-size)
 // — il a un width:100% explicite et non shrink-wrap (règle juste au-dessus),
 // donc pas de dépendance circulaire — puis on calcule chaque cellule en
-// unités cqw (% de CE conteneur), littéralement 100cqw / 7 colonnes.
+// unités cqw (% de CE conteneur) : 100cqw moins la marge et la bordure du menu, sur 7 colonnes.
+// La marge vient de $menu-padding-inline et pas de var(--dp-menu-padding) : la lib y met deux
+// valeurs (verticale, horizontale), ce qui rendait le calc invalide.
 .sgilt-date-picker--fullwidth {
   container-type: inline-size;
 
   .dp__theme_light {
     --dp-cell-padding: #{$cell-padding-fullwidth};
+    --dp-menu-padding: #{$menu-padding-block} #{$menu-padding-inline};
   }
 
   .dp__calendar_header_item,
   .dp__cell_inner {
     // Largeur pilotée par le conteneur réel (cqw)
-    width: calc((100cqw - 2 * var(--dp-menu-padding, 0px)) / 7);
+    width: calc((100cqw - 2 * #{$menu-padding-inline} - 2 * #{$menu-border-width}) / 7);
   }
 }
 
