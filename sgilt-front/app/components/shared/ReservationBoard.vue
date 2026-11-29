@@ -16,7 +16,11 @@
   <div
     v-else
     class="reservation-board"
-    :class="{ 'with-contact-bar': isPro && isMobile, 'with-status-bar': hasFixedStatusBar }"
+    :class="{
+      'with-contact-bar': isPro && isMobile,
+      'with-big-contact-bar': proReservation?.status === 'nouvelle' && hasFixedStatusBar,
+      'with-status-bar': hasFixedStatusBar,
+    }"
   >
     <!-- ── En-tête : le prestataire côté client, l'événement côté prestataire ─── -->
     <ReservationMeta
@@ -139,29 +143,43 @@
     </template>
   </div>
 
-  <!-- ── Client : « le prestataire m'a contacté·e » ─────────────────────────── -->
+  <!-- ── Contact déclaré : « le prestataire m'a contacté·e » / « j'ai contacté le client » ── -->
   <SgiltConfirmDialog
     v-model:open="contactedOpen"
-    :title="t('reservation.mark-contacted-dialog.title')"
-    :message="t('reservation.mark-contacted-dialog.body')"
-    :confirm-label="t('reservation.mark-contacted-dialog.confirm')"
-    :cancel-label="t('reservation.mark-contacted-dialog.cancel')"
-    :confirm-loading="clientData?.declaringContacted.value"
+    :title="t(`${dialogPrefix}.mark-contacted-dialog.title`)"
+    :message="t(`${dialogPrefix}.mark-contacted-dialog.body`)"
+    :confirm-label="t(`${dialogPrefix}.mark-contacted-dialog.confirm`)"
+    :cancel-label="t(`${dialogPrefix}.mark-contacted-dialog.cancel`)"
+    :confirm-loading="roleData?.declaringContacted.value"
     max-width="400px"
     @confirm="onDeclareContacted"
   />
 
-  <!-- ── Client : « le prestataire a confirmé » ─────────────────────────────── -->
+  <!-- ── Confirmation déclarée, par le client ou par le prestataire ─────────────── -->
   <SgiltConfirmDialog
     v-model:open="confirmDialogOpen"
-    :title="t('reservation.confirm-dialog.title')"
-    :message="t('reservation.confirm-dialog.body')"
-    :confirm-label="t('reservation.confirm-dialog.confirm')"
-    :cancel-label="t('reservation.confirm-dialog.cancel')"
-    :confirm-loading="clientData?.confirming.value"
+    :title="t(`${dialogPrefix}.confirm-dialog.title`)"
+    :message="t(`${dialogPrefix}.confirm-dialog.body`)"
+    :confirm-label="t(`${dialogPrefix}.confirm-dialog.confirm`)"
+    :cancel-label="t(`${dialogPrefix}.confirm-dialog.cancel`)"
+    :confirm-loading="roleData?.confirming.value"
     max-width="400px"
     @confirm="onConfirm"
   />
+
+  <!-- ── Étape déjà franchie par l'autre partie, ou échec technique ──────────────── -->
+  <SgiltDialog
+    v-model:open="statusStepErrorOpen"
+    :title="statusStepFailure ? t(`reservation.status-step-error.${statusStepFailure}.title`) : ''"
+    max-width="400px"
+  >
+    <div class="status-step-error">
+      <p v-if="statusStepFailure" class="message">
+        {{ t(`reservation.status-step-error.${statusStepFailure}.message`) }}
+      </p>
+      <SgiltButton @click="statusStepFailure = null">{{ t('reservation.status-step-error.close') }}</SgiltButton>
+    </div>
+  </SgiltDialog>
 
   <!-- ── Sortie avant confirmation : annulation (client) ou refus (prestataire) ─ -->
   <SgiltConfirmDialog
@@ -199,7 +217,9 @@
 <script setup lang="ts">
 import { CloseCircleIcon, ShakeHandsIcon, UserVoiceIcon } from '@remixicons/vue/line'
 import ReservationMeta from '~/components/app/ReservationMeta.vue'
+import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
 import SgiltConfirmDialog from '~/components/basics/dialogs/SgiltConfirmDialog.vue'
+import SgiltDialog from '~/components/basics/dialogs/SgiltDialog.vue'
 import BookingContactActions from '~/components/pro/BookingContactActions.vue'
 import ProReservationCover from '~/components/pro/ProReservationCover.vue'
 import ReservationDocuments from '~/components/shared/ReservationDocuments.vue'
@@ -220,6 +240,7 @@ import { useEventContext } from '~/data/evenement/useEventContext'
 import { useProReservationDetail } from '~/data/reservation/useProReservationDetail'
 import { useReservation } from '~/data/reservation/useReservation'
 import { useReservationFeed } from '~/data/reservation/useReservationFeed'
+import { toStatusStepFailure } from '~/data/reservation/service/reservationService'
 import { buildReservationMailto } from '~/utils/reservationMailto'
 
 const props = defineProps<{
@@ -350,32 +371,24 @@ function pushSystemNote(generatedKey: string, content?: string, isPersonal = fal
 }
 
 // ── Actions de statut (au-dessus de la frise) ──────────────────────────────────
-// Client : l'étape suivante, puis annuler (avant confirmation). Prestataire : refuser (avant
-// confirmation). Après confirmation, la sortie passe par les actions spéciales.
+// Client comme prestataire : l'étape suivante (contacté, puis confirmé — le premier qui la déclare
+// fait avancer le statut), puis la sortie avant confirmation (annuler / refuser). Après
+// confirmation, la sortie passe par les actions spéciales.
 const contactedOpen = ref(false)
 const confirmDialogOpen = ref(false)
 const exitDialogOpen = ref(false)
 
+// Textes des boutons et fenêtres de l'étape suivante, propres à chaque rôle.
+const dialogPrefix = isClient ? 'reservation' : 'pro.reservation-detail'
+
 const statusActions = computed<StatusAction[]>(() => {
   const beforeConfirmation = ['nouvelle', 'en_discussion'].includes(status.value)
-  if (isPro) {
-    return beforeConfirmation
-      ? [
-          {
-            key: 'exit',
-            label: t('pro.reservation-detail.refuse-btn'),
-            icon: CloseCircleIcon,
-            kind: 'exit',
-          },
-        ]
-      : []
-  }
   return [
     ...(status.value === 'nouvelle'
       ? [
           {
             key: 'contacted',
-            label: t('reservation.mark-contacted-btn'),
+            label: t(`${dialogPrefix}.mark-contacted-btn`),
             icon: UserVoiceIcon,
             kind: 'main' as const,
           },
@@ -385,7 +398,7 @@ const statusActions = computed<StatusAction[]>(() => {
       ? [
           {
             key: 'confirm',
-            label: t('reservation.confirm-btn'),
+            label: t(`${dialogPrefix}.confirm-btn`),
             icon: ShakeHandsIcon,
             kind: 'main' as const,
           },
@@ -395,7 +408,7 @@ const statusActions = computed<StatusAction[]>(() => {
       ? [
           {
             key: 'exit',
-            label: t('reservation.cancel-btn'),
+            label: isClient ? t('reservation.cancel-btn') : t('pro.reservation-detail.refuse-btn'),
             icon: CloseCircleIcon,
             kind: 'exit' as const,
           },
@@ -419,16 +432,43 @@ function onStatusAction(key: string) {
   }
 }
 
+// Échec d'une étape (contacté, confirmé) : motif affiché dans une fenêtre, null sinon.
+const statusStepFailure = ref<'ALREADY_ADVANCED' | 'TECHNICAL' | null>(null)
+const statusStepErrorOpen = computed<boolean>({
+  get: () => statusStepFailure.value !== null,
+  set: (open) => {
+    if (!open) statusStepFailure.value = null
+  },
+})
+
+// Les données du rôle courant (l'une des deux est toujours présente).
+const roleData = clientData ?? proData
+
 async function onDeclareContacted() {
-  await clientData?.declareContacted()
-  pushSystemNote('feed.system.contacted')
+  if (roleData) await runStatusStep(roleData.declareContacted, 'feed.system.contacted')
   contactedOpen.value = false
 }
 
 async function onConfirm() {
-  await clientData?.confirm()
-  pushSystemNote('feed.system.confirmed')
+  if (roleData) await runStatusStep(roleData.confirm, 'feed.system.confirmed')
   confirmDialogOpen.value = false
+}
+
+// Déclare une étape. Le client affiche tout de suite sa note système ; le prestataire recharge le fil,
+// la note étant signée au nom de sa structure (comme pour le refus). Si l'autre partie a déjà fait
+// avancer le statut (le premier qui déclare gagne), la fiche et le fil sont rechargés et l'erreur
+// est expliquée.
+async function runStatusStep(declare: () => Promise<void>, generatedKey: string) {
+  try {
+    await declare()
+    if (clientData) pushSystemNote(generatedKey)
+    else await reloadFeed()
+  } catch (e) {
+    statusStepFailure.value = toStatusStepFailure(e)
+    if (statusStepFailure.value === 'ALREADY_ADVANCED') {
+      await Promise.all([roleData?.load(), reloadFeed()])
+    }
+  }
 }
 
 // ── Sortie avant confirmation : annulation (client) ou refus (prestataire) ────────
@@ -479,8 +519,24 @@ async function onSpecialCancel(reason: string | undefined, isPersonal: boolean) 
 @use '@/assets/styles/base' as *;
 
 $desktop: $breakpoint-desktop;
+
+// Fenêtre « étape déjà franchie / échec technique » (hors du bloc de la fiche).
+.status-step-error {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-l;
+  padding: $spacing-m $spacing-m $spacing-l;
+
+  .message {
+    margin: 0;
+    font-size: 0.95rem;
+    color: $text-primary;
+  }
+}
 // Hauteur de la barre de contact fixée en bas (prestataire, mobile) : le contenu ne passe pas dessous.
 $contact-bar-h: 12.5rem;
+// Réservation nouvelle : deux boutons de statut (contacté, refuser) au-dessus des grands boutons.
+$contact-bar-big-h: 15.5rem;
 
 .reservation-board {
   min-height: 100%;
@@ -488,6 +544,10 @@ $contact-bar-h: 12.5rem;
 
   &.with-contact-bar {
     padding-bottom: $contact-bar-h;
+
+    &.with-big-contact-bar {
+      padding-bottom: $contact-bar-big-h;
+    }
   }
 
   // ── Suivi : une colonne ; prestataire desktop : le contact à gauche ────────────

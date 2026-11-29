@@ -128,6 +128,44 @@ class ProReservationControllerTest {
     }
 
     // -------------------------------------------------------------------------
+    // markContacted
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class MarkContacted {
+
+        @Test
+        void givenOwnedReservation_whenMarkContacted_thenVerifiesOwnershipAndDelegatesToMarkContactedByPro() {
+            when(currentUserService.getId()).thenReturn(userId);
+
+            ResponseEntity<Void> response = controller.markContacted(reservationId);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            verify(reservationService).verifyProOwnershipByReservationId(reservationId, userId);
+            verify(reservationService).markContactedByPro(reservationId);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // confirm
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Confirm {
+
+        @Test
+        void givenOwnedReservation_whenConfirm_thenVerifiesOwnershipAndDelegatesToConfirmByPro() {
+            when(currentUserService.getId()).thenReturn(userId);
+
+            ResponseEntity<Void> response = controller.confirm(reservationId);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            verify(reservationService).verifyProOwnershipByReservationId(reservationId, userId);
+            verify(reservationService).confirmByPro(reservationId);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // cancelByPro
     // -------------------------------------------------------------------------
 

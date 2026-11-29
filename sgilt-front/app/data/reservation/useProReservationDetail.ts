@@ -1,5 +1,11 @@
+/**
+ * Composable — fiche d'une réservation côté prestataire : chargement du détail et actions de statut
+ * (déclarer le client contacté, confirmer, refuser, annuler après confirmation).
+ */
 import {
   fetchProReservationDetail,
+  markProReservationContacted,
+  confirmProReservation,
   refuseReservation,
   cancelReservationByPro,
 } from './service/reservationService'
@@ -30,6 +36,30 @@ export function useProReservationDetail(reservationId: string) {
     { immediate: true },
   )
 
+  const declaringContacted = ref(false)
+
+  async function declareContacted() {
+    declaringContacted.value = true
+    try {
+      await markProReservationContacted(reservationId)
+      if (reservation.value) reservation.value.status = 'en_discussion'
+    } finally {
+      declaringContacted.value = false
+    }
+  }
+
+  const confirming = ref(false)
+
+  async function confirm() {
+    confirming.value = true
+    try {
+      await confirmProReservation(reservationId)
+      if (reservation.value) reservation.value.status = 'confirmee'
+    } finally {
+      confirming.value = false
+    }
+  }
+
   async function refuse(reason: string) {
     await refuseReservation(reservationId, reason)
     if (reservation.value) reservation.value.status = 'refusee'
@@ -40,5 +70,16 @@ export function useProReservationDetail(reservationId: string) {
     if (reservation.value) reservation.value.status = 'annulee'
   }
 
-  return { reservation, loading, error, refuse, cancelByPro }
+  return {
+    reservation,
+    loading,
+    error,
+    load,
+    declaringContacted,
+    declareContacted,
+    confirming,
+    confirm,
+    refuse,
+    cancelByPro,
+  }
 }

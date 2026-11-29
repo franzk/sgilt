@@ -1,6 +1,6 @@
 {
-  "subjectTemplate": "{actorName} confirme la prise de contact pour {eventTitle}",
-  "htmlTemplate": "<p>Bonjour,</p>\n<p>{actorName} confirme avoir été contacté(e) au sujet de {eventTitle}.</p>\n<p><a href=\"{actionUrl}\">Voir la réservation</a></p>\n<p>À bientôt,</p>\n<p>L’équipe Sgilt.</p>\n",
+  "subjectTemplate": "Premier contact établi pour {eventTitle}",
+  "htmlTemplate": "<p>Bonjour,</p>\n<p>{actorName} indique que le premier contact a eu lieu pour {eventTitle}.</p>\n<p><a href=\"{actionUrl}\">Voir la réservation</a></p>\n<p>À bientôt,</p>\n<p>L’équipe Sgilt.</p>\n",
   "requiredVariables": ["actorName", "eventTitle", "actionUrl"],
   "htmlSafeVariables": []
 }

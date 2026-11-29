@@ -61,6 +61,26 @@ public class ProReservationController implements ProReservationApi {
 
     @Override
     @Transactional
+    public ResponseEntity<Void> markContacted(UUID reservationId) {
+        UUID userId = currentUserService.getId();
+        log.info("POST /pro/reservations/{}/mark-contacted", reservationId);
+        reservationService.verifyProOwnershipByReservationId(reservationId, userId);
+        reservationService.markContactedByPro(reservationId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<Void> confirm(UUID reservationId) {
+        UUID userId = currentUserService.getId();
+        log.info("POST /pro/reservations/{}/confirm", reservationId);
+        reservationService.verifyProOwnershipByReservationId(reservationId, userId);
+        reservationService.confirmByPro(reservationId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @Transactional
     public ResponseEntity<Void> refuse(UUID reservationId, RefuseReservationRequest body) {
         UUID userId = currentUserService.getId();
         log.info("POST /pro/reservations/{}/refuse", reservationId);

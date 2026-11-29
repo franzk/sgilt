@@ -12,10 +12,10 @@ public enum MailType {
     /** Mail envoyé au prestataire quand un client lui envoie une nouvelle demande de réservation. */
     RESERVATION_NEW_REQUEST_EMAIL,
 
-    /** Mail envoyé au prestataire quand le client déclare avoir été contacté (NEW → IN_DISCUSSION). */
+    /** Mail envoyé à l'autre partie quand le client ou le prestataire déclare le premier contact (NEW → IN_DISCUSSION). */
     RESERVATION_STATUS_IN_DISCUSSION_EMAIL,
 
-    /** Mail envoyé au prestataire quand le client confirme la réservation. */
+    /** Mail envoyé à l'autre partie quand le client ou le prestataire confirme la réservation. */
     RESERVATION_STATUS_CONFIRMED_EMAIL,
 
     /** Mail envoyé au client quand le prestataire refuse sa demande, avant prise de contact. */

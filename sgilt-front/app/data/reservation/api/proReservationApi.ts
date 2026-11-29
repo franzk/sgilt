@@ -23,6 +23,14 @@ export async function getProReservationDetailApi(
   return apiFetch<ProReservationDetailDto>(`/pro/reservations/${reservationId}`)
 }
 
+export async function markProReservationContactedApi(reservationId: string): Promise<void> {
+  await apiFetch(`/pro/reservations/${reservationId}/mark-contacted`, { method: 'POST' })
+}
+
+export async function confirmProReservationApi(reservationId: string): Promise<void> {
+  await apiFetch(`/pro/reservations/${reservationId}/confirm`, { method: 'POST' })
+}
+
 export async function refuseReservationApi(reservationId: string, reason: string): Promise<void> {
   await apiFetch(`/pro/reservations/${reservationId}/refuse`, {
     method: 'POST',

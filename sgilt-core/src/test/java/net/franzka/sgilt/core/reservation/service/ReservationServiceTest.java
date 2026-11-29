@@ -259,6 +259,48 @@ class ReservationServiceTest {
     }
 
     // -------------------------------------------------------------------------
+    // markContactedByPro
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class MarkContactedByPro {
+
+        @Test
+        void givenReservationNew_whenMarkContactedByPro_thenNoteSignedByProAndEventPublishedToClient() {
+            UUID reservationId = UUID.randomUUID();
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).build();
+            Reservation reservation = Reservation.builder()
+                    .id(reservationId)
+                    .status(ReservationStatus.NEW)
+                    .prestataire(prestataire)
+                    .build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            reservationService.markContactedByPro(reservationId);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.IN_DISCUSSION);
+            ArgumentCaptor<Note> note = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(note.capture());
+            assertThat(note.getValue().getPrestataire()).isEqualTo(prestataire);
+            assertThat(note.getValue().getUtilisateur()).isNull();
+            assertThat(note.getValue().getGeneratedKey()).isEqualTo("feed.system.contacted");
+            verify(reservationEventPublisher).publishStatusChangedToClient(reservation);
+            verify(reservationEventPublisher, never()).publishStatusChangedToPro(any());
+        }
+
+        @Test
+        void givenReservationAlreadyInDiscussion_whenMarkContactedByPro_thenThrowsInvalidState() {
+            UUID reservationId = UUID.randomUUID();
+            Reservation reservation = Reservation.builder().id(reservationId).status(ReservationStatus.IN_DISCUSSION).build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            assertThatThrownBy(() -> reservationService.markContactedByPro(reservationId))
+                    .isInstanceOf(InvalidStateException.class);
+            verify(reservationRepository, never()).save(any());
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // confirm
     // -------------------------------------------------------------------------
 
@@ -278,6 +320,48 @@ class ReservationServiceTest {
 
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
             verify(reservationEventPublisher).publishStatusChangedToPro(reservation);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // confirmByPro
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class ConfirmByPro {
+
+        @Test
+        void givenReservationInDiscussion_whenConfirmByPro_thenNoteSignedByProAndEventPublishedToClient() {
+            UUID reservationId = UUID.randomUUID();
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).build();
+            Reservation reservation = Reservation.builder()
+                    .id(reservationId)
+                    .status(ReservationStatus.IN_DISCUSSION)
+                    .prestataire(prestataire)
+                    .build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            reservationService.confirmByPro(reservationId);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+            ArgumentCaptor<Note> note = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(note.capture());
+            assertThat(note.getValue().getPrestataire()).isEqualTo(prestataire);
+            assertThat(note.getValue().getUtilisateur()).isNull();
+            assertThat(note.getValue().getGeneratedKey()).isEqualTo("feed.system.confirmed");
+            verify(reservationEventPublisher).publishStatusChangedToClient(reservation);
+            verify(reservationEventPublisher, never()).publishStatusChangedToPro(any());
+        }
+
+        @Test
+        void givenReservationNew_whenConfirmByPro_thenThrowsInvalidState() {
+            UUID reservationId = UUID.randomUUID();
+            Reservation reservation = Reservation.builder().id(reservationId).status(ReservationStatus.NEW).build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            assertThatThrownBy(() -> reservationService.confirmByPro(reservationId))
+                    .isInstanceOf(InvalidStateException.class);
+            verify(reservationRepository, never()).save(any());
         }
     }
 

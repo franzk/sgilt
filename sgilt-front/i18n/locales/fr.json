@@ -1073,6 +1073,17 @@
       "cancel": "Pas encore"
     },
     "mark-contacted-btn": "Le prestataire m'a contacté·e",
+    "status-step-error": {
+      "ALREADY_ADVANCED": {
+        "title": "Statut déjà mis à jour",
+        "message": "Cette étape a déjà été déclarée de l'autre côté : la réservation a été mise à jour."
+      },
+      "TECHNICAL": {
+        "title": "Une erreur est survenue",
+        "message": "Le statut n'a pas pu être mis à jour. Réessayez."
+      },
+      "close": "J'ai compris"
+    },
     "confirm-dialog": {
       "title": "Le prestataire a confirmé ?",
       "body": "Confirmez-vous que ce prestataire a validé votre réservation ?",
@@ -1169,7 +1180,7 @@
       "status": {
         "in_discussion": {
           "title": "Premier contact confirmé",
-          "body": "{actorName} confirme avoir été contacté(e) au sujet de {eventTitle}."
+          "body": "{actorName} indique que le premier contact a eu lieu pour {eventTitle}."
         },
         "confirmed": {
           "title": "C’est confirmé 🎉",
@@ -1380,6 +1391,20 @@
     },
     "reservation-detail": {
       "back": "‹ Retour",
+      "mark-contacted-btn": "J'ai contacté le client",
+      "mark-contacted-dialog": {
+        "title": "Client contacté",
+        "body": "Confirmez-vous avoir pris contact avec ce client ? La demande passera « En discussion ».",
+        "confirm": "Oui, je l'ai contacté",
+        "cancel": "Pas encore"
+      },
+      "confirm-btn": "La prestation est confirmée",
+      "confirm-dialog": {
+        "title": "Confirmer la réservation ?",
+        "body": "Confirmez-vous que la prestation est conclue avec ce client ? La réservation passera « Confirmée ».",
+        "confirm": "Oui, c'est confirmé",
+        "cancel": "Pas encore"
+      },
       "refuse-btn": "Non, je refuse cette prestation",
       "refusal-modal": {
         "title": "Refuser la demande",

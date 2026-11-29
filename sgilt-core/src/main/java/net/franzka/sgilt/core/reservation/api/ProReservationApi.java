@@ -29,6 +29,12 @@ public interface ProReservationApi {
     @GetMapping("/{reservationId}")
     ResponseEntity<ProReservationDetailDto> getDetail(@PathVariable UUID reservationId);
 
+    @PostMapping("/{reservationId}/mark-contacted")
+    ResponseEntity<Void> markContacted(@PathVariable UUID reservationId);
+
+    @PostMapping("/{reservationId}/confirm")
+    ResponseEntity<Void> confirm(@PathVariable UUID reservationId);
+
     @PostMapping("/{reservationId}/refuse")
     ResponseEntity<Void> refuse(@PathVariable UUID reservationId, @RequestBody RefuseReservationRequest body);
 
