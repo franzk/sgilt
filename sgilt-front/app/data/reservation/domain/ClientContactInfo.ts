@@ -3,7 +3,7 @@
  */
 export interface ClientContactInfo {
   firstName: string
-  lastName?: string
+  lastName: string
   phone: string
   email: string
 }

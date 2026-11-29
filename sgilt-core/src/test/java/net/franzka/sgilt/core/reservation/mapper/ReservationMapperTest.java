@@ -146,7 +146,7 @@ class ReservationMapperTest {
             ProReservationSummaryDto dto = mapper.toProReservationSummaryDto(reservation);
 
             assertThat(dto).isEqualTo(new ProReservationSummaryDto(
-                    reservationId, "Anniversaire de Paul", "Anniversaire", "cover.jpg",
+                    reservationId, "Anniversaire de Paul", "Anniversaire", "Sophie", "Leroy", "cover.jpg",
                     LocalDate.of(2027, 6, 15), "confirmee", 0));
         }
     }

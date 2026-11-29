@@ -1,7 +1,7 @@
 <!--
   Onglet « Calendrier » de l'espace prestataire (/pro/calendrier) : les réservations confirmées,
   c'est-à-dire ce à quoi le prestataire doit se préparer. Deux vues, portées par l'URL :
-  liste à plat des prestations à venir (par défaut) ou calendrier mensuel (?vue=mois), où les
+  liste des prestations à venir groupée par mois (par défaut) ou calendrier mensuel (?vue=mois), où les
   dates réservées sont sélectionnées et la liste se limite au mois affiché.
 -->
 <template>
@@ -38,20 +38,15 @@
     </div>
 
     <div class="list">
-      <template v-if="loading">
-        <ProBookingCard v-for="i in 3" :key="i" skeleton />
-      </template>
-      <p v-else-if="error" class="empty">{{ $t('pro.calendrier.error') }}</p>
-      <p v-else-if="displayed.length === 0" class="empty">
+      <p v-if="error" class="empty">{{ $t('pro.calendrier.error') }}</p>
+      <p v-else-if="!loading && displayed.length === 0" class="empty">
         {{ isMonthView ? $t('pro.calendrier.month-empty') : $t('pro.calendrier.list-empty') }}
       </p>
-      <ProBookingCard
-        v-for="(reservation, index) in displayed"
+      <ProReservationList
         v-else
-        :key="reservation.id"
-        :reservation="reservation"
-        :animation-delay="index * 60"
-        @click="navigateTo(`/pro/reservations/${reservation.id}`)"
+        :reservations="displayed"
+        :loading="loading"
+        :group-by-month="!isMonthView"
       />
     </div>
   </div>
@@ -60,7 +55,7 @@
 <script setup lang="ts">
 import { Menu2Icon, CalendarIcon } from '@remixicons/vue/line'
 import SgiltDatePicker from '~/components/basics/inputs/SgiltDatePicker.vue'
-import ProBookingCard from '~/components/pro/ProBookingCard.vue'
+import ProReservationList from '~/components/pro/ProReservationList.vue'
 import { useProReservations } from '~/data/reservation/useProReservations'
 import { fetchProConfirmedReservations } from '~/data/reservation/service/reservationService'
 import type { ProReservationSummary } from '~/data/reservation/domain/ProReservationSummary'

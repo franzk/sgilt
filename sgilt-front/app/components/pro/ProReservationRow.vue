@@ -1,11 +1,15 @@
 <!--
-  Ligne compacte d'une réservation côté prestataire (blocs de l'accueil /pro) : pavé de date
-  (jour + mois), titre de l'événement, badge de statut et chevron. Toute la ligne ouvre la fiche.
+  Ligne compacte d'une réservation côté prestataire, la même partout (blocs de l'accueil /pro,
+  ProReservationList des onglets Réservations et Calendrier) : pavé de date
+  (jour + mois), nom du client, titre de l'événement tel quel, badge de statut et chevron. Le nom
+  du client passe en premier : par défaut, les événements s'appellent « Mon événement du … ».
+  Réalisées, refusées et annulées sont grisées. Toute la ligne ouvre la fiche.
 -->
 <template>
   <NuxtLink
     :to="`/pro/reservations/${reservation.id}`"
     class="pro-reservation-row"
+    :class="reservation.statut"
     :style="{ '--status-color': statusColor }"
   >
     <div class="date">
@@ -14,6 +18,7 @@
     </div>
 
     <div class="body">
+      <span class="client">{{ clientName }}</span>
       <span class="title">{{ reservation.titre }}</span>
       <span class="status">{{ $t(`reservation.statut.${reservation.statut}`) }}</span>
     </div>
@@ -35,6 +40,10 @@ const month = computed<string>(() =>
   props.reservation.date.toLocaleDateString('fr-FR', { month: 'short' }),
 )
 
+const clientName = computed<string>(
+  () => `${props.reservation.clientFirstName} ${props.reservation.clientLastName}`,
+)
+
 const statusColor = computed<string>(() => RESERVATION_STATUS_CONFIG[props.reservation.statut].color)
 </script>
 
@@ -48,6 +57,12 @@ const statusColor = computed<string>(() => RESERVATION_STATUS_CONFIG[props.reser
   padding: $spacing-s $spacing-m;
   text-decoration: none;
   color: $text-primary;
+
+  &.realisee,
+  &.refusee,
+  &.annulee {
+    opacity: 0.5;
+  }
 
   .date {
     flex-shrink: 0;
@@ -79,18 +94,28 @@ const statusColor = computed<string>(() => RESERVATION_STATUS_CONFIG[props.reser
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.375rem;
+    gap: 0.125rem;
 
+    .client,
     .title {
       max-width: 100%;
-      font-size: 1rem;
-      font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
+    .client {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .title {
+      font-size: 0.875rem;
+      color: $text-secondary;
+    }
+
     .status {
+      margin-top: 0.25rem;
       padding: 0.1875rem 0.75rem;
       border-radius: 2rem;
       background: color-mix(in srgb, var(--status-color) 12%, $surface-white);

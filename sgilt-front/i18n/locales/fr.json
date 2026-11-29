@@ -1357,8 +1357,11 @@
       },
       "filters-empty": {
         "a-contacter": "Aucun client à contacter pour le moment.",
-        "a-conclure": "Aucune réservation à conclure pour le moment."
-      }
+        "a-conclure": "Aucune réservation à conclure pour le moment.",
+        "toutes": "Aucune prestation à venir."
+      },
+      "history-show": "Voir l'historique",
+      "history-hide": "Masquer l'historique"
     },
     "board": {
       "greeting": {
@@ -1370,13 +1373,6 @@
           "a-conclure": "À conclure",
           "ce-mois": "Ce mois-ci"
         }
-      },
-      "card": {
-        "pill": {
-          "action_requise": "ACTION REQUISE"
-        },
-        "contact-client": "Contacter le client",
-        "event-date-label": "Date de l'événement"
       }
     },
     "calendrier": {

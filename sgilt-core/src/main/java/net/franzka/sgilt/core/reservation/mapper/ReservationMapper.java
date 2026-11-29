@@ -48,12 +48,14 @@ public interface ReservationMapper {
     @Mapping(source = "status",                  target = "status")
     ActiveReservationItemDto toActiveItemDto(Reservation reservation);
 
-    @Mapping(source = "evenement.title",     target = "evenementTitre")
-    @Mapping(source = "evenement.eventType", target = "evenementType")
-    @Mapping(source = "evenement.imagePath", target = "image")
-    @Mapping(source = "date",                target = "datePrestation")
-    @Mapping(source = "status",              target = "statut")
-    @Mapping(target = "unreadNotesCount",    constant = "0")
+    @Mapping(source = "evenement.title",       target = "evenementTitre")
+    @Mapping(source = "evenement.eventType",   target = "evenementType")
+    @Mapping(source = "utilisateur.firstName", target = "clientFirstName")
+    @Mapping(source = "utilisateur.lastName",  target = "clientLastName")
+    @Mapping(source = "evenement.imagePath",   target = "image")
+    @Mapping(source = "date",                  target = "datePrestation")
+    @Mapping(source = "status",                target = "statut")
+    @Mapping(target = "unreadNotesCount",      constant = "0")
     ProReservationSummaryDto toProReservationSummaryDto(Reservation reservation);
 
     @Mapping(source = "reservation.status",                     target = "statut")

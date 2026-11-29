@@ -31,6 +31,8 @@ export function mapProReservationSummary(dto: ProReservationSummaryDto): ProRese
     id: dto.id,
     titre: dto.evenementTitre,
     eventType: dto.evenementType ?? undefined,
+    clientFirstName: dto.clientFirstName,
+    clientLastName: dto.clientLastName,
     date: new Date(dto.datePrestation),
     statut: dto.statut as ReservationStatus,
     image: dto.image ?? undefined,
@@ -59,7 +61,7 @@ function mapProReservationDetailEvent(dto: ProReservationDetailDto): EventMeta {
 function mapProReservationDetailClientInfo(dto: ProReservationDetailDto): ClientContactInfo {
   return {
     firstName: dto.clientFirstName,
-    lastName: dto.clientLastName ?? undefined,
+    lastName: dto.clientLastName,
     phone: dto.clientPhone ?? '',
     email: dto.clientEmail,
   }
