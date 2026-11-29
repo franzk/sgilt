@@ -11,45 +11,10 @@ import {
   uploadPrestataireMedia,
   submitPrestataire,
 } from './service/prestataireService'
+import { invalidateMaFiche } from './useMaFiche'
 import type { PrestataireDetail } from './domain/PrestataireDetail'
 import type { PrestataireFieldEntry, PrestataireUpdatePayload } from './dto/PrestataireUpdatePayload'
 import type { Media } from './domain/Media'
-
-/**
- * Une fiche est considérée vide quand aucun des 8 champs de contenu applicables par l'IA
- * (voir FicheIaSection) n'est renseigné — c'est la condition d'affichage du fork d'onboarding.
- */
-export function isEmptyPrestataireFiche(fiche: PrestataireDetail): boolean {
-  return (
-    !fiche.baseline &&
-    !fiche.shortDescription &&
-    fiche.offerings.length === 0 &&
-    !fiche.identity.quote &&
-    !fiche.identity.bio &&
-    !fiche.budget &&
-    fiche.testimonials.length === 0 &&
-    fiche.details.length === 0 &&
-    fiche.faq.length === 0
-  )
-}
-
-/**
- * Référence de l'image à utiliser comme visuel de la fiche hors du hero (récap « Ma page », fond de
- * l'accueil pro) : la première image des médias — une vidéo ne peut pas servir d'image de fond.
- */
-export function ficheCoverImageRef(fiche: PrestataireDetail): string | undefined {
-  return fiche.medias.find((m) => m.type === 'IMAGE')?.ref
-}
-
-/**
- * Vérifie si la fiche du prestataire connecté est actuellement vide. Appel dédié, indépendant du
- * ref partagé `prestataire` — ne l'écrase pas, pour ne pas provoquer un flash de chargement chez
- * un consommateur qui l'aurait déjà peuplé (ex. page-edition.vue).
- */
-export async function checkCurrentFicheIsEmpty(): Promise<boolean> {
-  const fiche = await fetchMaFiche()
-  return !!fiche && isEmptyPrestataireFiche(fiche)
-}
 
 const prestataire = ref<PrestataireDetail | null>(null)
 const loading = ref(false)
@@ -95,6 +60,7 @@ export function usePrestataire(slug?: string) {
     try {
       await submitPrestataire()
       prestataire.value.status = 'IN_REVIEW'
+      invalidateMaFiche()
     } catch {
       submitError.value = true
     } finally {
@@ -129,6 +95,7 @@ export function usePrestataire(slug?: string) {
     try {
       await savePrestataireField(prestataire.value.id, entry)
       lastFailedSave.value = null
+      invalidateMaFiche()
     } catch {
       saveError.value = true
       lastFailedSave.value = entry
@@ -139,6 +106,7 @@ export function usePrestataire(slug?: string) {
 
   async function saveMedias(medias: Media[]): Promise<void> {
     prestataire.value = await saveMediasUpdate(medias)
+    invalidateMaFiche()
   }
 
   async function uploadMedia(file: File): Promise<{ key: string }> {

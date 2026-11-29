@@ -27,12 +27,13 @@
 import { PencilIcon } from '@remixicons/vue/line'
 import Sk from '~/components/basics/Sk.vue'
 import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
-import { ficheCoverImageRef } from '~/data/prestataire/usePrestataire'
+import { ficheCoverImageRef } from '~/data/prestataire/ficheUtils'
+import { useMaFiche } from '~/data/prestataire/useMaFiche'
 
 definePageMeta({ layout: 'pro' })
 
 const currentUser = useCurrentUser()
-const { prestataire, loadMaFiche } = usePrestataire()
+const { fiche: prestataire, loadMaFiche } = useMaFiche()
 const { toUrl } = useImageUrl()
 
 const coverStyle = computed(() => {

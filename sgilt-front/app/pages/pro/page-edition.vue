@@ -31,7 +31,7 @@
 import PrestataireDetails from '~/components/prestataire/PrestataireDetails.vue'
 import PageEditionTabs from '~/components/prestataire/PageEditionTabs.vue'
 import FicheOnboardingFork from '~/components/prestataire/FicheOnboardingFork.vue'
-import { isEmptyPrestataireFiche } from '~/data/prestataire/usePrestataire'
+import { isEmptyPrestataireFiche } from '~/data/prestataire/ficheUtils'
 import type { DisplayMode } from '~/types/prestataire'
 
 definePageMeta({ layout: 'default' })

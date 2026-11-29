@@ -1,4 +1,4 @@
-import { checkCurrentFicheIsEmpty } from '~/data/prestataire/usePrestataire'
+import { isMaFicheEmpty } from '~/data/prestataire/useMaFiche'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Le middleware ne s'exécute que côté client (KC est client-side only)
@@ -39,7 +39,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
     if (hasRole('ADMIN')) return navigateTo('/admin')
     if (hasRole('PRO')) {
-      return navigateTo((await checkCurrentFicheIsEmpty()) ? '/pro/page-edition' : '/pro')
+      return navigateTo((await isMaFicheEmpty()) ? '/pro/page-edition' : '/pro')
     }
     return navigateTo('/app')
   }

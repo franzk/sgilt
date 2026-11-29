@@ -89,7 +89,8 @@ import {
   fetchProConfirmedReservations,
 } from '~/data/reservation/service/reservationService'
 import type { ProReservationSummary } from '~/data/reservation/domain/ProReservationSummary'
-import { ficheCoverImageRef } from '~/data/prestataire/usePrestataire'
+import { ficheCoverImageRef } from '~/data/prestataire/ficheUtils'
+import { useMaFiche } from '~/data/prestataire/useMaFiche'
 
 definePageMeta({ layout: 'pro' })
 
@@ -97,7 +98,7 @@ const MAX_ITEMS = 3
 
 // ── Image de la fiche (filigrane du header) ─────────────────────────────────────
 const currentUser = useCurrentUser()
-const { prestataire, loadMaFiche } = usePrestataire()
+const { fiche: prestataire, loadMaFiche } = useMaFiche()
 const { toUrl } = useImageUrl()
 
 watch(
