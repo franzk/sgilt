@@ -5,13 +5,15 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Interpole les variables d'un contexte dans un gabarit de mail.
- * Les valeurs sont échappées HTML par défaut, sauf celles explicitement
- * marquées comme HTML-safe dans le gabarit.
+ * Corps HTML ({@link #render}) : les valeurs sont échappées HTML par défaut, sauf celles
+ * explicitement marquées comme HTML-safe dans le gabarit. Sujet ({@link #renderText}) : texte brut,
+ * aucune valeur n'est échappée.
  */
 @Component
 @Slf4j
@@ -46,6 +48,24 @@ public class MailTemplateRenderer {
      * @return le texte avec les placeholders remplacés par les valeurs du contexte
      */
     public String render(String template, Map<String, Object> context, Set<String> htmlSafeVariables) {
+        return interpolate(template, context, variableName -> !htmlSafeVariables.contains(variableName));
+    }
+
+    /**
+     * Interpole les variables du contexte dans un gabarit de texte brut (le sujet du mail), sans
+     * échappement HTML : le sujet n'est pas interprété comme du HTML, une entité comme {@code &#39;}
+     * y serait affichée telle quelle.
+     *
+     * @param template le gabarit à interpoler
+     * @param context  le contexte de variables
+     * @return le texte avec les placeholders remplacés par les valeurs du contexte
+     */
+    public String renderText(String template, Map<String, Object> context) {
+        return interpolate(template, context, _ -> false);
+    }
+
+    // remplace chaque placeholder par la valeur du contexte, échappée HTML si escaped(variable) le demande
+    private String interpolate(String template, Map<String, Object> context, Predicate<String> escaped) {
         Matcher matcher = PLACEHOLDER_PATTERN.matcher(template);
         StringBuilder result = new StringBuilder();
         int lastEnd = 0;
@@ -54,7 +74,7 @@ public class MailTemplateRenderer {
             result.append(template, lastEnd, matcher.start());
             String variableName = matcher.group(1);
             String value = String.valueOf(context.get(variableName));
-            result.append(htmlSafeVariables.contains(variableName) ? value : escapeHtml(value));
+            result.append(escaped.test(variableName) ? escapeHtml(value) : value);
             lastEnd = matcher.end();
         }
         result.append(template, lastEnd, template.length());

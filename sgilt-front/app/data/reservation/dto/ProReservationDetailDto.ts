@@ -1,3 +1,7 @@
+/**
+ * DTO — détail d'une réservation côté prestataire : la réservation, l'événement complet et les
+ * coordonnées du client.
+ */
 export interface ProReservationDetailDto {
   id: string
   statut: string
@@ -18,7 +22,7 @@ export interface ProReservationDetailDto {
   evenementNotePartagee: string | null
   evenementLastUpdateDate: string | null
   clientFirstName: string
-  clientLastName: string | null
+  clientLastName: string
   clientPhone: string | null
   clientEmail: string
 }

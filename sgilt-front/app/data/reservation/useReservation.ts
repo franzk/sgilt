@@ -11,7 +11,9 @@ export function useReservation(reservationId: string) {
   const pending = ref(true)
   const error = ref<unknown>(null)
 
-  onMounted(async () => {
+  async function load() {
+    pending.value = true
+    error.value = null
     try {
       reservation.value = await fetchReservationMeta(reservationId)
     } catch (e) {
@@ -19,7 +21,9 @@ export function useReservation(reservationId: string) {
     } finally {
       pending.value = false
     }
-  })
+  }
+
+  onMounted(load)
 
   const cancelling = ref(false)
 
@@ -66,6 +70,7 @@ export function useReservation(reservationId: string) {
   return {
     reservation,
     pending,
+    load,
     error,
     cancelling,
     canCancel,

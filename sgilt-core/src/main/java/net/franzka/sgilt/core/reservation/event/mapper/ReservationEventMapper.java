@@ -45,8 +45,8 @@ public interface ReservationEventMapper {
 
     /**
      * Construit l'évènement générique de changement de statut à destination du client, pour toute
-     * transition déclenchée par le prestataire (refus, annulation post-confirmation — le prestataire
-     * ne pilote plus la prise de contact ni la confirmation, désormais déclarées par le client).
+     * transition déclenchée par le prestataire (prise de contact, confirmation, refus, annulation
+     * post-confirmation).
      * {@code status} est passé séparément — c'est le nouveau statut, déjà affecté à {@code reservation}
      * par l'appelant au moment de l'appel. {@code Prestataire.name} est déjà un champ unique, mappable
      * directement — contrairement à {@link #toStatusChangedEventForPro}.

@@ -1,7 +1,6 @@
 package net.franzka.sgilt.core.reservation.controller;
 
 import net.franzka.sgilt.core.reservation.dto.CancelReservationRequest;
-import net.franzka.sgilt.core.reservation.dto.ProBoardCountsDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationDetailDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.dto.RefuseReservationRequest;
@@ -58,22 +57,33 @@ class ProReservationControllerTest {
         }
     }
 
-    // -------------------------------------------------------------------------
-    // getCounts
-    // -------------------------------------------------------------------------
-
     @Nested
-    class GetCounts {
+    class GetToHandle {
 
         @Test
-        void givenCurrentUser_whenGetCounts_thenReturnsBoardCounts() {
+        void givenCurrentUser_whenGetToHandle_thenReturnsReservationsToHandle() {
             when(currentUserService.getId()).thenReturn(userId);
-            ProBoardCountsDto dto = new ProBoardCountsDto(1, 2, 3);
-            when(reservationService.getProBoardCounts(userId)).thenReturn(dto);
+            List<ProReservationSummaryDto> summaries = List.of(mock(ProReservationSummaryDto.class));
+            when(reservationService.getProReservationsToHandle(userId)).thenReturn(summaries);
 
-            ResponseEntity<ProBoardCountsDto> response = controller.getCounts();
+            ResponseEntity<List<ProReservationSummaryDto>> response = controller.getToHandle();
 
-            assertThat(response.getBody()).isEqualTo(dto);
+            assertThat(response.getBody()).isEqualTo(summaries);
+        }
+    }
+
+    @Nested
+    class GetConfirmed {
+
+        @Test
+        void givenCurrentUser_whenGetConfirmed_thenReturnsConfirmedReservations() {
+            when(currentUserService.getId()).thenReturn(userId);
+            List<ProReservationSummaryDto> summaries = List.of(mock(ProReservationSummaryDto.class));
+            when(reservationService.getProConfirmedReservations(userId)).thenReturn(summaries);
+
+            ResponseEntity<List<ProReservationSummaryDto>> response = controller.getConfirmed();
+
+            assertThat(response.getBody()).isEqualTo(summaries);
         }
     }
 
@@ -114,6 +124,44 @@ class ProReservationControllerTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
             verify(reservationService).verifyProOwnershipByReservationId(reservationId, userId);
             verify(reservationService).refuse(reservationId, body);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // markContacted
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class MarkContacted {
+
+        @Test
+        void givenOwnedReservation_whenMarkContacted_thenVerifiesOwnershipAndDelegatesToMarkContactedByPro() {
+            when(currentUserService.getId()).thenReturn(userId);
+
+            ResponseEntity<Void> response = controller.markContacted(reservationId);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            verify(reservationService).verifyProOwnershipByReservationId(reservationId, userId);
+            verify(reservationService).markContactedByPro(reservationId);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // confirm
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Confirm {
+
+        @Test
+        void givenOwnedReservation_whenConfirm_thenVerifiesOwnershipAndDelegatesToConfirmByPro() {
+            when(currentUserService.getId()).thenReturn(userId);
+
+            ResponseEntity<Void> response = controller.confirm(reservationId);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+            verify(reservationService).verifyProOwnershipByReservationId(reservationId, userId);
+            verify(reservationService).confirmByPro(reservationId);
         }
     }
 

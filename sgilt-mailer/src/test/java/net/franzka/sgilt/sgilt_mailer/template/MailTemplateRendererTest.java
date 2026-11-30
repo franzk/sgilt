@@ -54,6 +54,17 @@ class MailTemplateRendererTest {
     }
 
     @Nested
+    class RenderText {
+
+        @Test
+        void givenValueWithHtmlSpecialChars_whenRenderText_thenValueIsNotEscaped() {
+            String result = renderer.renderText("Réservation confirmée pour {eventTitle}", Map.of("eventTitle", "L'anniversaire <Tom & Léa>"));
+
+            assertThat(result).isEqualTo("Réservation confirmée pour L'anniversaire <Tom & Léa>");
+        }
+    }
+
+    @Nested
     class Validate {
 
         @Test

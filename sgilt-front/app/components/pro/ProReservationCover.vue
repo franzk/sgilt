@@ -1,3 +1,9 @@
+<!--
+  Bandeau de la fiche d'une réservation côté prestataire (pendant de ReservationMeta côté client) :
+  couverture de l'événement, nom du client en titre, puis le titre de l'événement tel quel et la
+  date, précédée d'une icône calendrier (les événements s'appellent par défaut « Mon événement
+  du … », le nom du client passe donc devant, comme sur les lignes des listes), et le statut.
+-->
 <template>
   <div
     v-if="reservation"
@@ -10,7 +16,14 @@
       {{ $t('pro.reservation-detail.back') }}
     </button>
     <div class="bottom">
-      <span class="name">{{ reservation.event.title }}</span>
+      <div class="identity">
+        <span class="name">{{ clientName }}</span>
+        <span class="event">{{ reservation.event.title }}</span>
+        <span v-if="reservation.event.date" class="date">
+          <CalendarEventIcon class="date-icon" aria-hidden="true" />
+          {{ formatDateWithWeekday(reservation.event.date) }}
+        </span>
+      </div>
       <span class="badge" :style="getStatusOverlayStyle(reservation.status)">
         {{ $t(`reservation.statut.${reservation.status}`) }}
       </span>
@@ -20,8 +33,7 @@
 </template>
 
 <script setup lang="ts">
-// Bandeau de la fiche d'une réservation côté prestataire : couverture de l'événement, titre de
-// l'événement, statut (pendant de ReservationMeta côté client).
+import { CalendarEventIcon } from '@remixicons/vue/line'
 import Sk from '~/components/basics/Sk.vue'
 import { getStatusOverlayStyle } from '~/constants/reservation-status'
 import type { ProReservationDetail } from '~/data/reservation/domain/ProReservationDetail'
@@ -32,6 +44,12 @@ const props = defineProps<{
 }>()
 
 defineEmits<{ back: [] }>()
+
+const clientName = computed<string>(() => {
+  if (!props.reservation) return ''
+  const { firstName, lastName } = props.reservation.clientInfo
+  return `${firstName} ${lastName}`
+})
 
 const { toUrl } = useImageUrl()
 const coverImage = computed(() => {
@@ -116,17 +134,46 @@ $desktop: $breakpoint-desktop;
     justify-content: space-between;
     gap: $spacing-s;
 
-    .name {
-      max-width: 85%;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 26px;
-      font-weight: 600;
-      color: #fff;
-      line-height: 1.1;
+    .identity {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.125rem;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 
-      @media (min-width: $desktop) {
-        font-size: 36px;
+      .name {
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 1.625rem;
+        font-weight: 600;
+        color: #fff;
+        line-height: 1.1;
+
+        @media (min-width: $desktop) {
+          font-size: 2.25rem;
+        }
+      }
+
+      .event,
+      .date {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.875rem;
+        line-height: 1.3;
+      }
+
+      .date {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+
+        .date-icon {
+          flex-shrink: 0;
+          width: 1rem;
+          height: 1rem;
+        }
+      }
+
+      .event {
+        font-weight: 500;
       }
     }
 

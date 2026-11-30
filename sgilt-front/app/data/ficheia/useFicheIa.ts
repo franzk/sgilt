@@ -6,6 +6,7 @@
  */
 import { FetchError } from 'ofetch'
 import { usePrestataire } from '~/data/prestataire/usePrestataire'
+import { invalidateMaFiche } from '~/data/prestataire/useMaFiche'
 import { mapPrestataireDetail } from '~/data/prestataire/mapper/prestataireMapper'
 import { generateFicheIaApi, getFicheIaStateApi, applyFicheIaApi } from './api/ficheIaApi'
 import type { FicheIaGenerationContentDto } from './dto/FicheIaGenerationDto'
@@ -69,6 +70,7 @@ export function useFicheIa() {
     try {
       const dto = await applyFicheIaApi({ section, action })
       usePrestataire().prestataire.value = mapPrestataireDetail(dto)
+      invalidateMaFiche()
     } catch {
       applyError.value = true
     } finally {
@@ -83,6 +85,7 @@ export function useFicheIa() {
     try {
       const dto = await applyFicheIaApi({ section: null, action: 'ECRASER_TOUT' })
       usePrestataire().prestataire.value = mapPrestataireDetail(dto)
+      invalidateMaFiche()
     } catch {
       applyError.value = true
     } finally {

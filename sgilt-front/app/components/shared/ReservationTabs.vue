@@ -1,7 +1,12 @@
+<!--
+  Barre d'onglets de la fiche d'une réservation (ReservationBoard), commune au client et au
+  prestataire. Chaque onglet est une URL sous le chemin de la réservation. Par défaut tous les
+  onglets ; le prestataire n'a pas Prestataire, ni Détails en desktop (contenu dans la sidebar).
+-->
 <template>
   <nav class="reservation-tabs">
     <NuxtLink
-      v-for="tab in RESERVATION_TABS"
+      v-for="tab in tabs"
       :key="tab"
       :to="reservationTabPath(reservationPath, tab)"
       class="tab"
@@ -25,11 +30,17 @@ import {
   type ReservationTab,
 } from '~/constants/reservation-tabs'
 
-defineProps<{
-  // Chemin de la réservation (onglet Suivi).
-  reservationPath: string
-  active: ReservationTab
-}>()
+withDefaults(
+  defineProps<{
+    // Chemin de la réservation (onglet Suivi).
+    reservationPath: string
+    active: ReservationTab
+    // Onglets proposés, dans l'ordre (par défaut tous ; prestataire : sans Prestataire, ni Détails
+    // en desktop).
+    tabs?: readonly ReservationTab[]
+  }>(),
+  { tabs: () => RESERVATION_TABS },
+)
 
 const TAB_ICONS: Record<ReservationTab, Component> = {
   suivi: HistoryIcon,

@@ -5,6 +5,7 @@ import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -57,12 +58,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     List<Reservation> findByPrestataireUtilisateurIdOrderByStatus(UUID utilisateurId);
 
     /**
-     * Retourne le compte de réservations par statut pour un prestataire.
-     * @param status le statut des réservations à compter
-     * @param prestataireUtilisateurId l'identifiant de l'utilisateur lié au prestataire
-     * @return le compte de réservations correspondant
+     * Retourne les réservations du prestataire lié à l'utilisateur donné, limitées aux statuts donnés.
+     *
+     * @param utilisateurId l'identifiant de l'utilisateur lié au prestataire
+     * @param statuses      les statuts retenus
+     * @return la liste des réservations
      */
-    int countByStatusAndPrestataireUtilisateurId(ReservationStatus status, UUID prestataireUtilisateurId);
+    List<Reservation> findByPrestataireUtilisateurIdAndStatusInOrderByStatus(
+            UUID utilisateurId, Collection<ReservationStatus> statuses);
 
     /**
      * Retourne toutes les réservations d'un prestataire.

@@ -1,7 +1,14 @@
+<!--
+  Sélecteur de date Sgilt (VueDatePicker), en champ ou en calendrier inline. En mode consultation
+  (`displayOnly`), les `bookedDates` sont affichées comme une sélection multiple non modifiable,
+  avec une légende sous le calendrier ; il s'ouvre toujours sur le mois courant (sinon la lib
+  s'ouvrirait sur la dernière date réservée, sans émettre update-month-year).
+-->
 <template>
   <ClientOnly>
     <VueDatePicker
-      v-model="date"
+      :model-value="displayOnly ? bookedDates : date"
+      :multi-dates="displayOnly"
       auto-apply
       :disabled="disabled"
       :time-config="{ enableTimePicker: false }"
@@ -11,29 +18,24 @@
       :class="{
         'sgilt-date-picker--error': props.error,
         'sgilt-date-picker--fullwidth': props.fullwidth,
+        'sgilt-date-picker--display-only': props.displayOnly,
       }"
-      :ui="uiConfig"
-      :state="choiceState"
       :placeholder="placeholder"
-      :min-date="new Date()"
+      :min-date="displayOnly ? undefined : new Date()"
+      :start-date="displayOnly ? new Date() : undefined"
+      :focus-start-date="displayOnly"
+      :disabled-dates="displayOnly ? disableEveryDay : undefined"
       :teleport="inline ? false : 'body'"
       :inline="inline"
+      @update:model-value="onModelUpdate"
       @open="onOpen"
       @closed="onClosed"
       @update-month-year="emit('update-month-year', $event)"
     >
       <template v-if="showExtraInfo" #action-extra>
         <p class="extra-info">
-          <span v-if="props.bookedDates?.length" class="dot booked" />
-          <span v-if="props.bookedDates?.length && !props.indisponibleDates?.length">{{
-            $t('common.date-picker.indisponible')
-          }}</span>
-          <span v-else-if="props.bookedDates?.length">{{ $t('common.date-picker.booked') }}</span>
-
-          <span v-if="props.indisponibleDates?.length" class="dot indisponible" />
-          <span v-if="props.indisponibleDates?.length">{{
-            $t('common.date-picker.indisponible')
-          }}</span>
+          <span class="dot booked" />
+          <span>{{ $t('common.date-picker.booked') }}</span>
         </p>
       </template>
     </VueDatePicker>
@@ -67,7 +69,6 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/fr'
 import { fr } from 'date-fns/locale/fr'
 import { computed, nextTick } from 'vue'
-import { dateArrayContains } from '@/utils/ArrayUtils'
 
 const date = defineModel<Date>()
 
@@ -78,32 +79,29 @@ const emit = defineEmits<{
 const format = { input: (date: Date) => dayjs(date).locale('fr').format('dddd DD MMM YYYY') }
 
 const props = defineProps<{
+  /** Dates réservées via Sgilt — prises en compte uniquement en mode consultation (`displayOnly`). */
   bookedDates?: Date[]
-  indisponibleDates?: Date[]
   disabled?: boolean
   placeholder?: string
   inline?: boolean
   error?: boolean
   /** Calendrier inline qui remplit son conteneur au lieu de garder sa taille intrinsèque fixe. */
   fullwidth?: boolean
+  /** Calendrier de consultation : les jours ne sont pas sélectionnables, seule la navigation entre mois reste active. */
+  displayOnly?: boolean
 }>()
 
-const getDayClass = (date: Date) => {
-  if (dateArrayContains(props.bookedDates || [], date)) return 'date booked'
-  if (dateArrayContains(props.indisponibleDates || [], date)) return 'date indisponible'
-  return ''
+// En consultation, tous les jours sont désactivés : la lib n'en laisse sélectionner aucun (clic ou
+// clavier), tout en affichant la sélection et en gardant la navigation entre mois.
+const disableEveryDay = (): boolean => true
+
+// En consultation, la sélection n'est pas modifiable : rien n'est remonté.
+function onModelUpdate(value: unknown): void {
+  if (props.displayOnly) return
+  date.value = value instanceof Date ? value : undefined
 }
 
-const uiConfig = computed(() => ({ dayClass: getDayClass }))
-
-const showExtraInfo = computed(
-  () => (props.bookedDates?.length || 0) > 0 || (props.indisponibleDates?.length || 0) > 0,
-)
-
-const choiceState = computed(() => {
-  if (date.value && dateArrayContains(props.bookedDates || [], date.value)) return false
-  return undefined
-})
+const showExtraInfo = computed(() => props.displayOnly)
 
 // ── Focus trap pour navigation clavier ───────────────────────────────────────
 
@@ -173,6 +171,11 @@ $cell-border-radius: 0.5em;
 $cell-padding: 1.2rem;
 $cell-padding-small: 1rem;
 $cell-padding-fullwidth: 0.25rem;
+// Marge intérieure du menu, en deux valeurs comme --dp-menu-padding de la lib (« 6px 8px » par
+// défaut) : la valeur horizontale sert aussi au calcul de la largeur des cases en mode fullwidth.
+$menu-padding-block: 0.375rem;
+$menu-padding-inline: 0.5rem;
+$menu-border-width: 1px;
 $menu-border-radius: 1.4rem;
 $menu-box-shadow: 0 2px 8px $shadow-s;
 $menu-background: $surface-white;
@@ -201,18 +204,38 @@ $menu-background: $surface-white;
 // de .sgilt-date-picker un container de taille (container-type: inline-size)
 // — il a un width:100% explicite et non shrink-wrap (règle juste au-dessus),
 // donc pas de dépendance circulaire — puis on calcule chaque cellule en
-// unités cqw (% de CE conteneur), littéralement 100cqw / 7 colonnes.
+// unités cqw (% de CE conteneur) : 100cqw moins la marge et la bordure du menu, sur 7 colonnes.
+// La marge vient de $menu-padding-inline et pas de var(--dp-menu-padding) : la lib y met deux
+// valeurs (verticale, horizontale), ce qui rendait le calc invalide.
 .sgilt-date-picker--fullwidth {
   container-type: inline-size;
 
   .dp__theme_light {
     --dp-cell-padding: #{$cell-padding-fullwidth};
+    --dp-menu-padding: #{$menu-padding-block} #{$menu-padding-inline};
   }
 
   .dp__calendar_header_item,
   .dp__cell_inner {
     // Largeur pilotée par le conteneur réel (cqw)
-    width: calc((100cqw - 2 * var(--dp-menu-padding, 0px)) / 7);
+    width: calc((100cqw - 2 * #{$menu-padding-inline} - 2 * #{$menu-border-width}) / 7);
+  }
+}
+
+// ─── Mode consultation ───────────────────────────────────────────────────────
+// Tous les jours y sont désactivés (disableEveryDay) : on retire l'apparence « désactivé » de la
+// lib (texte grisé, curseur interdit) pour garder un calendrier normal à lire.
+.sgilt-date-picker--display-only {
+  .dp__cell_disabled {
+    cursor: default;
+
+    &:not(.dp__cell_offset) {
+      color: var(--dp-text-color);
+    }
+
+    &.dp__active_date {
+      color: var(--dp-primary-text-color);
+    }
   }
 }
 
@@ -298,33 +321,6 @@ $menu-background: $surface-white;
   font-weight: bold;
 }
 
-// ─── Points colorés sur les jours ────────────────────────────────────────────
-
-.date {
-  position: relative;
-
-  // Point centré sous le chiffre du jour
-  &::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(calc(-50% + 1px));
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-  }
-
-  &.booked::after {
-    background: $state-booked;
-  }
-
-  &.indisponible::after {
-    background: $text-secondary;
-    opacity: 0.45;
-  }
-}
-
 // ─── Légende (action-extra) ───────────────────────────────────────────────────
 
 .dot {
@@ -336,11 +332,7 @@ $menu-background: $surface-white;
   vertical-align: middle;
 
   &.booked {
-    background: $state-booked;
-  }
-  &.indisponible {
-    background: $text-secondary;
-    opacity: 0.45;
+    background: var(--dp-primary-color);
   }
 }
 

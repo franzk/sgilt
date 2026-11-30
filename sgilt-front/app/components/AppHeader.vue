@@ -61,7 +61,7 @@ import AccountMenuPopin from '~/components/profile/AccountMenuPopin.vue'
 import NotificationBell from '~/components/notifications/NotificationBell.vue'
 import UserAvatar from '~/components/basics/UserAvatar.vue'
 import { SearchIcon, UserIcon } from '@remixicons/vue/line'
-import { checkCurrentFicheIsEmpty } from '~/data/prestataire/usePrestataire'
+import { isMaFicheEmpty } from '~/data/prestataire/useMaFiche'
 
 const accountMenuAnchorRef = ref<HTMLElement | null>(null)
 const accountMenuOpen = ref(false)
@@ -99,15 +99,15 @@ onUnmounted(() => {
 
 /**
  * Fiche prestataire encore entièrement vide : ramène vers le fork d'onboarding plutôt que vers
- * le board habituel. Revérifié à chaque transition vers un compte PRO authentifié (pas de cache
- * persistant), pour rester cohérent si un autre compte se connecte dans la même session.
+ * le board habituel. La fiche vient de l'état partagé useMaFiche : pas d'appel si elle est déjà
+ * chargée (ex. par l'accueil /pro).
  */
 const proFicheEmpty = ref(false)
 
 watch(
   () => mounted.value && isAuthenticated.value && hasRole('PRO'),
   async (isProAuthenticated) => {
-    proFicheEmpty.value = isProAuthenticated ? await checkCurrentFicheIsEmpty() : false
+    proFicheEmpty.value = isProAuthenticated ? await isMaFicheEmpty() : false
   },
   { immediate: true },
 )

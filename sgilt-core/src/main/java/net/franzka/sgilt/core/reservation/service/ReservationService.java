@@ -11,7 +11,6 @@ import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationItemDto;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationsDto;
 import net.franzka.sgilt.core.reservation.dto.AdminReservationListItemDto;
-import net.franzka.sgilt.core.reservation.dto.ProBoardCountsDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationDetailDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.dto.ReservationCounts;
@@ -271,26 +270,37 @@ public class ReservationService {
      * @return la liste des résumés de réservations pro
      */
     public List<ProReservationSummaryDto> getProReservations(UUID utilisateurId) {
-        return reservationRepository.findByPrestataireUtilisateurIdOrderByStatus(utilisateurId).stream()
-                .map(reservationMapper::toProReservationSummaryDto)
-                .toList();
+        return toProSummaries(reservationRepository.findByPrestataireUtilisateurIdOrderByStatus(utilisateurId));
     }
 
     /**
-     * Retourne les compteurs du tableau de bord pro (statuts actifs uniquement).
+     * Retourne les réservations que le prestataire a à traiter : nouvelles demandes (à contacter)
+     * et réservations en discussion (à conclure).
      *
      * @param utilisateurId l'identifiant de l'utilisateur lié au prestataire
-     * @return les compteurs par statut actif
+     * @return la liste des résumés de réservations pro à traiter
      */
-    public ProBoardCountsDto getProBoardCounts(UUID utilisateurId) {
-        return new ProBoardCountsDto(
-                reservationRepository
-                        .countByStatusAndPrestataireUtilisateurId(ReservationStatus.NEW, utilisateurId),
-                reservationRepository
-                        .countByStatusAndPrestataireUtilisateurId(ReservationStatus.IN_DISCUSSION, utilisateurId),
-                reservationRepository
-                        .countByStatusAndPrestataireUtilisateurId(ReservationStatus.CONFIRMED, utilisateurId)
-        );
+    public List<ProReservationSummaryDto> getProReservationsToHandle(UUID utilisateurId) {
+        return toProSummaries(reservationRepository.findByPrestataireUtilisateurIdAndStatusInOrderByStatus(
+                utilisateurId, List.of(ReservationStatus.NEW, ReservationStatus.IN_DISCUSSION)));
+    }
+
+    /**
+     * Retourne les réservations confirmées du prestataire.
+     *
+     * @param utilisateurId l'identifiant de l'utilisateur lié au prestataire
+     * @return la liste des résumés de réservations pro confirmées
+     */
+    public List<ProReservationSummaryDto> getProConfirmedReservations(UUID utilisateurId) {
+        return toProSummaries(reservationRepository.findByPrestataireUtilisateurIdAndStatusInOrderByStatus(
+                utilisateurId, List.of(ReservationStatus.CONFIRMED)));
+    }
+
+    // Mappe des réservations vers leurs résumés côté prestataire.
+    private List<ProReservationSummaryDto> toProSummaries(List<Reservation> reservations) {
+        return reservations.stream()
+                .map(reservationMapper::toProReservationSummaryDto)
+                .toList();
     }
 
     /**
@@ -329,8 +339,11 @@ public class ReservationService {
     }
 
     /**
-     * Marque la réservation comme contactée — passe de NEW à IN_DISCUSSION. Déclarée par le client
-     * (c'est lui qui pilote l'avancement de sa réservation, pas le prestataire).
+     * Marque la réservation comme contactée — passe de NEW à IN_DISCUSSION, déclaré par le client.
+     * Le client et le prestataire peuvent chacun le déclarer : une déclaration arrivant après que
+     * l'autre partie a fait avancer le statut est rejetée (pas de verrou : deux déclarations
+     * strictement simultanées passeraient toutes les deux). La note du fil est signée par le
+     * client, le prestataire est notifié.
      * L'ownership doit être vérifié par l'appelant avant d'invoquer cette méthode.
      *
      * @param reservationId l'identifiant de la réservation
@@ -338,30 +351,30 @@ public class ReservationService {
      * @throws InvalidStateException        si le statut courant n'est pas NEW
      */
     public void markContacted(UUID reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(ReservationNotFoundException::new);
-        if (reservation.getStatus() != ReservationStatus.NEW) {
-            throw new InvalidStateException("La réservation ne peut pas être acceptée depuis le statut " + reservation.getStatus());
-        }
-        reservation.setStatus(ReservationStatus.IN_DISCUSSION);
-
-        // save reservation
-        reservationRepository.save(reservation);
-
-        // crée une note système pour alimenter le feed de la réservation, visible par tout le monde
-        noteRepository.save(Note.builder()
-                .reservation(reservation)
-                .utilisateur(reservation.getUtilisateur())
-                .generatedKey("feed.system.contacted")
-                .isPersonal(false)
-                .build());
-
-        reservationEventPublisher.publishStatusChangedToPro(reservation);
+        advanceStatus(reservationId, ReservationStatus.NEW, ReservationStatus.IN_DISCUSSION,
+                "feed.system.contacted", false);
     }
 
     /**
-     * Passe la réservation de IN_DISCUSSION à CONFIRMED. Déclarée par le client (c'est lui qui
-     * confirme désormais) — le prestataire ne confirme plus explicitement sur la plateforme.
+     * Marque la réservation comme contactée — passe de NEW à IN_DISCUSSION, déclaré par le
+     * prestataire. La note du fil est signée par le prestataire, le client est notifié.
+     * L'ownership doit être vérifié par l'appelant avant d'invoquer cette méthode.
+     *
+     * @param reservationId l'identifiant de la réservation
+     * @throws ReservationNotFoundException si la réservation n'existe pas
+     * @throws InvalidStateException        si le statut courant n'est pas NEW
+     */
+    public void markContactedByPro(UUID reservationId) {
+        advanceStatus(reservationId, ReservationStatus.NEW, ReservationStatus.IN_DISCUSSION,
+                "feed.system.contacted", true);
+    }
+
+    /**
+     * Passe la réservation de IN_DISCUSSION à CONFIRMED, déclaré par le client.
+     * Le client et le prestataire peuvent chacun le déclarer : une déclaration arrivant après que
+     * l'autre partie a fait avancer le statut est rejetée (pas de verrou : deux déclarations
+     * strictement simultanées passeraient toutes les deux). La note du fil est signée par le
+     * client, le prestataire est notifié.
      * L'ownership doit être vérifié par l'appelant avant d'invoquer cette méthode.
      *
      * @param reservationId l'identifiant de la réservation
@@ -369,25 +382,53 @@ public class ReservationService {
      * @throws InvalidStateException        si le statut courant n'est pas IN_DISCUSSION
      */
     public void confirm(UUID reservationId) {
+        advanceStatus(reservationId, ReservationStatus.IN_DISCUSSION, ReservationStatus.CONFIRMED,
+                "feed.system.confirmed", false);
+    }
+
+    /**
+     * Passe la réservation de IN_DISCUSSION à CONFIRMED, déclaré par le prestataire. La note du fil
+     * est signée par le prestataire, le client est notifié.
+     * L'ownership doit être vérifié par l'appelant avant d'invoquer cette méthode.
+     *
+     * @param reservationId l'identifiant de la réservation
+     * @throws ReservationNotFoundException si la réservation n'existe pas
+     * @throws InvalidStateException        si le statut courant n'est pas IN_DISCUSSION
+     */
+    public void confirmByPro(UUID reservationId) {
+        advanceStatus(reservationId, ReservationStatus.IN_DISCUSSION, ReservationStatus.CONFIRMED,
+                "feed.system.confirmed", true);
+    }
+
+    /**
+     * Fait avancer le statut d'une étape (contacté, confirmé) : vérifie le statut de départ, crée la
+     * note système du fil (visible par tout le monde) signée par celui qui déclare, et notifie
+     * l'autre partie.
+     */
+    private void advanceStatus(UUID reservationId, ReservationStatus from, ReservationStatus to,
+                               String generatedKey, boolean byPro) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(ReservationNotFoundException::new);
-        if (reservation.getStatus() != ReservationStatus.IN_DISCUSSION) {
-            throw new InvalidStateException("La réservation ne peut pas être confirmée depuis le statut " + reservation.getStatus());
+        if (reservation.getStatus() != from) {
+            throw new InvalidStateException(
+                    "La réservation ne peut pas passer à " + to + " depuis le statut " + reservation.getStatus());
         }
-        reservation.setStatus(ReservationStatus.CONFIRMED);
-
-        // save reservation
+        reservation.setStatus(to);
         reservationRepository.save(reservation);
 
-        // crée une note système pour alimenter le feed de la réservation, visible par tout le monde
         noteRepository.save(Note.builder()
                 .reservation(reservation)
-                .utilisateur(reservation.getUtilisateur())
-                .generatedKey("feed.system.confirmed")
+                .utilisateur(byPro ? null : reservation.getUtilisateur())
+                .prestataire(byPro ? reservation.getPrestataire() : null)
+                .generatedKey(generatedKey)
                 .isPersonal(false)
                 .build());
 
-        reservationEventPublisher.publishStatusChangedToPro(reservation);
+        if (byPro) {
+            reservationEventPublisher.publishStatusChangedToClient(reservation);
+        } else {
+            reservationEventPublisher.publishStatusChangedToPro(reservation);
+        }
     }
 
     /**

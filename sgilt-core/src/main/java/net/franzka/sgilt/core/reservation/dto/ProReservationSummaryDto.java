@@ -7,6 +7,8 @@ public record ProReservationSummaryDto(
         UUID id,
         String evenementTitre,
         String evenementType,
+        String clientFirstName,
+        String clientLastName,
         String image,
         LocalDate datePrestation,
         String statut,

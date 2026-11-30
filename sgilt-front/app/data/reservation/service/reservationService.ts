@@ -1,3 +1,8 @@
+/**
+ * Couche service — réservations côté client et côté prestataire : appels API et mapping vers le
+ * domaine.
+ */
+import { FetchError } from 'ofetch'
 import {
   getReservationMetaApi,
   cancelReservationApi,
@@ -7,8 +12,11 @@ import {
 } from '../api/clientReservationApi'
 import {
   getProReservationsApi,
-  getProBoardCountsApi,
+  getProReservationsToHandleApi,
+  getProConfirmedReservationsApi,
   getProReservationDetailApi,
+  markProReservationContactedApi,
+  confirmProReservationApi,
   refuseReservationApi,
   cancelReservationByProApi,
 } from '../api/proReservationApi'
@@ -18,7 +26,6 @@ import {
   mapProReservationDetail,
   mapActiveReservations,
 } from '../mapper/reservationMapper'
-import type { ProBoardCounts } from '../domain/ProBoardCounts'
 import type { ProReservationSummary } from '../domain/ProReservationSummary'
 import type { ProReservationDetail } from '../domain/ProReservationDetail'
 import type { ReservationMeta } from '../domain/ReservationMeta'
@@ -40,8 +47,13 @@ export async function fetchProReservations(): Promise<ProReservationSummary[]> {
   return (await getProReservationsApi()).map(mapProReservationSummary)
 }
 
-export async function fetchProBoardCounts(): Promise<ProBoardCounts> {
-  return getProBoardCountsApi()
+/** Réservations à traiter : nouvelles demandes (à contacter) et en discussion (à conclure). */
+export async function fetchProReservationsToHandle(): Promise<ProReservationSummary[]> {
+  return (await getProReservationsToHandleApi()).map(mapProReservationSummary)
+}
+
+export async function fetchProConfirmedReservations(): Promise<ProReservationSummary[]> {
+  return (await getProConfirmedReservationsApi()).map(mapProReservationSummary)
 }
 
 export async function fetchProReservationDetail(
@@ -56,6 +68,22 @@ export async function markDemandeContacted(reservationId: string): Promise<void>
 
 export async function confirmReservation(reservationId: string): Promise<void> {
   await confirmReservationApi(reservationId)
+}
+
+export async function markProReservationContacted(reservationId: string): Promise<void> {
+  await markProReservationContactedApi(reservationId)
+}
+
+export async function confirmProReservation(reservationId: string): Promise<void> {
+  await confirmProReservationApi(reservationId)
+}
+
+/**
+ * Traduit l'échec d'une déclaration d'étape (contacté, confirmé) en motif d'erreur (suffixe de clé
+ * i18n) : l'autre partie a déjà fait avancer le statut (409) ; tout le reste est technique.
+ */
+export function toStatusStepFailure(error: unknown): 'ALREADY_ADVANCED' | 'TECHNICAL' {
+  return error instanceof FetchError && error.statusCode === 409 ? 'ALREADY_ADVANCED' : 'TECHNICAL'
 }
 
 export async function refuseReservation(reservationId: string, reason: string): Promise<void> {

@@ -11,6 +11,7 @@ $brand-primary: #2f2a25; // noir chaud premium
 $brand-background: #fff;
 $brand-background-alt: #f7f7f7; // fond de page de liste
 $brand-accent: #ffbf00; // accent festif profond
+$brand-accent-text: #c98700; // accent lisible en texte sur fond clair (liens « Tout voir »)
 
 /* ========================
    Text
@@ -37,7 +38,6 @@ $state-warning: #d68c00;
 $state-error: #e5534b;
 $state-danger: #c0392b;
 
-$state-booked: #c0392b;
 $state-option: #d68c00;
 $state-available: #2e9c5d;
 

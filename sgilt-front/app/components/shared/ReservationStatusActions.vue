@@ -100,8 +100,10 @@ defineEmits<{
       background: none;
       color: $state-error;
 
+      // Largeur du contenu à côté de l'étape suivante ; seul sur sa ligne (écran étroit, boutons
+      // passés à la ligne), pleine largeur comme elle.
       @media (min-width: $breakpoint-desktop) {
-        flex: 0 1 auto;
+        flex: 1 0 auto;
       }
 
       &:hover {

@@ -9,7 +9,6 @@ import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationItemDto;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationsDto;
 import net.franzka.sgilt.core.reservation.dto.AdminReservationListItemDto;
-import net.franzka.sgilt.core.reservation.dto.ProBoardCountsDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationDetailDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.dto.RefuseReservationRequest;
@@ -260,6 +259,48 @@ class ReservationServiceTest {
     }
 
     // -------------------------------------------------------------------------
+    // markContactedByPro
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class MarkContactedByPro {
+
+        @Test
+        void givenReservationNew_whenMarkContactedByPro_thenNoteSignedByProAndEventPublishedToClient() {
+            UUID reservationId = UUID.randomUUID();
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).build();
+            Reservation reservation = Reservation.builder()
+                    .id(reservationId)
+                    .status(ReservationStatus.NEW)
+                    .prestataire(prestataire)
+                    .build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            reservationService.markContactedByPro(reservationId);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.IN_DISCUSSION);
+            ArgumentCaptor<Note> note = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(note.capture());
+            assertThat(note.getValue().getPrestataire()).isEqualTo(prestataire);
+            assertThat(note.getValue().getUtilisateur()).isNull();
+            assertThat(note.getValue().getGeneratedKey()).isEqualTo("feed.system.contacted");
+            verify(reservationEventPublisher).publishStatusChangedToClient(reservation);
+            verify(reservationEventPublisher, never()).publishStatusChangedToPro(any());
+        }
+
+        @Test
+        void givenReservationAlreadyInDiscussion_whenMarkContactedByPro_thenThrowsInvalidState() {
+            UUID reservationId = UUID.randomUUID();
+            Reservation reservation = Reservation.builder().id(reservationId).status(ReservationStatus.IN_DISCUSSION).build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            assertThatThrownBy(() -> reservationService.markContactedByPro(reservationId))
+                    .isInstanceOf(InvalidStateException.class);
+            verify(reservationRepository, never()).save(any());
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // confirm
     // -------------------------------------------------------------------------
 
@@ -279,6 +320,48 @@ class ReservationServiceTest {
 
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
             verify(reservationEventPublisher).publishStatusChangedToPro(reservation);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // confirmByPro
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class ConfirmByPro {
+
+        @Test
+        void givenReservationInDiscussion_whenConfirmByPro_thenNoteSignedByProAndEventPublishedToClient() {
+            UUID reservationId = UUID.randomUUID();
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).build();
+            Reservation reservation = Reservation.builder()
+                    .id(reservationId)
+                    .status(ReservationStatus.IN_DISCUSSION)
+                    .prestataire(prestataire)
+                    .build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            reservationService.confirmByPro(reservationId);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+            ArgumentCaptor<Note> note = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(note.capture());
+            assertThat(note.getValue().getPrestataire()).isEqualTo(prestataire);
+            assertThat(note.getValue().getUtilisateur()).isNull();
+            assertThat(note.getValue().getGeneratedKey()).isEqualTo("feed.system.confirmed");
+            verify(reservationEventPublisher).publishStatusChangedToClient(reservation);
+            verify(reservationEventPublisher, never()).publishStatusChangedToPro(any());
+        }
+
+        @Test
+        void givenReservationNew_whenConfirmByPro_thenThrowsInvalidState() {
+            UUID reservationId = UUID.randomUUID();
+            Reservation reservation = Reservation.builder().id(reservationId).status(ReservationStatus.NEW).build();
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
+
+            assertThatThrownBy(() -> reservationService.confirmByPro(reservationId))
+                    .isInstanceOf(InvalidStateException.class);
+            verify(reservationRepository, never()).save(any());
         }
     }
 
@@ -506,7 +589,7 @@ class ReservationServiceTest {
     }
 
     // -------------------------------------------------------------------------
-    // getProReservations / getProBoardCounts
+    // getProReservations / getProReservationsToHandle / getProConfirmedReservations
     // -------------------------------------------------------------------------
 
     @Nested
@@ -525,18 +608,36 @@ class ReservationServiceTest {
     }
 
     @Nested
-    class GetProBoardCounts {
+    class GetProReservationsToHandle {
 
         @Test
-        void givenCountsByStatus_whenGetProBoardCounts_thenReturnsDtoWithThreeCounts() {
+        void givenPrestataireUtilisateur_whenGetProReservationsToHandle_thenReturnsNewAndInDiscussion() {
             UUID userId = UUID.randomUUID();
-            when(reservationRepository.countByStatusAndPrestataireUtilisateurId(ReservationStatus.NEW, userId)).thenReturn(2);
-            when(reservationRepository.countByStatusAndPrestataireUtilisateurId(ReservationStatus.IN_DISCUSSION, userId)).thenReturn(1);
-            when(reservationRepository.countByStatusAndPrestataireUtilisateurId(ReservationStatus.CONFIRMED, userId)).thenReturn(3);
+            Reservation reservation = reservationWith(ReservationStatus.NEW);
+            ProReservationSummaryDto dto = mock(ProReservationSummaryDto.class);
+            when(reservationRepository.findByPrestataireUtilisateurIdAndStatusInOrderByStatus(
+                    userId, List.of(ReservationStatus.NEW, ReservationStatus.IN_DISCUSSION)))
+                    .thenReturn(List.of(reservation));
+            when(reservationMapper.toProReservationSummaryDto(reservation)).thenReturn(dto);
 
-            ProBoardCountsDto result = reservationService.getProBoardCounts(userId);
+            assertThat(reservationService.getProReservationsToHandle(userId)).containsExactly(dto);
+        }
+    }
 
-            assertThat(result).isEqualTo(new ProBoardCountsDto(2, 1, 3));
+    @Nested
+    class GetProConfirmedReservations {
+
+        @Test
+        void givenPrestataireUtilisateur_whenGetProConfirmedReservations_thenReturnsConfirmed() {
+            UUID userId = UUID.randomUUID();
+            Reservation reservation = reservationWith(ReservationStatus.CONFIRMED);
+            ProReservationSummaryDto dto = mock(ProReservationSummaryDto.class);
+            when(reservationRepository.findByPrestataireUtilisateurIdAndStatusInOrderByStatus(
+                    userId, List.of(ReservationStatus.CONFIRMED)))
+                    .thenReturn(List.of(reservation));
+            when(reservationMapper.toProReservationSummaryDto(reservation)).thenReturn(dto);
+
+            assertThat(reservationService.getProConfirmedReservations(userId)).containsExactly(dto);
         }
     }
 

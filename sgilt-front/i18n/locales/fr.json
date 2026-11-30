@@ -9,8 +9,7 @@
   },
   "common": {
     "date-picker": {
-      "booked": "Réservé par Sgilt",
-      "indisponible": "Indisponible"
+      "booked": "Réservé par Sgilt"
     },
     "back": "‹ Retour",
     "back-arrow": "← Retour",
@@ -1044,7 +1043,6 @@
   },
   "reservation": {
     "statut": {
-      "toutes": "Toutes",
       "nouvelle": "Nouvelle demande",
       "en_discussion": "En discussion",
       "confirmee": "Confirmée",
@@ -1075,6 +1073,17 @@
       "cancel": "Pas encore"
     },
     "mark-contacted-btn": "Le prestataire m'a contacté·e",
+    "status-step-error": {
+      "ALREADY_ADVANCED": {
+        "title": "Statut déjà mis à jour",
+        "message": "Cette étape a déjà été déclarée de l'autre côté : la réservation a été mise à jour."
+      },
+      "TECHNICAL": {
+        "title": "Une erreur est survenue",
+        "message": "Le statut n'a pas pu être mis à jour. Réessayez."
+      },
+      "close": "J'ai compris"
+    },
     "confirm-dialog": {
       "title": "Le prestataire a confirmé ?",
       "body": "Confirmez-vous que ce prestataire a validé votre réservation ?",
@@ -1100,7 +1109,8 @@
       "shared-note-empty": "Aucune note partagée pour le moment.",
       "contact": "Coordonnées partagées avec le prestataire",
       "copy": "Copier",
-      "last-update": "Dernière mise à jour : {date}"
+      "last-update": "Dernière mise à jour : {date}",
+      "card-title": "Événement"
     },
     "documents": {
       "title": "Documents",
@@ -1171,7 +1181,7 @@
       "status": {
         "in_discussion": {
           "title": "Premier contact confirmé",
-          "body": "{actorName} confirme avoir été contacté(e) au sujet de {eventTitle}."
+          "body": "{actorName} indique que le premier contact a eu lieu pour {eventTitle}."
         },
         "confirmed": {
           "title": "C’est confirmé 🎉",
@@ -1312,19 +1322,27 @@
     }
   },
   "pro": {
-    "greeting": {
-      "count": {
-        "nouvelle": {
-          "mobile": "À contacter",
-          "desktop": "demande à contacter | demandes à contacter"
+    "home": {
+      "see-all": "Tout voir",
+      "calendar-link": "Calendrier",
+      "error": "Vos réservations n'ont pas pu être chargées. Rechargez la page pour réessayer.",
+      "blocks": {
+        "a-contacter": {
+          "title": "À contacter",
+          "empty": "Aucun client à contacter pour le moment."
         },
-        "en-discussion": {
-          "mobile": "À confirmer",
-          "desktop": "demande à confirmer | demandes à confirmer"
+        "a-conclure": {
+          "title": "À conclure",
+          "empty": "Aucune réservation à conclure pour le moment."
         },
-        "confirmee": {
-          "mobile": "À venir",
-          "desktop": "prestation confirmée à venir | prestations confirmées à venir"
+        "prochaines": {
+          "title": "Vos prochaines prestations",
+          "empty": "Aucune prestation confirmée à venir."
+        },
+        "activite": {
+          "title": "Activité récente",
+          "empty": "Aucune activité pour le moment.",
+          "error": "Votre activité n'a pas pu être chargée. Rechargez la page pour réessayer."
         }
       }
     },
@@ -1332,40 +1350,74 @@
       "empty-title": "Les premières demandes arrivent bientôt ✨",
       "empty-text": "Profitez-en pour {link} et mettre toutes les chances de votre côté.",
       "empty-link": "enrichir votre page Sgilt",
+      "error": "Vos réservations n'ont pas pu être chargées. Rechargez la page pour réessayer.",
       "filters": {
-        "toutes": "Toutes"
-      }
+        "toutes": "Toutes",
+        "a-contacter": "À contacter",
+        "a-conclure": "À conclure"
+      },
+      "filters-empty": {
+        "a-contacter": "Aucun client à contacter pour le moment.",
+        "a-conclure": "Aucune réservation à conclure pour le moment.",
+        "toutes": "Aucune prestation à venir."
+      },
+      "history-show": "Voir l'historique",
+      "history-hide": "Masquer l'historique"
     },
     "board": {
       "greeting": {
         "title": "Bonjour !",
         "titleNamed": "Bonjour {name} !",
-        "counts": {
-          "nouvelle": "{count} demandes à contacter",
-          "en-discussion": "{count} demandes à confirmer",
-          "confirmee": "{count} prestations confirmées à venir",
-          "nouvelle-label": "À contacter",
-          "en-discussion-label": "À confirmer",
-          "confirmee-label": "À venir"
+        "subtitle": "Votre activité sur Sgilt",
+        "tiles": {
+          "a-contacter": "À contacter",
+          "a-conclure": "À conclure",
+          "ce-mois": "Ce mois-ci"
         }
-      },
-      "card": {
-        "pill": {
-          "action_requise": "ACTION REQUISE"
-        },
-        "contact-client": "Contacter le client",
-        "event-date-label": "Date de l'événement"
       }
     },
     "calendrier": {
-      "hint-mobile": "Touchez bloquer/libérer une date.",
-      "hint-desktop": "Cliquez pour bloquer/libérer une date.",
-      "list-empty": "Aucun événement ce mois-ci.",
-      "list-item-unavailable": "Indisponible",
-      "list-item-link": "Voir →"
+      "view-list": "Liste",
+      "view-month": "Mois",
+      "list-empty": "Aucune prestation à venir.",
+      "month-empty": "Aucune prestation ce mois-ci.",
+      "error": "Vos prestations n'ont pas pu être chargées. Rechargez la page pour réessayer."
+    },
+    "ma-page": {
+      "edit": "Modifier ma page"
     },
     "reservation-detail": {
       "back": "‹ Retour",
+      "next-step": {
+        "title": "Prochaine étape",
+        "nouvelle": "Contactez le client pour répondre à sa demande.",
+        "en_discussion": "Concluez avec le client : confirmez la prestation une fois d'accord.",
+        "confirmee": "Prestation aujourd'hui. | Prestation demain. | Prestation dans {count} jours."
+      },
+      "client-card": {
+        "title": "Client",
+        "role": "Organisateur",
+        "copy": "Copier",
+        "copied": "Copié"
+      },
+      "quick-actions": {
+        "title": "Actions rapides",
+        "toggle": "Afficher ou masquer les actions rapides"
+      },
+      "mark-contacted-btn": "J'ai contacté le client",
+      "mark-contacted-dialog": {
+        "title": "Client contacté",
+        "body": "Confirmez-vous avoir pris contact avec ce client ? La demande passera « En discussion ».",
+        "confirm": "Oui, je l'ai contacté",
+        "cancel": "Pas encore"
+      },
+      "confirm-btn": "La prestation est confirmée",
+      "confirm-dialog": {
+        "title": "Confirmer la réservation ?",
+        "body": "Confirmez-vous que la prestation est conclue avec ce client ? La réservation passera « Confirmée ».",
+        "confirm": "Oui, c'est confirmé",
+        "cancel": "Pas encore"
+      },
       "refuse-btn": "Non, je refuse cette prestation",
       "refusal-modal": {
         "title": "Refuser la demande",
@@ -1380,9 +1432,7 @@
       "mail": "Mail",
       "whatsapp": "WhatsApp",
       "sms": "SMS",
-      "write-mail": "Rédiger un mail",
-      "mobile": "Mobile",
-      "tel": "Tél"
+      "write-mail": "Rédiger un mail"
     }
   },
   "feed": {
@@ -1437,7 +1487,10 @@
     "notifications": "Notifications",
     "profile": "Profil",
     "my-events": "Mes événements",
-    "to-follow": "À suivre"
+    "to-follow": "À suivre",
+    "reservations": "Réservations",
+    "calendar": "Calendrier",
+    "my-page": "Ma page"
   },
   "texts": {
     "a-partir-de": "À partir de",

@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.reservation.api.ProReservationApi;
 import net.franzka.sgilt.core.reservation.dto.CancelReservationRequest;
-import net.franzka.sgilt.core.reservation.dto.ProBoardCountsDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationDetailDto;
 import net.franzka.sgilt.core.reservation.dto.ProReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.dto.RefuseReservationRequest;
@@ -37,10 +36,18 @@ public class ProReservationController implements ProReservationApi {
 
     @Override
     @Transactional(readOnly = true)
-    public ResponseEntity<ProBoardCountsDto> getCounts() {
+    public ResponseEntity<List<ProReservationSummaryDto>> getToHandle() {
         UUID userId = currentUserService.getId();
-        log.info("GET /pro/reservations/counts");
-        return ResponseEntity.ok(reservationService.getProBoardCounts(userId));
+        log.info("GET /pro/reservations/to-handle");
+        return ResponseEntity.ok(reservationService.getProReservationsToHandle(userId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<ProReservationSummaryDto>> getConfirmed() {
+        UUID userId = currentUserService.getId();
+        log.info("GET /pro/reservations/confirmed");
+        return ResponseEntity.ok(reservationService.getProConfirmedReservations(userId));
     }
 
     @Override
@@ -50,6 +57,26 @@ public class ProReservationController implements ProReservationApi {
         log.info("GET /pro/reservations/{}", reservationId);
         reservationService.verifyProOwnershipByReservationId(reservationId, userId);
         return ResponseEntity.ok(reservationService.getProReservationDetail(reservationId));
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<Void> markContacted(UUID reservationId) {
+        UUID userId = currentUserService.getId();
+        log.info("POST /pro/reservations/{}/mark-contacted", reservationId);
+        reservationService.verifyProOwnershipByReservationId(reservationId, userId);
+        reservationService.markContactedByPro(reservationId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @Transactional
+    public ResponseEntity<Void> confirm(UUID reservationId) {
+        UUID userId = currentUserService.getId();
+        log.info("POST /pro/reservations/{}/confirm", reservationId);
+        reservationService.verifyProOwnershipByReservationId(reservationId, userId);
+        reservationService.confirmByPro(reservationId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override
