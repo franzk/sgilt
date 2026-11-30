@@ -3,7 +3,8 @@
   « + Note » (fenêtre d'ajout) et « + Document » (un ou plusieurs fichiers = un envoi), les erreurs
   d'envoi, puis les éléments du fil du plus récent au plus ancien (une carte FeedEntry chacun).
   Il ne fait aucun appel au back : ReservationBoard fait l'ajout, l'envoi, le téléchargement et la
-  suppression. Slot `header-actions` : à droite du titre (desktop : les actions de statut).
+  suppression. Slot `header-actions` : à droite du titre (desktop : les actions de statut). Slot
+  `after-actions` : sous « + Note » / « + Document » (prestataire, mobile : les actions rapides).
 -->
 <template>
   <div class="feed">
@@ -36,6 +37,8 @@
     <p v-else-if="uploadFailedFiles.length > 0" class="feed__upload-error">
       {{ $t('feed.upload-error.failed', { names: uploadFailedFiles.join(', ') }, uploadFailedFiles.length) }}
     </p>
+
+    <slot name="after-actions" />
 
     <!-- ── Skeleton ─────────────────────────────────────────────────────────── -->
     <div v-if="loading" class="feed__skeleton">

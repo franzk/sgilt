@@ -1400,6 +1400,10 @@
         "copy": "Copier",
         "copied": "Copié"
       },
+      "quick-actions": {
+        "title": "Actions rapides",
+        "toggle": "Afficher ou masquer les actions rapides"
+      },
       "mark-contacted-btn": "J'ai contacté le client",
       "mark-contacted-dialog": {
         "title": "Client contacté",
@@ -1428,9 +1432,7 @@
       "mail": "Mail",
       "whatsapp": "WhatsApp",
       "sms": "SMS",
-      "write-mail": "Rédiger un mail",
-      "mobile": "Mobile",
-      "tel": "Tél"
+      "write-mail": "Rédiger un mail"
     }
   },
   "feed": {

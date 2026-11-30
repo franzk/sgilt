@@ -1,6 +1,7 @@
 /**
  * Utilitaires sur les numéros de téléphone du client (contact côté prestataire) : détection d'un
- * portable et lien WhatsApp. Utilisés par BookingContactActions et ReservationClientCard.
+ * portable et lien WhatsApp. Utilisés par BookingContactActions, ProQuickActions et
+ * ReservationClientCard.
  */
 
 /**

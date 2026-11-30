@@ -20,8 +20,7 @@
     v-else
     class="reservation-board"
     :class="{
-      'with-contact-bar': isPro && isMobile,
-      'with-big-contact-bar': proReservation?.status === 'nouvelle' && hasFixedStatusBar,
+      'with-contact-bar': hasStickyContactBar,
       'with-status-bar': hasFixedStatusBar,
       'with-sidebar': hasSidebar,
     }"
@@ -83,6 +82,17 @@
           <template v-if="isDesktop" #header-actions>
             <ReservationStatusActions :actions="statusActions" @action="onStatusAction" />
           </template>
+          <!-- Prestataire, mobile, avant confirmation : actions de statut dans le fil (et contact
+               du client pour une nouvelle demande). -->
+          <template v-if="hasQuickActions && proReservation" #after-actions>
+            <ProQuickActions
+              :actions="statusActions"
+              :client-info="proReservation.clientInfo"
+              :mailto-href="mailtoHref"
+              :with-contacts="hasQuickContacts"
+              @action="onStatusAction"
+            />
+          </template>
         </ReservationFeed>
 
         <ReservationSpecialActionsLink
@@ -124,39 +134,22 @@
 
     <!-- ── Mobile, onglet Suivi : actions de statut fixées en bas (essai) ──────────
          Client : au-dessus de la barre de navigation de l'événement. Prestataire : au-dessus de la
-         barre de contact compacte, ou dans le bloc des grands boutons de contact (nouvelle). -->
+         barre de contact compacte (avant confirmation : dans les actions rapides du fil). -->
     <div
-      v-if="hasFixedStatusBar && !(isPro && proReservation?.status === 'nouvelle')"
+      v-if="hasFixedStatusBar"
       class="status-bar"
       :class="{ 'above-contact': isPro }"
     >
       <ReservationStatusActions :actions="statusActions" @action="onStatusAction" />
     </div>
 
-    <!-- ── Prestataire, mobile : contact du client fixé en bas, sur tous les onglets ── -->
-    <template v-if="isPro && isMobile && proReservation">
-      <div v-if="proReservation.status === 'nouvelle'" class="contact-bar">
-        <ReservationStatusActions
-          v-if="hasFixedStatusBar"
-          class="contact-bar-status"
-          :actions="statusActions"
-          @action="onStatusAction"
-        />
-        <BookingContactActions
-          variant="big"
-          layout="row"
-          :client-info="proReservation.clientInfo"
-          :mailto-href="mailtoHref"
-        />
-      </div>
-      <BookingContactActions
-        v-else
-        variant="sticky"
-        layout="row"
-        :client-info="proReservation.clientInfo"
-        :mailto-href="mailtoHref"
-      />
-    </template>
+    <!-- ── Prestataire, mobile : contact du client fixé en bas, sur tous les onglets (sauf le
+         Suivi d'une nouvelle demande : dans les actions rapides) ── -->
+    <BookingContactActions
+      v-if="hasStickyContactBar && proReservation"
+      :client-info="proReservation.clientInfo"
+      :mailto-href="mailtoHref"
+    />
   </div>
 
   <!-- ── Contact déclaré : « le prestataire m'a contacté·e » / « j'ai contacté le client » ── -->
@@ -237,6 +230,7 @@ import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
 import SgiltConfirmDialog from '~/components/basics/dialogs/SgiltConfirmDialog.vue'
 import SgiltDialog from '~/components/basics/dialogs/SgiltDialog.vue'
 import BookingContactActions from '~/components/pro/BookingContactActions.vue'
+import ProQuickActions from '~/components/pro/ProQuickActions.vue'
 import ProReservationCover from '~/components/pro/ProReservationCover.vue'
 import ReservationClientCard from '~/components/pro/ReservationClientCard.vue'
 import ReservationNextStep from '~/components/pro/ReservationNextStep.vue'
@@ -453,9 +447,29 @@ const statusActions = computed<StatusAction[]>(() => {
   ]
 })
 
-// Essai : sur mobile, les actions de statut sont fixées en bas de l'onglet Suivi.
+// Prestataire, mobile, onglet Suivi, avant confirmation (nouvelle, en discussion) : actions de statut
+// dans le bloc « Actions rapides » du fil, plutôt que dans des barres fixées en bas (trop hautes
+// sur les petits écrans). Nouvelle demande : le contact du client y est aussi ; en discussion, il
+// reste dans la barre compacte en bas.
+const hasQuickActions = computed(
+  () =>
+    isPro &&
+    isMobile.value &&
+    tab.value === 'suivi' &&
+    ['nouvelle', 'en_discussion'].includes(status.value),
+)
+const hasQuickContacts = computed(() => hasQuickActions.value && status.value === 'nouvelle')
+// Prestataire, mobile : barre de contact compacte, sauf quand le contact est dans les actions rapides.
+const hasStickyContactBar = computed(() => isPro && isMobile.value && !hasQuickContacts.value)
+
+// Essai : sur mobile, les actions de statut sont fixées en bas de l'onglet Suivi (sauf quand elles
+// sont dans les actions rapides).
 const hasFixedStatusBar = computed(
-  () => isMobile.value && tab.value === 'suivi' && statusActions.value.length > 0,
+  () =>
+    isMobile.value &&
+    tab.value === 'suivi' &&
+    statusActions.value.length > 0 &&
+    !hasQuickActions.value,
 )
 
 function onStatusAction(key: string) {
@@ -571,8 +585,6 @@ $desktop: $breakpoint-desktop;
 }
 // Hauteur de la barre de contact fixée en bas (prestataire, mobile) : le contenu ne passe pas dessous.
 $contact-bar-h: 12.5rem;
-// Réservation nouvelle : deux boutons de statut (contacté, refuser) au-dessus des grands boutons.
-$contact-bar-big-h: 15.5rem;
 
 .reservation-board {
   min-height: 100%;
@@ -580,10 +592,6 @@ $contact-bar-big-h: 15.5rem;
 
   &.with-contact-bar {
     padding-bottom: $contact-bar-h;
-
-    &.with-big-contact-bar {
-      padding-bottom: $contact-bar-big-h;
-    }
   }
 
   // ── Prestataire, desktop : en-tête pleine largeur, sidebar à gauche, onglets à droite ──
@@ -674,24 +682,6 @@ $contact-bar-big-h: 15.5rem;
 
     &.above-contact {
       bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
-    }
-  }
-
-  // ── Prestataire, mobile, réservation nouvelle : grands boutons de contact fixés en bas ──
-  .contact-bar {
-    position: fixed;
-    right: 0;
-    bottom: env(safe-area-inset-bottom, 0px);
-    left: 0;
-    z-index: 100;
-    padding: $spacing-s $spacing-m;
-    border-top: 1px solid rgba(0, 0, 0, 0.06);
-    background: rgba(245, 245, 243, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-
-    .contact-bar-status {
-      margin-bottom: $spacing-s;
     }
   }
 }
