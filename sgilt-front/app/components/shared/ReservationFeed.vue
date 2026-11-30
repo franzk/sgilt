@@ -3,13 +3,16 @@
   « + Note » (fenêtre d'ajout) et « + Document » (un ou plusieurs fichiers = un envoi), les erreurs
   d'envoi, puis les éléments du fil du plus récent au plus ancien (une carte FeedEntry chacun).
   Il ne fait aucun appel au back : ReservationBoard fait l'ajout, l'envoi, le téléchargement et la
-  suppression.
+  suppression. Slot `header-actions` : à droite du titre (desktop : les actions de statut).
 -->
 <template>
   <div class="feed">
     <!-- ── En-tête ──────────────────────────────────────────────────────────── -->
     <div class="feed__header">
-      <h3 class="title">{{ $t('feed.title') }}</h3>
+      <div class="title-row">
+        <h3 class="title">{{ $t('feed.title') }}</h3>
+        <slot name="header-actions" />
+      </div>
       <p class="subtitle">{{ $t('feed.subtitle') }}</p>
     </div>
 
@@ -222,13 +225,22 @@ $desktop: $breakpoint-desktop;
     flex-direction: column;
     gap: $spacing-xxs;
 
-    .title {
-      margin: 0;
-      font-family: 'Cormorant Garamond', serif;
-      font-size: $font-size-2xl;
-      font-weight: $font-weight-semibold;
-      color: $text-primary;
-      line-height: 1.1;
+    // Le titre et, à droite, ce que la fiche y met (actions de statut) ; passe dessous si étroit.
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: $spacing-s;
+
+      .title {
+        margin: 0;
+        font-family: 'Cormorant Garamond', serif;
+        font-size: $font-size-2xl;
+        font-weight: $font-weight-semibold;
+        color: $text-primary;
+        line-height: 1.1;
+      }
     }
 
     .subtitle {

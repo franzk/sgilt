@@ -1,6 +1,23 @@
+<!--
+  Détails de l'événement d'une réservation : infos pratiques, champs de l'événement, note partagée,
+  coordonnées du client et lien vers le journal des modifications. Onglet Détails de la fiche
+  (ReservationBoard). Variante « sidebar » (prestataire, desktop) : une seule carte « Événement »
+  avec le titre de l'événement, les blocs à plat séparés par un trait, sans les coordonnées (la
+  carte Client est au-dessus). hideEmpty (prestataire, onglet comme sidebar) : une information non
+  renseignée n'est pas affichée, ni son bloc s'il est vide ; le client garde « À définir ».
+-->
 <template>
-  <div class="event-details">
-    <div class="head">
+  <div class="event-details" :class="variant">
+    <!-- Sidebar : en-tête de la carte et titre de l'événement. -->
+    <template v-if="variant === 'sidebar'">
+      <div class="card-head">
+        <CalendarEventIcon class="card-head-icon" aria-hidden="true" />
+        <h3 class="card-head-title">{{ $t('reservation.details.card-title') }}</h3>
+      </div>
+      <p class="event-title">{{ event.title }}</p>
+    </template>
+
+    <div v-else class="head">
       <h2 class="title">{{ $t('reservation.details.title') }}</h2>
       <!-- Client : ses informations se modifient dans les paramètres de l'événement. -->
       <NuxtLink v-if="editPath" :to="editPath" class="edit">
@@ -10,10 +27,10 @@
     </div>
 
     <!-- ── Infos pratiques ─────────────────────────────────────────────────────── -->
-    <section class="card">
+    <section v-if="shownPracticalInfos.length" class="card">
       <h3 class="card-title">{{ $t('reservation.details.practical') }}</h3>
       <dl class="infos">
-        <div v-for="info in practicalInfos" :key="info.key" class="info">
+        <div v-for="info in shownPracticalInfos" :key="info.key" class="info">
           <component :is="info.icon" class="icon" aria-hidden="true" />
           <dt class="label">{{ $t(`reservation.details.${info.key}`) }}</dt>
           <dd class="value" :class="{ empty: !info.value }">
@@ -24,10 +41,10 @@
     </section>
 
     <!-- ── L'événement ─────────────────────────────────────────────────────────── -->
-    <section class="card">
+    <section v-if="shownEventFields.length" class="card">
       <h3 class="card-title">{{ $t('reservation.details.event') }}</h3>
       <dl class="fields">
-        <div v-for="field in eventFields" :key="field.key" class="field">
+        <div v-for="field in shownEventFields" :key="field.key" class="field">
           <dt class="label">{{ $t(`reservation.details.${field.key}`) }}</dt>
           <dd class="value" :class="{ empty: !field.value }">
             {{ field.value || $t('reservation.details.to-define') }}
@@ -37,7 +54,7 @@
     </section>
 
     <!-- ── Note partagée avec les prestataires ─────────────────────────────────── -->
-    <section class="card">
+    <section v-if="!hideEmpty || event.sharedNote" class="card">
       <h3 class="card-title">{{ $t('reservation.details.shared-note') }}</h3>
       <p class="note" :class="{ empty: !event.sharedNote }">
         {{ event.sharedNote || $t('reservation.details.shared-note-empty') }}
@@ -45,7 +62,7 @@
     </section>
 
     <!-- ── Coordonnées du client (ce que le prestataire reçoit) ────────────────── -->
-    <section class="card">
+    <section v-if="variant === 'tab'" class="card">
       <h3 class="card-title">{{ $t('reservation.details.contact') }}</h3>
       <p class="contact-name">{{ clientName }}</p>
       <div v-for="contact in contacts" :key="contact.key" class="contact">
@@ -105,12 +122,19 @@ import { AMBIANCE_OPTIONS, MOMENT_CLE_OPTIONS } from '~/types/evenement'
 import { useEventTypeLabel } from '~/composables/useEventTypeLabel'
 import { formatDate, formatDateTime } from '~/utils/dateUtils'
 
-const props = defineProps<{
-  event: EventMeta
-  clientInfo: ClientContactInfo
-  // Client : chemin des paramètres de l'événement (bouton « Modifier »). Absent côté prestataire.
-  editPath?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    event: EventMeta
+    clientInfo: ClientContactInfo
+    // Client : chemin des paramètres de l'événement (bouton « Modifier »). Absent côté prestataire.
+    editPath?: string
+    // tab : onglet Détails ; sidebar : carte « Événement » de la sidebar (prestataire, desktop).
+    variant?: 'tab' | 'sidebar'
+    // Sans les informations non renseignées (prestataire) au lieu de « À définir » (client).
+    hideEmpty?: boolean
+  }>(),
+  { editPath: undefined, variant: 'tab', hideEmpty: false },
+)
 
 const { nbInvitesLabel } = useNbInvitesLabel()
 const { eventTypeLabel } = useEventTypeLabel()
@@ -130,6 +154,15 @@ const eventFields = computed(() => [
   { key: 'moment-cle', value: choiceLabel(MOMENT_CLE_OPTIONS, props.event.momentCle ?? null) },
   { key: 'description', value: props.event.description },
 ])
+
+// hideEmpty : une info non renseignée n'est pas affichée (ni son bloc s'il est vide) ; sinon
+// « À définir ».
+const shownPracticalInfos = computed(() =>
+  props.hideEmpty ? practicalInfos.value.filter((info) => info.value) : practicalInfos.value,
+)
+const shownEventFields = computed(() =>
+  props.hideEmpty ? eventFields.value.filter((field) => field.value) : eventFields.value,
+)
 
 const clientName = computed(() =>
   [props.clientInfo.firstName, props.clientInfo.lastName].filter(Boolean).join(' '),
@@ -360,6 +393,59 @@ watch(journalOpen, (open) => {
     .icon {
       width: 1rem;
       height: 1rem;
+    }
+  }
+}
+
+// ── Variante sidebar : une seule carte, blocs à plat ─────────────────────────────
+.event-details.sidebar {
+  gap: $spacing-s;
+  padding: $spacing-m;
+  border: 1px solid $divider-color;
+  border-radius: $radius-lg;
+  background: $surface-white;
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    gap: $spacing-s;
+
+    .card-head-icon {
+      flex-shrink: 0;
+      width: 1.25rem;
+      height: 1.25rem;
+      color: $text-secondary;
+    }
+
+    .card-head-title {
+      margin: 0;
+      font-size: $font-size-md;
+      font-weight: $font-weight-bold;
+      color: $text-primary;
+    }
+  }
+
+  .event-title {
+    margin: 0;
+    font-size: $font-size-md;
+    font-weight: $font-weight-bold;
+    color: $text-primary;
+  }
+
+  .card {
+    padding: $spacing-s 0 0;
+    border: none;
+    border-top: 1px solid $divider-color;
+    border-radius: 0;
+
+    .card-title {
+      font-size: $font-size-sm;
+    }
+
+    // Colonne étroite : une info par ligne.
+    .infos {
+      grid-template-columns: minmax(0, 1fr);
+      gap: $spacing-s;
     }
   }
 }

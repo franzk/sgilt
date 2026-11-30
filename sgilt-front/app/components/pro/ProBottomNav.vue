@@ -1,40 +1,28 @@
 <!--
   Navigation basse de l'espace prestataire (mobile uniquement) : « Accueil » (/pro),
   « Réservations » (/pro/reservations), « Calendrier » (/pro/calendrier) et « Ma page »
-  (/pro/ma-page). Notifications et profil passent par la cloche et l'avatar d'AppHeader.
+  (/pro/ma-page), entrées partagées avec la sidebar desktop (useProNav). Notifications et profil
+  passent par la cloche et l'avatar d'AppHeader.
 -->
 <template>
   <nav class="bottom-nav">
-    <NuxtLink to="/pro" class="item" :class="{ active: isHomeActive }">
-      <Home2Icon class="icon" />
-      <span class="label">{{ $t('nav.home') }}</span>
-    </NuxtLink>
-
-    <NuxtLink to="/pro/reservations" class="item" :class="{ active: isReservationsActive }">
-      <FileList3Icon class="icon" />
-      <span class="label">{{ $t('nav.reservations') }}</span>
-    </NuxtLink>
-
-    <NuxtLink to="/pro/calendrier" class="item" :class="{ active: isCalendarActive }">
-      <CalendarCheckIcon class="icon" />
-      <span class="label">{{ $t('nav.calendar') }}</span>
-    </NuxtLink>
-
-    <NuxtLink to="/pro/ma-page" class="item" :class="{ active: isMyPageActive }">
-      <Store2Icon class="icon" />
-      <span class="label">{{ $t('nav.my-page') }}</span>
+    <NuxtLink
+      v-for="item in items"
+      :key="item.to"
+      :to="item.to"
+      class="item"
+      :class="{ active: item.active }"
+    >
+      <component :is="item.icon" class="icon" />
+      <span class="label">{{ $t(item.labelKey) }}</span>
     </NuxtLink>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { Home2Icon, FileList3Icon, CalendarCheckIcon, Store2Icon } from '@remixicons/vue/line'
+import { useProNav } from '~/composables/useProNav'
 
-const route = useRoute()
-const isHomeActive = computed(() => route.path === '/pro')
-const isReservationsActive = computed(() => route.path.startsWith('/pro/reservations'))
-const isCalendarActive = computed(() => route.path === '/pro/calendrier')
-const isMyPageActive = computed(() => route.path === '/pro/ma-page')
+const items = useProNav()
 </script>
 
 <style scoped lang="scss">

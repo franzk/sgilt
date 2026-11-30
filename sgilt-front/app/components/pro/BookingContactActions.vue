@@ -1,3 +1,8 @@
+<!--
+  Actions de contact du client côté prestataire : variante « big » (boutons appel / mail /
+  WhatsApp / SMS sur mobile, cartes mail et téléphone avec copie sur desktop) et variante
+  « sticky » (barre fixe en bas d'écran, mobile).
+-->
 <template>
   <!-- ── Variant 'big' ──────────────────────────────────────────────────────── -->
   <div v-if="variant === 'big'" class="bca-big">
@@ -91,6 +96,7 @@ import {
   ChatSmileIcon as ChatSmileLineIcon,
 } from '@remixicons/vue/line'
 import ContactActionCard from '~/components/pro/ContactActionCard.vue'
+import { buildWhatsappHref, isMobilePhoneNumber } from '~/utils/phoneUtils'
 
 const props = defineProps<{
   variant: 'big' | 'sticky'
@@ -102,14 +108,9 @@ const props = defineProps<{
 
 const phone = computed(() => props.clientInfo.phone.replace(/\s/g, ''))
 
-const isMobilePhone = computed(() =>
-  /^(06|07|\+336|\+337)/.test(props.clientInfo.phone.replace(/\s/g, '')),
-)
+const isMobilePhone = computed(() => isMobilePhoneNumber(props.clientInfo.phone))
 
-const whatsappHref = computed(() => {
-  const intl = phone.value.startsWith('0') ? '+33' + phone.value.slice(1) : phone.value
-  return `https://wa.me/${intl.replace(/\+/, '')}`
-})
+const whatsappHref = computed(() => buildWhatsappHref(props.clientInfo.phone))
 
 const smsHref = computed(() => `sms:${phone.value}`)
 </script>

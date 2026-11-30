@@ -1109,7 +1109,8 @@
       "shared-note-empty": "Aucune note partagée pour le moment.",
       "contact": "Coordonnées partagées avec le prestataire",
       "copy": "Copier",
-      "last-update": "Dernière mise à jour : {date}"
+      "last-update": "Dernière mise à jour : {date}",
+      "card-title": "Événement"
     },
     "documents": {
       "title": "Documents",
@@ -1387,6 +1388,18 @@
     },
     "reservation-detail": {
       "back": "‹ Retour",
+      "next-step": {
+        "title": "Prochaine étape",
+        "nouvelle": "Contactez le client pour répondre à sa demande.",
+        "en_discussion": "Concluez avec le client : confirmez la prestation une fois d'accord.",
+        "confirmee": "Prestation aujourd'hui. | Prestation demain. | Prestation dans {count} jours."
+      },
+      "client-card": {
+        "title": "Client",
+        "role": "Organisateur",
+        "copy": "Copier",
+        "copied": "Copié"
+      },
       "mark-contacted-btn": "J'ai contacté le client",
       "mark-contacted-dialog": {
         "title": "Client contacté",

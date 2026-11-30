@@ -2,6 +2,9 @@
   Fiche d'une réservation, la même pour le client et le prestataire. Affiche l'en-tête, la barre
   d'onglets et l'onglet ouvert — Suivi (actions de statut, frise, lien vers les actions spéciales),
   Détails, Documents, Prestataire — ou, sur le segment /actions, la page des actions spéciales.
+  Prestataire, desktop : sous l'en-tête, une sidebar à gauche — prochaine étape, client, et une
+  carte Événement avec tout le contenu de l'onglet Détails (qui disparaît alors des onglets) ; la
+  barre d'onglets et l'onglet ouvert à droite.
 -->
 <template>
   <!-- ── Actions spéciales : page à part (annulation après confirmation) ─────── -->
@@ -20,6 +23,7 @@
       'with-contact-bar': isPro && isMobile,
       'with-big-contact-bar': proReservation?.status === 'nouvelle' && hasFixedStatusBar,
       'with-status-bar': hasFixedStatusBar,
+      'with-sidebar': hasSidebar,
     }"
   >
     <!-- ── En-tête : le prestataire côté client, l'événement côté prestataire ─── -->
@@ -29,30 +33,36 @@
       :loading="metaPending"
       @back="$emit('back')"
     />
-    <ProReservationCover v-else :reservation="proReservation" @back="$emit('back')" />
+    <ProReservationCover
+      v-else
+      class="cover"
+      :reservation="proReservation"
+      @back="$emit('back')"
+    />
 
-    <ReservationTabs v-if="tab" :reservation-path="reservationPath" :active="tab" />
+    <!-- ── Prestataire, desktop : prochaine étape, client, événement ────────────── -->
+    <aside v-if="hasSidebar && proReservation" class="sidebar">
+      <ReservationNextStep :status="proReservation.status" :date="proReservation.event.date" />
+      <ReservationClientCard :client-info="proReservation.clientInfo" :mailto-href="mailtoHref" />
+      <ReservationEventDetails
+        :event="proReservation.event"
+        :client-info="proReservation.clientInfo"
+        variant="sidebar"
+        hide-empty
+      />
+    </aside>
+
+    <ReservationTabs
+      v-if="tab"
+      class="tabs"
+      :reservation-path="reservationPath"
+      :active="tab"
+      :tabs="visibleTabs"
+    />
 
     <!-- ── Suivi ─────────────────────────────────────────────────────────────── -->
-    <div v-if="tab === 'suivi'" class="suivi" :class="{ 'with-contact': hasContactColumn }">
-      <!-- Prestataire, desktop : les options de contact du client à gauche. -->
-      <aside v-if="hasContactColumn && proReservation" class="contact">
-        <BookingContactActions
-          variant="big"
-          layout="column"
-          :client-info="proReservation.clientInfo"
-          :mailto-href="mailtoHref"
-        />
-      </aside>
-
+    <div v-if="tab === 'suivi'" class="suivi">
       <div class="main">
-        <!-- Desktop : au-dessus de la frise. Mobile : fixés en bas d'écran (essai, voir plus bas). -->
-        <ReservationStatusActions
-          v-if="isDesktop"
-          :actions="statusActions"
-          @action="onStatusAction"
-        />
-
         <ReservationFeed
           :items="feed"
           :loading="feedPending"
@@ -68,7 +78,12 @@
           @upload-document="(files) => uploadDocuments(files, false)"
           @download-document="download"
           @delete-document="deleteDocument"
-        />
+        >
+          <!-- Desktop : à droite du titre. Mobile : fixés en bas d'écran (essai, voir plus bas). -->
+          <template v-if="isDesktop" #header-actions>
+            <ReservationStatusActions :actions="statusActions" @action="onStatusAction" />
+          </template>
+        </ReservationFeed>
 
         <ReservationSpecialActionsLink
           v-if="reservation?.status === 'confirmee'"
@@ -83,6 +98,7 @@
         :event="details.event"
         :client-info="details.clientInfo"
         :edit-path="details.editPath"
+        :hide-empty="isPro"
       />
     </div>
 
@@ -222,6 +238,8 @@ import SgiltConfirmDialog from '~/components/basics/dialogs/SgiltConfirmDialog.v
 import SgiltDialog from '~/components/basics/dialogs/SgiltDialog.vue'
 import BookingContactActions from '~/components/pro/BookingContactActions.vue'
 import ProReservationCover from '~/components/pro/ProReservationCover.vue'
+import ReservationClientCard from '~/components/pro/ReservationClientCard.vue'
+import ReservationNextStep from '~/components/pro/ReservationNextStep.vue'
 import ReservationDocuments from '~/components/shared/ReservationDocuments.vue'
 import ReservationEventDetails from '~/components/shared/ReservationEventDetails.vue'
 import ReservationPrestataire from '~/components/shared/ReservationPrestataire.vue'
@@ -233,7 +251,11 @@ import ReservationStatusActions, {
 } from '~/components/shared/ReservationStatusActions.vue'
 import ReservationTabs from '~/components/shared/ReservationTabs.vue'
 import { useCurrentUser } from '~/composables/useCurrentUser'
-import { SPECIAL_ACTIONS_SEGMENT, reservationTabOf } from '~/constants/reservation-tabs'
+import {
+  RESERVATION_TABS,
+  SPECIAL_ACTIONS_SEGMENT,
+  reservationTabOf,
+} from '~/constants/reservation-tabs'
 import type { FeedItem } from '~/data/reservation/domain/FeedItem'
 import type { ReservationMeta as ReservationMetaData } from '~/data/reservation/domain/ReservationMeta'
 import { useEventContext } from '~/data/evenement/useEventContext'
@@ -330,27 +352,33 @@ const canEditFeed = computed(
 )
 
 // ── Onglet ────────────────────────────────────────────────────────────────────
-// Segment inconnu (URL tapée à la main) : retour sur Suivi.
 const tab = computed(() => reservationTabOf(props.segment))
+
+// Slug du prestataire, pour sa fiche publique (onglet Prestataire, côté client seulement).
+const currentUser = useCurrentUser()
+const prestataireSlug = computed(() => reservation.value?.prestataireSlug)
+
+// ── Contact du client (prestataire) ───────────────────────────────────────────
+// Prestataire, desktop : sidebar (contact + détails) ; l'onglet Détails n'est plus proposé.
+const hasSidebar = computed(() => isPro && isDesktop.value)
+// Onglets proposés : le prestataire n'a pas Prestataire (sa propre fiche), ni Détails en desktop.
+const visibleTabs = computed(() =>
+  RESERVATION_TABS.filter(
+    (t) => !(isPro && t === 'prestataire') && !(hasSidebar.value && t === 'details'),
+  ),
+)
+// Segment inconnu (URL tapée à la main) ou onglet non proposé (/prestataire côté prestataire,
+// /details en desktop) : retour au Suivi. /actions n'est pas un onglet mais reste servi.
 watch(
-  () => props.segment,
+  [() => props.segment, tab, visibleTabs],
   () => {
-    if (props.segment !== SPECIAL_ACTIONS_SEGMENT && !tab.value) {
+    if (props.segment === SPECIAL_ACTIONS_SEGMENT) return
+    if (!tab.value || !visibleTabs.value.includes(tab.value)) {
       navigateTo(props.reservationPath, { replace: true })
     }
   },
   { immediate: true },
 )
-
-// Slug du prestataire, pour sa fiche publique : dans la réservation côté client ; côté prestataire,
-// c'est le sien.
-const currentUser = useCurrentUser()
-const prestataireSlug = computed(() =>
-  isClient ? reservation.value?.prestataireSlug : (currentUser.slug ?? undefined),
-)
-
-// ── Contact du client (prestataire) ───────────────────────────────────────────
-const hasContactColumn = computed(() => isPro && isDesktop.value)
 const mailtoHref = computed(() =>
   proReservation.value ? buildReservationMailto(proReservation.value) : '#',
 )
@@ -558,7 +586,42 @@ $contact-bar-big-h: 15.5rem;
     }
   }
 
-  // ── Suivi : une colonne ; prestataire desktop : le contact à gauche ────────────
+  // ── Prestataire, desktop : en-tête pleine largeur, sidebar à gauche, onglets à droite ──
+  &.with-sidebar {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+
+    .cover {
+      grid-column: 1 / -1;
+    }
+
+    .sidebar {
+      grid-column: 1;
+      grid-row: 2 / span 2;
+      // Suit le défilement de la page : pas de défilement propre à la sidebar.
+      display: flex;
+      flex-direction: column;
+      gap: $spacing-m;
+      padding: $spacing-l;
+      border-right: 1px solid $divider-color;
+    }
+
+    .tabs,
+    .suivi,
+    .tab-content {
+      grid-column: 2;
+    }
+
+    // Écarté de la sidebar même quand la colonne est étroite.
+    .suivi,
+    .tab-content {
+      padding-right: $spacing-l;
+      padding-left: $spacing-l;
+    }
+  }
+
+  // ── Suivi ──────────────────────────────────────────────────────────────────────
   .suivi {
     padding: $spacing-m $spacing-m calc($bottom-nav-h + env(safe-area-inset-bottom, 0px) + $spacing-m);
 
@@ -567,30 +630,6 @@ $contact-bar-big-h: 15.5rem;
       max-width: 47.5rem;
       margin: 0 auto;
       padding: $spacing-l 0;
-    }
-
-    &.with-contact {
-      @media (min-width: $desktop) {
-        display: grid;
-        grid-template-columns: 21.25rem minmax(0, 1fr);
-        gap: $spacing-l;
-        align-items: start;
-        max-width: 75rem;
-        padding: $spacing-xl 2.5rem;
-      }
-    }
-
-    .contact {
-      position: sticky;
-      top: calc(#{$app-header-height} + #{$spacing-m});
-      padding: $spacing-m;
-      border: 1px solid $divider-color;
-      border-radius: $radius-sm;
-      background: $surface-white;
-
-      :deep(.contact-card) {
-        box-shadow: none;
-      }
     }
 
     .main {

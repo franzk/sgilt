@@ -1,8 +1,8 @@
 <!--
   Bandeau de la fiche d'une réservation côté prestataire (pendant de ReservationMeta côté client) :
   couverture de l'événement, nom du client en titre, puis le titre de l'événement tel quel et la
-  date (les événements s'appellent par défaut « Mon événement du … », le nom du client passe donc
-  devant, comme sur les lignes des listes), et le statut.
+  date, précédée d'une icône calendrier (les événements s'appellent par défaut « Mon événement
+  du … », le nom du client passe donc devant, comme sur les lignes des listes), et le statut.
 -->
 <template>
   <div
@@ -20,6 +20,7 @@
         <span class="name">{{ clientName }}</span>
         <span class="event">{{ reservation.event.title }}</span>
         <span v-if="reservation.event.date" class="date">
+          <CalendarEventIcon class="date-icon" aria-hidden="true" />
           {{ formatDateWithWeekday(reservation.event.date) }}
         </span>
       </div>
@@ -32,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import { CalendarEventIcon } from '@remixicons/vue/line'
 import Sk from '~/components/basics/Sk.vue'
 import { getStatusOverlayStyle } from '~/constants/reservation-status'
 import type { ProReservationDetail } from '~/data/reservation/domain/ProReservationDetail'
@@ -156,6 +158,18 @@ $desktop: $breakpoint-desktop;
         color: rgba(255, 255, 255, 0.9);
         font-size: 0.875rem;
         line-height: 1.3;
+      }
+
+      .date {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+
+        .date-icon {
+          flex-shrink: 0;
+          width: 1rem;
+          height: 1rem;
+        }
       }
 
       .event {
