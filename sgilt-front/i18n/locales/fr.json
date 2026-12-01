@@ -399,7 +399,9 @@
       },
       "inspirations": {
         "title": "Des idées pour vous inspirer",
-        "see-all": "Voir tous les prestataires"
+        "see-all": "Voir tous les prestataires",
+        "description": "Parcourez les prestataires Sgilt, sans passer par une rubrique.",
+        "search": "Rechercher un prestataire"
       }
     },
     "prestataires": {

@@ -1,7 +1,7 @@
 <!--
   Accueil d'un événement de l'espace connecté (/app/events/{eventId}).
-  Desktop : le board desktop (bandeau de couverture, rubriques et leur état),
-  choix libre (recherche dans tout le catalogue) et idées de prestataires sans filtre.
+  Desktop : le board desktop (bandeau de couverture, rubriques et leur état) et le bandeau des idées
+  de prestataires sans filtre, avec la recherche dans tout le catalogue.
   Mobile : le board (couverture, réglages, rubriques), les cartes « Page publique » et « Billetterie »
   si le back-office les a activées, puis le choix libre et les idées en carrousel.
   La recherche et les idées démarrent le parcours d'ajout d'un prestataire à l'événement.
@@ -18,20 +18,11 @@
         @settings="navigateTo(`/app/events/${eventId}/parametres`)"
         @rubrique="(rubriqueKey) => navigateTo(`/app/events/${eventId}/${rubriqueKey}`)"
       >
-        <EventFreeSearch @search="startAddPrestataireFlow()" />
-
-        <PrestataireSuggestions
+        <EventInspirations
           :subcat-keys="[]"
-          :count="INSPIRATIONS_COUNT"
-          :more-label="$t('evenement.home.inspirations.see-all')"
-          layout="grid"
-          @more="startAddPrestataireFlow()"
+          @search="startAddPrestataireFlow()"
           @select="(provider) => startAddPrestataireFlow(`/${provider.slug}`)"
-        >
-          <template #title>
-            <h2 class="section-title">{{ $t('evenement.home.inspirations.title') }}</h2>
-          </template>
-        </PrestataireSuggestions>
+        />
       </EventBoardDesktop>
     </template>
 
@@ -81,6 +72,7 @@ import Sk from '~/components/basics/Sk.vue'
 import EventBoard from '~/components/evenement/EventBoard.vue'
 import EventBoardDesktop from '~/components/evenement/EventBoardDesktop.vue'
 import EventFreeSearch from '~/components/evenement/EventFreeSearch.vue'
+import EventInspirations from '~/components/evenement/EventInspirations.vue'
 import BilletterieCard from '~/components/evenement/BilletterieCard.vue'
 import PublicPageCard from '~/components/evenement/PublicPageCard.vue'
 import PrestataireSuggestions from '~/components/prestataire/PrestataireSuggestions.vue'

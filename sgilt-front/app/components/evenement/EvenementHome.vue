@@ -2,7 +2,7 @@
   Accueil de l'événement local (parcours public, /evenement).
   Mobile : le board (couverture et réglages, rubriques) autour du texte d'accueil, de par où commencer
   et des idées de prestataires. Desktop : le board desktop (bandeau de couverture, rubriques) autour des
-  mêmes texte d'accueil et par où commencer, puis des idées de prestataires.
+  mêmes texte d'accueil et par où commencer, puis le bandeau des idées de prestataires.
 -->
 <template>
   <!-- ── Mobile : le board (couverture, réglages, rubriques), avec l'accueil autour ─── -->
@@ -66,24 +66,18 @@
       </div>
     </template>
 
-    <PrestataireSuggestions
+    <EventInspirations
       :subcat-keys="inspirationSubcats"
-      :count="INSPIRATIONS_COUNT"
-      :more-label="$t('evenement.home.inspirations.see-all')"
-      layout="grid"
-      @more="navigateTo('/search')"
+      @search="navigateTo('/search')"
       @select="(provider) => navigateTo(`/${provider.slug}`)"
-    >
-      <template #title>
-        <h2 class="section-title">{{ $t('evenement.home.inspirations.title') }}</h2>
-      </template>
-    </PrestataireSuggestions>
+    />
   </EventBoardDesktop>
 </template>
 
 <script setup lang="ts">
 import EventBoard from '~/components/evenement/EventBoard.vue'
 import EventBoardDesktop from '~/components/evenement/EventBoardDesktop.vue'
+import EventInspirations from '~/components/evenement/EventInspirations.vue'
 import EvenementStartCards from '~/components/evenement/EvenementStartCards.vue'
 import PrestataireSuggestions from '~/components/prestataire/PrestataireSuggestions.vue'
 import { fetchRubriqueContenu } from '~/data/template/service/templateService'

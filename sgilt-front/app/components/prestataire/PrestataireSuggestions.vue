@@ -1,3 +1,8 @@
+<!--
+  Section de quelques prestataires suggérés (titre, « voir plus », cartes) : inspirations d'une
+  rubrique, idées de l'accueil de l'événement. La page fournit les sous-catégories et décide de la
+  navigation (« voir plus », clic sur une carte).
+-->
 <template>
   <!-- Rien si la recherche ne trouve personne. -->
   <section v-if="loading || providers.length > 0" class="prestataire-suggestions">
@@ -28,14 +33,10 @@
 </template>
 
 <script setup lang="ts">
-// Section de quelques prestataires suggérés (titre, « voir plus », cartes) : inspirations d'une
-// rubrique, idées de l'accueil de l'événement. La page fournit les sous-catégories et décide de la
-// navigation (« voir plus », clic sur une carte).
 import { ArrowRightIcon } from '@remixicons/vue/line'
 import PrestataireCard from '~/components/cards/PrestataireCard.vue'
 import type { PrestataireCardDetail } from '~/data/prestataire/domain/PrestataireCardDetail'
-import { searchPrestataires } from '~/data/prestataire/service/prestataireService'
-import { ALL_CATEGORY_KEY } from '~/utils/constants'
+import { usePrestataireSuggestions } from '~/data/prestataire/usePrestataireSuggestions'
 
 const props = defineProps<{
   // Sous-catégories cherchées : vide, tout le catalogue ; null, pas encore connues (chargement).
@@ -51,29 +52,7 @@ defineEmits<{
   select: [provider: PrestataireCardDetail]
 }>()
 
-const providers = ref<PrestataireCardDetail[]>([])
-const loading = ref(true)
-// Seule la dernière recherche lancée est affichée (les sous-catégories peuvent changer en cours).
-let lastRequest = 0
-
-async function load(subcatKeys: string[] | null) {
-  const request = ++lastRequest
-  loading.value = true
-  if (!subcatKeys) return
-  try {
-    const { results } = await searchPrestataires({ categoryKey: ALL_CATEGORY_KEY, subcatKeys })
-    if (request === lastRequest) providers.value = results.slice(0, props.count)
-  } catch (e) {
-    console.error(e)
-  } finally {
-    if (request === lastRequest) loading.value = false
-  }
-}
-
-// Côté client seulement : les suggestions ne sont jamais rendues en SSR.
-onMounted(() => {
-  watch(() => props.subcatKeys, load, { immediate: true })
-})
+const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys, props.count)
 </script>
 
 <style scoped lang="scss">
