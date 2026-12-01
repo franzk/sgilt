@@ -1,8 +1,8 @@
 <!--
   Accueil de l'événement local (parcours public, /evenement).
   Mobile : le board (couverture et réglages, rubriques) autour du texte d'accueil, de par où commencer
-  et des idées de prestataires. Desktop : le board desktop (bandeau de couverture) autour des mêmes
-  texte d'accueil et par où commencer, puis des idées de prestataires.
+  et des idées de prestataires. Desktop : le board desktop (bandeau de couverture, rubriques) autour des
+  mêmes texte d'accueil et par où commencer, puis des idées de prestataires.
 -->
 <template>
   <!-- ── Mobile : le board (couverture, réglages, rubriques), avec l'accueil autour ─── -->
@@ -47,8 +47,10 @@
   <EventBoardDesktop
     v-if="isDesktop"
     :event-meta="localEvent"
+    :rubriques="localEvent.rubriques"
     :cover-image="coverImage"
     @settings="navigateTo('/evenement/parametres')"
+    @rubrique="(rubriqueKey) => navigateTo(`/evenement/${rubriqueKey}`)"
   >
     <template #intro>
       <div class="board-intro">

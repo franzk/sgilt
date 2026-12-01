@@ -1,6 +1,6 @@
 <!--
   Accueil d'un événement de l'espace connecté (/app/events/{eventId}).
-  Desktop : le board desktop (bandeau de couverture, accroche), grille des rubriques,
+  Desktop : le board desktop (bandeau de couverture, rubriques et leur état),
   choix libre (recherche dans tout le catalogue) et idées de prestataires sans filtre.
   Mobile : le board (couverture, réglages, rubriques), les cartes « Page publique » et « Billetterie »
   si le back-office les a activées, puis le choix libre et les idées en carrousel.
@@ -13,24 +13,11 @@
       <EventBoardDesktop
         v-if="event"
         :event-meta="event"
+        :rubriques="rubriques"
         :cover-image="coverImage"
         @settings="navigateTo(`/app/events/${eventId}/parametres`)"
+        @rubrique="(rubriqueKey) => navigateTo(`/app/events/${eventId}/${rubriqueKey}`)"
       >
-        <ul class="rubrique-grid">
-          <li v-for="rubrique in rubriques" :key="rubrique.key">
-            <NuxtLink :to="`/app/events/${eventId}/${rubrique.key}`" class="rubrique-card">
-              <span
-                class="badge"
-                :style="{ background: rubriqueAccent(rubrique.key) }"
-                aria-hidden="true"
-              >
-                <component :is="rubriqueIcon(rubrique.key)" class="icon" />
-              </span>
-              <span class="name">{{ $t(`evenement.rubriques.${rubrique.key}`) }}</span>
-            </NuxtLink>
-          </li>
-        </ul>
-
         <EventFreeSearch @search="startAddPrestataireFlow()" />
 
         <PrestataireSuggestions
@@ -97,7 +84,6 @@ import EventFreeSearch from '~/components/evenement/EventFreeSearch.vue'
 import BilletterieCard from '~/components/evenement/BilletterieCard.vue'
 import PublicPageCard from '~/components/evenement/PublicPageCard.vue'
 import PrestataireSuggestions from '~/components/prestataire/PrestataireSuggestions.vue'
-import { rubriqueAccent, rubriqueIcon } from '~/constants/event-rubriques'
 import { useEventContext } from '~/data/evenement/useEventContext'
 import { defaultCoverPath } from '~/utils/eventCovers'
 
@@ -150,53 +136,6 @@ const startAddPrestataireFlow = (to?: string) => {
   flex: 1;
   display: flex;
   flex-direction: column;
-
-  .rubrique-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-    gap: $spacing-m;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    .rubrique-card {
-      display: flex;
-      align-items: center;
-      gap: $spacing-s;
-      height: 100%;
-      padding: $spacing-m;
-      border: 1px solid $divider-color;
-      border-radius: $radius-lg;
-      background: $surface-white;
-      color: $text-primary;
-      text-decoration: none;
-      transition: border-color 150ms ease;
-
-      &:hover {
-        border-color: $brand-primary;
-      }
-
-      .badge {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: 50%;
-
-        .icon {
-          width: 1.25rem;
-          height: 1.25rem;
-        }
-      }
-
-      .name {
-        font-size: $font-size-sm;
-        font-weight: $font-weight-semibold;
-      }
-    }
-  }
 }
 
 .cover-banner-skeleton {

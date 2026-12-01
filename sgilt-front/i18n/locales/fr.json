@@ -428,7 +428,9 @@
       "photo-video": "Photo / Vidéo",
       "hebergement": "Hébergement",
       "autre": "Autre",
-      "reservation-count": "{n} réservation | {n} réservations"
+      "reservation-count": "{n} réservation | {n} réservations",
+      "state-reserved": "Réservé",
+      "state-to-define": "À définir"
     },
     "rubrique": {
       "page-title": "{rubrique} - Sgilt",
