@@ -46,8 +46,3 @@ export function rubriqueIcon(key: string): Component {
 export function rubriqueAccent(key: string): string {
   return RUBRIQUE_ACCENTS[key] ?? DEFAULT_RUBRIQUE_ACCENT
 }
-
-// Photos de couverture de la fiche rubrique : chemins d'images de la banque (servies via
-// useImageUrl, comme BANK_IMAGE_PATHS). Partielle par construction : une rubrique sans entrée
-// n'a pas de couverture, en attendant que les visuels soient fournis.
-export const RUBRIQUE_COVERS: Partial<Record<string, string>> = {}

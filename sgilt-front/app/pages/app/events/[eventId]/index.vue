@@ -19,6 +19,7 @@
         @rubrique="(rubriqueKey) => navigateTo(`/app/events/${eventId}/${rubriqueKey}`)"
       >
         <EventInspirations
+          :description="$t('evenement.home.inspirations.description')"
           :subcat-keys="[]"
           @search="startAddPrestataireFlow()"
           @select="(provider) => startAddPrestataireFlow(`/${provider.slug}`)"

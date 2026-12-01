@@ -1,23 +1,25 @@
+<!--
+  Liste de toutes les réservations de l'événement, toutes rubriques confondues : l'écran du menu
+  « Réservations » de l'événement (/app/events/:eventId/reservations). Une réservation s'ouvre dans
+  reservations/[reservationId]/[[onglet]].vue.
+-->
 <template>
   <div class="reservations-list">
     <div v-if="!pending" class="column">
-      <h1 class="title">{{ $t('evenement.prestataires.title') }}</h1>
+      <h1 class="title">{{ $t('evenement.reservations.title') }}</h1>
 
       <ReservationList
         v-if="reservations.length > 0"
         :reservations="reservations"
         @open="(id) => navigateTo(`${listPath}/${id}`)"
       />
-      <p v-else class="empty">{{ $t('evenement.prestataires.empty') }}</p>
+      <p v-else class="empty">{{ $t('evenement.reservations.empty') }}</p>
     </div>
     <Sk v-else class="skeleton" />
   </div>
 </template>
 
 <script setup lang="ts">
-// Liste de toutes les réservations de l'événement, toutes rubriques confondues : l'écran du menu
-// « Prestataires » de l'événement (/app/events/:eventId/reservations). Une réservation s'ouvre dans
-// reservations/[reservationId]/[[onglet]].vue.
 import ReservationList from '~/components/app/ReservationList.vue'
 import Sk from '~/components/basics/Sk.vue'
 import { useEventContext } from '~/data/evenement/useEventContext'
@@ -25,7 +27,7 @@ import { useEventContext } from '~/data/evenement/useEventContext'
 definePageMeta({ layout: 'app' })
 
 const { t } = useI18n()
-useHead({ title: t('evenement.prestataires.page-title') })
+useHead({ title: t('evenement.reservations.page-title') })
 
 const { eventId, rubriques, pending } = useEventContext()
 

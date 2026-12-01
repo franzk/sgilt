@@ -67,6 +67,7 @@
     </template>
 
     <EventInspirations
+      :description="$t('evenement.home.inspirations.description')"
       :subcat-keys="inspirationSubcats"
       @search="navigateTo('/search')"
       @select="(provider) => navigateTo(`/${provider.slug}`)"

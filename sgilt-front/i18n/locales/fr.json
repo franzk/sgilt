@@ -404,10 +404,10 @@
         "search": "Rechercher un prestataire"
       }
     },
-    "prestataires": {
-      "page-title": "Prestataires - Sgilt",
-      "title": "Mes prestataires",
-      "empty": "Aucun prestataire pour le moment."
+    "reservations": {
+      "page-title": "Réservations - Sgilt",
+      "title": "Mes réservations",
+      "empty": "Aucune réservation pour le moment."
     },
     "banner": {
       "label": "Événement en cours de création",
@@ -436,12 +436,12 @@
     },
     "rubrique": {
       "page-title": "{rubrique} - Sgilt",
-      "back-aria": "Retour à mon événement",
-      "search": "Rechercher dans Sgilt",
+      "back": "Retour",
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
       "empty": "Aucune réservation pour le moment.",
       "inspirations-title": "Nos inspirations",
+      "inspirations-description": "Découvrez des prestataires et des ambiances qui s'accordent avec votre événement.",
       "see-more": "Voir plus",
       "content": {
         "lieu": {
@@ -1464,7 +1464,6 @@
   },
   "nav": {
     "home": "Accueil",
-    "prestataires": "Prestataires",
     "notifications": "Notifications",
     "profile": "Profil",
     "my-events": "Mes événements",

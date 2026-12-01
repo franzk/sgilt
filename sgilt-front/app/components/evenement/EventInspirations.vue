@@ -1,15 +1,18 @@
 <!--
-  Bandeau « Des idées pour vous inspirer » du board desktop, commun à l'espace connecté et au
-  parcours public : texte, quelques vignettes de prestataires suggérés et une tuile de recherche
-  (loupe) de la même taille. La page fournit les sous-catégories et décide de la navigation (recherche, clic sur
-  une vignette). Sans prestataire trouvé, le bandeau reste, sans vignettes.
+  Bandeau « Des idées pour vous inspirer » (desktop), commun à l'accueil et aux rubriques, dans
+  l'espace connecté comme dans le parcours public : texte, quelques vignettes de prestataires
+  suggérés et une tuile de recherche (loupe) de la même taille. La page fournit le texte, les
+  sous-catégories et décide de la navigation (recherche, clic sur une vignette). Sans prestataire
+  trouvé, le bandeau reste, sans vignettes.
 -->
 <template>
   <section class="event-inspirations">
     <div class="text">
       <h2 class="title">{{ $t('evenement.home.inspirations.title') }}</h2>
-      <p class="description">{{ $t('evenement.home.inspirations.description') }}</p>
+      <p class="description">{{ description }}</p>
     </div>
+
+    <span class="divider" aria-hidden="true" />
 
     <div class="thumbs">
       <template v-if="loading">
@@ -53,6 +56,8 @@ import { usePrestataireSuggestions } from '~/data/prestataire/usePrestataireSugg
 const THUMBS_COUNT = 3
 
 const props = defineProps<{
+  // Texte sous le titre, propre à l'écran (accueil : tout le catalogue ; rubrique : ce qu'elle regroupe).
+  description: string
   // Sous-catégories cherchées : vide, tout le catalogue ; null, pas encore connues (chargement).
   subcatKeys: string[] | null
 }>()
@@ -96,6 +101,13 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
       color: $text-secondary;
       line-height: 1.5;
     }
+  }
+
+  .divider {
+    flex-shrink: 0;
+    align-self: stretch;
+    width: 1px;
+    background: $divider-color;
   }
 
   .thumbs {

@@ -16,7 +16,14 @@
     </div>
     <div class="cards" :class="layout">
       <template v-if="loading">
-        <PrestataireCard v-for="n in count" :key="n" class="card" loading />
+        <PrestataireCard
+          v-for="n in count"
+          :key="n"
+          class="card"
+          loading
+          :landscape="layout === 'carousel'"
+          :hide-category="hideCategory"
+        />
       </template>
       <template v-else>
         <PrestataireCard
@@ -25,6 +32,8 @@
           class="card"
           :provider="provider"
           selectable
+          :landscape="layout === 'carousel'"
+          :hide-category="hideCategory"
           @select="$emit('select', provider)"
         />
       </template>
@@ -43,8 +52,10 @@ const props = defineProps<{
   subcatKeys: string[] | null
   count: number
   moreLabel: string
-  // Carrousel horizontal (mobile, colonne étroite) ou grille d'une ligne.
+  // Carrousel horizontal (mobile, colonne étroite, images en paysage) ou grille d'une ligne.
   layout: 'carousel' | 'grid'
+  // Sans le tag de catégorie sur les cartes (ex. dans une rubrique, où il la répète).
+  hideCategory?: boolean
 }>()
 
 defineEmits<{
@@ -108,7 +119,7 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
       }
 
       .card {
-        flex: 0 0 11rem;
+        flex: 0 0 8.5rem;
         scroll-snap-align: start;
       }
     }
