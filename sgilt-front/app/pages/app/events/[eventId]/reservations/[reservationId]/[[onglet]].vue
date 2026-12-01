@@ -1,5 +1,5 @@
 <!--
-  FICHE D'UNE RÉSERVATION, ouverte depuis la liste « Prestataires » de l'événement (ou depuis un mail,
+  FICHE D'UNE RÉSERVATION, ouverte depuis la liste « Réservations » de l'événement (ou depuis un mail,
   une notification). Exemple : événement 42, réservation 123.
     /app/events/42/reservations/123           onglet Suivi
     /app/events/42/reservations/123/details   onglet Détails (idem /documents, /prestataire)
@@ -26,7 +26,7 @@
 import ReservationBoard from '~/components/shared/ReservationBoard.vue'
 import { useEventContext } from '~/data/evenement/useEventContext'
 
-definePageMeta({ layout: 'app' })
+definePageMeta({ layout: 'app', eventSidebar: false })
 
 const route = useRoute()
 const { eventId, event } = useEventContext()
