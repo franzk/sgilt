@@ -65,8 +65,9 @@ import { useNbInvitesLabel } from '~/composables/useNbInvitesLabel'
 const { nbInvitesLabel } = useNbInvitesLabel()
 
 // Champs affichés : communs à l'événement en base (EventMeta) et à l'événement local (LocalEvent,
-// qui reprend les mêmes noms).
-type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville' | 'nbInvites'>
+// qui reprend les mêmes noms). Repris tels quels par le board desktop (EventBoardDesktop) : les
+// deux montrent les mêmes informations de l'événement.
+export type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville' | 'nbInvites'>
 
 defineProps<{
   eventMeta: BoardEventMeta

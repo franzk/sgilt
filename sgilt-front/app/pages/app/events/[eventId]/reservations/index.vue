@@ -51,9 +51,15 @@ const reservations = computed(() => rubriques.value.flatMap((rubrique) => rubriq
     flex-direction: column;
     gap: $spacing-m;
     width: 100%;
-    // Même largeur que la page rubrique (EventRubriqueDetail) : cartes réservation identiques.
     max-width: 45rem;
     padding: $spacing-m $section-padding-x $spacing-xl;
+
+    // Desktop : toute la largeur, comme la page rubrique (EventRubriqueDetail) — cartes réservation
+    // identiques d'une page à l'autre.
+    @media (min-width: $breakpoint-desktop) {
+      max-width: none;
+      padding: $spacing-l $spacing-xl $spacing-xl;
+    }
 
     .title {
       margin: 0;

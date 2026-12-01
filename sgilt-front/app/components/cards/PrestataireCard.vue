@@ -112,12 +112,12 @@ function handleClick() {
     width: 100%;
     aspect-ratio: 1.1 / 1;
     overflow: hidden;
+    margin: 0;
+    border-radius: 12px;
 
     &.landscape {
       aspect-ratio: 4 / 3;
     }
-    margin: 0;
-    border-radius: 12px;
 
     img {
       width: 100%;

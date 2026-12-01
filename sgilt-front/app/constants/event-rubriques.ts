@@ -1,3 +1,7 @@
+/**
+ * Constantes — présentation des rubriques d'un événement : icône et couleur d'accent par clé de
+ * rubrique, avec des valeurs par défaut pour une rubrique sans visuel dédié.
+ */
 import { markRaw, type Component } from 'vue'
 import {
   Building2Icon,

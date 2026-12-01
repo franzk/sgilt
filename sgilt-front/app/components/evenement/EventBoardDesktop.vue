@@ -1,8 +1,8 @@
 <!--
   Event board desktop, commun au parcours public (/evenement, événement local) et à l'espace connecté
-  (/app/events/:id, événement en base) : bandeau de couverture (titre, date, ville, « Modifier »),
-  accueil propre à la page (slot `intro`, rempli par le parcours public), « Votre organisation »
-  (les rubriques et leur état) puis le contenu de la page.
+  (/app/events/:id, événement en base) : bandeau de couverture (titre, date, ville, invités,
+  « Modifier »), accueil propre à la page (slot `intro`, rempli par le parcours public),
+  « Votre organisation » (les rubriques et leur état) puis le contenu de la page.
   Pendant desktop d'EventBoard ; la page fournit les données et décide de la navigation (réglages,
   rubrique).
 -->
@@ -19,6 +19,9 @@
           </span>
           <span v-if="eventMeta.ville" class="info-line">
             <MapPin2Icon class="icon" />{{ eventMeta.ville }}
+          </span>
+          <span v-if="eventMeta.nbInvites" class="info-line">
+            <GroupIcon class="icon" />{{ nbInvitesLabel(eventMeta.nbInvites) }}
           </span>
         </div>
       </div>
@@ -51,15 +54,20 @@
 </template>
 
 <script setup lang="ts">
-import { CalendarEventIcon, MapPin2Icon, PencilIcon, StackIcon } from '@remixicons/vue/line'
+import {
+  CalendarEventIcon,
+  GroupIcon,
+  MapPin2Icon,
+  PencilIcon,
+  StackIcon,
+} from '@remixicons/vue/line'
 import EventRubriqueCard from '~/components/evenement/EventRubriqueCard.vue'
-import type { EventMeta } from '~/data/evenement/domain/EventMeta'
+import { type BoardEventMeta } from '~/components/evenement/EventBoard.vue'
 import type { EventRubrique } from '~/data/evenement/domain/EventRubrique'
 import { formatDate } from '~/utils/dateUtils'
+import { useNbInvitesLabel } from '~/composables/useNbInvitesLabel'
 
-// Champs affichés : communs à l'événement en base (EventMeta) et à l'événement local (LocalEvent,
-// qui reprend les mêmes noms).
-type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville'>
+const { nbInvitesLabel } = useNbInvitesLabel()
 
 defineProps<{
   eventMeta: BoardEventMeta

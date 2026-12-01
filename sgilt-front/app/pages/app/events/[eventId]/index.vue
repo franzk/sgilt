@@ -20,7 +20,7 @@
       >
         <EventInspirations
           :description="$t('evenement.home.inspirations.description')"
-          :subcat-keys="[]"
+          :subcat-keys="ALL_SUBCATS"
           @search="startAddPrestataireFlow()"
           @select="(provider) => startAddPrestataireFlow(`/${provider.slug}`)"
         />
@@ -51,7 +51,7 @@
         <EventFreeSearch @search="startAddPrestataireFlow()" />
 
         <PrestataireSuggestions
-          :subcat-keys="[]"
+          :subcat-keys="ALL_SUBCATS"
           :count="INSPIRATIONS_COUNT"
           :more-label="$t('evenement.home.inspirations.see-all')"
           layout="carousel"
@@ -83,6 +83,9 @@ import { defaultCoverPath } from '~/utils/eventCovers'
 definePageMeta({ layout: 'app' })
 
 const INSPIRATIONS_COUNT = 4
+// Idées sans filtre (tout le catalogue). Constante : un littéral [] dans le template changerait
+// d'identité à chaque rendu (ex. rechargement des rubriques) et relancerait la recherche.
+const ALL_SUBCATS: string[] = []
 
 const { eventId, event, rubriques, pending } = useEventContext()
 

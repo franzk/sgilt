@@ -3,7 +3,8 @@
   l'espace connecté comme dans le parcours public : texte, quelques vignettes de prestataires
   suggérés et une tuile de recherche (loupe) de la même taille. La page fournit le texte, les
   sous-catégories et décide de la navigation (recherche, clic sur une vignette). Sans prestataire
-  trouvé, le bandeau reste, sans vignettes.
+  trouvé, le bandeau reste, sans vignettes. Quand la place manque, il montre moins de vignettes
+  (jamais rétrécies) ; la tuile de recherche reste toujours.
 -->
 <template>
   <section class="event-inspirations">
@@ -73,7 +74,12 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
 <style scoped lang="scss">
 @use '@/assets/styles/base' as *;
 
+// Largeurs servant au calcul des seuils d'affichage des vignettes (voir plus bas).
+$thumb-width: 8.5rem;
+
 .event-inspirations {
+  // Les vignettes s'adaptent à la largeur du bandeau lui-même (accueil, rubrique…), pas de l'écran.
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: $spacing-l;
@@ -118,7 +124,7 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
     .thumb {
       display: block;
       flex-shrink: 0;
-      width: 8.5rem;
+      width: $thumb-width;
       height: 6.5rem;
       padding: 0;
       border: none;
@@ -170,6 +176,28 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
           }
         }
       }
+    }
+  }
+
+  // ── Moins de vignettes quand la place manque ─────────────────────────────────
+  // Largeur utile nécessaire (hors padding) : texte 12rem + 2 écarts de 1.5rem + séparateur
+  // + n tuiles de 8.5rem séparées de 1rem. Soit 52.25rem pour 3 vignettes + la loupe, 42.75rem
+  // pour 2, 33.25rem pour 1. En dessous, on masque la dernière vignette ; la loupe reste.
+  @container (max-width: 52.25rem) {
+    .thumbs .thumb:nth-child(3):not(.search-tile) {
+      display: none;
+    }
+  }
+
+  @container (max-width: 42.75rem) {
+    .thumbs .thumb:nth-child(2):not(.search-tile) {
+      display: none;
+    }
+  }
+
+  @container (max-width: 33.25rem) {
+    .thumbs .thumb:nth-child(1):not(.search-tile) {
+      display: none;
     }
   }
 }

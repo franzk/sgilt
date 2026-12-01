@@ -25,6 +25,7 @@
 <script setup lang="ts">
 import EventSidebar from '~/components/evenement/EventSidebar.vue'
 import { provideEventContext } from '~/data/evenement/useEventContext'
+import { CLOSED_RESERVATION_STATUSES } from '~/data/reservation/domain/ReservationStatus'
 
 definePageMeta({ layout: 'app' })
 
@@ -35,12 +36,12 @@ const { eventId, event, rubriques, refresh } = provideEventContext(route.params.
 
 useHead(computed(() => ({ title: event.value?.title ?? '' })))
 
-// Nombre affiché sur « Réservations » dans la sidebar : les réservations non annulées.
+// Nombre affiché sur « Réservations » dans la sidebar : les réservations ni refusées ni annulées.
 const reservationsCount = computed(
   () =>
     rubriques.value
       .flatMap((rubrique) => rubrique.reservations)
-      .filter((reservation) => reservation.status !== 'annulee').length,
+      .filter((reservation) => !CLOSED_RESERVATION_STATUSES.includes(reservation.status)).length,
 )
 
 // Chaque navigation dans l'événement recharge ses données en arrière-plan : statuts et compteurs

@@ -30,13 +30,11 @@
 import { ArrowRightSIcon } from '@remixicons/vue/line'
 import { CheckboxCircleIcon } from '@remixicons/vue/fill'
 import { rubriqueAccent, rubriqueIcon } from '~/constants/event-rubriques'
-import type { ReservationStatus } from '~/data/reservation/domain/ReservationStatus'
+import {
+  ONGOING_RESERVATION_STATUSES,
+  RESERVED_RESERVATION_STATUSES,
+} from '~/data/reservation/domain/ReservationStatus'
 import type { ReservationSummary } from '~/data/reservation/domain/ReservationSummary'
-
-// Statuts qui rendent la rubrique « Réservé ».
-const RESERVED_STATUSES: ReservationStatus[] = ['confirmee', 'realisee']
-// Statuts des réservations en cours, comptées tant que la rubrique n'est pas réservée.
-const ONGOING_STATUSES: ReservationStatus[] = ['nouvelle', 'en_discussion']
 
 const props = defineProps<{
   rubriqueKey: string
@@ -49,12 +47,15 @@ const { t } = useI18n()
 const accentColor = computed(() => rubriqueAccent(props.rubriqueKey))
 
 const reserved = computed(() =>
-  props.reservations.some((reservation) => RESERVED_STATUSES.includes(reservation.status)),
+  props.reservations.some((reservation) =>
+    RESERVED_RESERVATION_STATUSES.includes(reservation.status),
+  ),
 )
 const ongoingCount = computed(
   () =>
-    props.reservations.filter((reservation) => ONGOING_STATUSES.includes(reservation.status))
-      .length,
+    props.reservations.filter((reservation) =>
+      ONGOING_RESERVATION_STATUSES.includes(reservation.status),
+    ).length,
 )
 </script>
 
