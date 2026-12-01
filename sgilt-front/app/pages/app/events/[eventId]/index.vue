@@ -1,6 +1,6 @@
 <!--
   Accueil d'un événement de l'espace connecté (/app/events/{eventId}).
-  Desktop : titre de l'événement, invitation, grille des rubriques,
+  Desktop : le board desktop (bandeau de couverture, accroche), grille des rubriques,
   choix libre (recherche dans tout le catalogue) et idées de prestataires sans filtre.
   Mobile : le board (couverture, réglages, rubriques), les cartes « Page publique » et « Billetterie »
   si le back-office les a activées, puis le choix libre et les idées en carrousel.
@@ -9,13 +9,13 @@
 <template>
   <div class="event-page">
     <!-- ── Desktop ────────────────────────────────────────────────────────────── -->
-    <div v-if="isDesktop" class="home">
-      <template v-if="event">
-        <div class="intro">
-          <h1 class="title">{{ event.title }}</h1>
-          <p class="invite">{{ $t('evenement.home.invite') }}</p>
-        </div>
-
+    <template v-if="isDesktop">
+      <EventBoardDesktop
+        v-if="event"
+        :event-meta="event"
+        :cover-image="coverImage"
+        @settings="navigateTo(`/app/events/${eventId}/parametres`)"
+      >
         <ul class="rubrique-grid">
           <li v-for="rubrique in rubriques" :key="rubrique.key">
             <NuxtLink :to="`/app/events/${eventId}/${rubrique.key}`" class="rubrique-card">
@@ -45,8 +45,8 @@
             <h2 class="section-title">{{ $t('evenement.home.inspirations.title') }}</h2>
           </template>
         </PrestataireSuggestions>
-      </template>
-    </div>
+      </EventBoardDesktop>
+    </template>
 
     <!-- ── Mobile : même board que le parcours public ─────────────────────────── -->
     <template v-if="isMobile">
@@ -92,6 +92,7 @@
 <script setup lang="ts">
 import Sk from '~/components/basics/Sk.vue'
 import EventBoard from '~/components/evenement/EventBoard.vue'
+import EventBoardDesktop from '~/components/evenement/EventBoardDesktop.vue'
 import EventFreeSearch from '~/components/evenement/EventFreeSearch.vue'
 import BilletterieCard from '~/components/evenement/BilletterieCard.vue'
 import PublicPageCard from '~/components/evenement/PublicPageCard.vue'
@@ -150,76 +151,49 @@ const startAddPrestataireFlow = (to?: string) => {
   display: flex;
   flex-direction: column;
 
-  .home {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-xl;
-    padding: $spacing-xl;
+  .rubrique-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: $spacing-m;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 
-    .intro {
+    .rubrique-card {
       display: flex;
-      flex-direction: column;
+      align-items: center;
       gap: $spacing-s;
+      height: 100%;
+      padding: $spacing-m;
+      border: 1px solid $divider-color;
+      border-radius: $radius-lg;
+      background: $surface-white;
+      color: $text-primary;
+      text-decoration: none;
+      transition: border-color 150ms ease;
 
-      .title {
-        margin: 0;
-        font-family: 'Cormorant Garamond', serif;
-        font-size: 2.25rem;
-        font-weight: 600;
-        color: $text-primary;
+      &:hover {
+        border-color: $brand-primary;
       }
 
-      .invite {
-        margin: 0;
-        color: $text-secondary;
-        font-size: $font-size-md;
-      }
-    }
-
-    .rubrique-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-      gap: $spacing-m;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-
-      .rubrique-card {
+      .badge {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
-        gap: $spacing-s;
-        height: 100%;
-        padding: $spacing-m;
-        border: 1px solid $divider-color;
-        border-radius: $radius-lg;
-        background: $surface-white;
-        color: $text-primary;
-        text-decoration: none;
-        transition: border-color 150ms ease;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
 
-        &:hover {
-          border-color: $brand-primary;
+        .icon {
+          width: 1.25rem;
+          height: 1.25rem;
         }
+      }
 
-        .badge {
-          display: flex;
-          flex-shrink: 0;
-          align-items: center;
-          justify-content: center;
-          width: 2.5rem;
-          height: 2.5rem;
-          border-radius: 50%;
-
-          .icon {
-            width: 1.25rem;
-            height: 1.25rem;
-          }
-        }
-
-        .name {
-          font-size: $font-size-sm;
-          font-weight: $font-weight-semibold;
-        }
+      .name {
+        font-size: $font-size-sm;
+        font-weight: $font-weight-semibold;
       }
     }
   }
