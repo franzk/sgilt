@@ -62,7 +62,7 @@ import {
   StackIcon,
 } from '@remixicons/vue/line'
 import EventRubriqueCard from '~/components/evenement/EventRubriqueCard.vue'
-import { type BoardEventMeta } from '~/components/evenement/EventBoard.vue'
+import type { BoardEventMeta } from '~/components/evenement/EventBoard.vue'
 import type { EventRubrique } from '~/data/evenement/domain/EventRubrique'
 import { formatDate } from '~/utils/dateUtils'
 import { useNbInvitesLabel } from '~/composables/useNbInvitesLabel'

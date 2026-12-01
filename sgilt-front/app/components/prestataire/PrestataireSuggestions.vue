@@ -1,7 +1,8 @@
 <!--
-  Section de quelques prestataires suggérés (titre, « voir plus », cartes) : inspirations d'une
-  rubrique, idées de l'accueil de l'événement. La page fournit les sous-catégories et décide de la
-  navigation (« voir plus », clic sur une carte).
+  Carrousel de quelques prestataires suggérés (titre, « voir plus », cartes aux images en paysage),
+  en mobile : inspirations d'une rubrique, idées de l'accueil de l'événement. En desktop, c'est le
+  bandeau EventInspirations. La page fournit les sous-catégories et décide de la navigation
+  (« voir plus », clic sur une carte).
 -->
 <template>
   <!-- Rien si la recherche ne trouve personne. -->
@@ -14,14 +15,14 @@
         <ArrowRightIcon class="icon" aria-hidden="true" />
       </button>
     </div>
-    <div class="cards" :class="layout">
+    <div class="cards">
       <template v-if="loading">
         <PrestataireCard
           v-for="n in count"
           :key="n"
           class="card"
           loading
-          :landscape="layout === 'carousel'"
+          landscape
           :hide-category="hideCategory"
         />
       </template>
@@ -32,7 +33,7 @@
           class="card"
           :provider="provider"
           selectable
-          :landscape="layout === 'carousel'"
+          landscape
           :hide-category="hideCategory"
           @select="$emit('select', provider)"
         />
@@ -52,8 +53,6 @@ const props = defineProps<{
   subcatKeys: string[] | null
   count: number
   moreLabel: string
-  // Carrousel horizontal (mobile, colonne étroite, images en paysage) ou grille d'une ligne.
-  layout: 'carousel' | 'grid'
   // Sans le tag de catégorie sur les cartes (ex. dans une rubrique, où il la répète).
   hideCategory?: boolean
 }>()
@@ -102,32 +101,24 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
     }
   }
 
+  // Défilement horizontal : les cartes débordent jusqu'aux bords de l'écran.
   .cards {
-    // Défilement horizontal : les cartes débordent jusqu'aux bords de l'écran.
-    &.carousel {
-      display: flex;
-      gap: $spacing-s;
-      margin: 0 (-$spacing-m);
-      // Marge verticale : laisse la place à l'élévation des cartes au survol.
-      padding: $spacing-xs $spacing-m;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
+    display: flex;
+    gap: $spacing-s;
+    margin: 0 (-$spacing-m);
+    // Marge verticale : laisse la place à l'élévation des cartes au survol.
+    padding: $spacing-xs $spacing-m;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
 
-      &::-webkit-scrollbar {
-        display: none;
-      }
-
-      .card {
-        flex: 0 0 8.5rem;
-        scroll-snap-align: start;
-      }
+    &::-webkit-scrollbar {
+      display: none;
     }
 
-    &.grid {
-      display: grid;
-      grid-template-columns: repeat(v-bind(count), minmax(0, 1fr));
-      gap: $spacing-m;
+    .card {
+      flex: 0 0 8.5rem;
+      scroll-snap-align: start;
     }
   }
 }

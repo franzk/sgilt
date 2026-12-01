@@ -66,7 +66,8 @@ const { nbInvitesLabel } = useNbInvitesLabel()
 
 // Champs affichés : communs à l'événement en base (EventMeta) et à l'événement local (LocalEvent,
 // qui reprend les mêmes noms). Repris tels quels par le board desktop (EventBoardDesktop) : les
-// deux montrent les mêmes informations de l'événement.
+// deux montrent les mêmes informations de l'événement. Pas le lieu, volontairement : la ville
+// suffit dans le bandeau ; le lieu reste dans les paramètres.
 export type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville' | 'nbInvites'>
 
 defineProps<{

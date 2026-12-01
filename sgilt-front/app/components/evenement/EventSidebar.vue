@@ -1,9 +1,8 @@
 <!--
-  Sidebar desktop d'un événement : navigation (Accueil, Réservations avec le nombre de réservations
-  non annulées, Page publique, Billetterie), l'entrée active déduite de l'URL. L'événement lui-même
-  (bandeau) et ses rubriques sont sur l'accueil (EventBoardDesktop). Partagée par l'événement en
-  base (/app/events/{eventId}) et l'événement local (/evenement, Accueil seul) : les liens partent
-  du chemin du board.
+  Sidebar desktop d'un événement de l'espace connecté (/app/events/{eventId}) : navigation (Accueil,
+  Réservations avec le nombre de réservations ni refusées ni annulées, Page publique, Billetterie),
+  l'entrée active déduite de l'URL. L'événement lui-même (bandeau) et ses rubriques sont sur
+  l'accueil (EventBoardDesktop). Le parcours public (/evenement) n'a pas de sidebar.
 -->
 <template>
   <aside class="event-sidebar">
@@ -13,7 +12,6 @@
         <span class="label">{{ $t('nav.home') }}</span>
       </NuxtLink>
       <NuxtLink
-        v-if="showReservations"
         :to="`${boardPath}/${RESERVATIONS_KEY}`"
         class="item"
         :class="{ active: activeKey === RESERVATIONS_KEY }"
@@ -58,13 +56,11 @@ const BILLETTERIE_KEY = 'billetterie'
 const props = defineProps<{
   // Chemin du board de l'événement, base de tous les liens.
   boardPath: string
-  // Entrée « Réservations » : absente quand l'événement n'en a jamais (public).
-  showReservations?: boolean
-  // Nombre affiché sur « Réservations » (réservations non annulées) ; rien à 0.
+  // Nombre affiché sur « Réservations » (réservations ni refusées ni annulées) ; rien à 0.
   reservationsCount?: number
-  // Entrée « Page publique » : seulement dans l'espace connecté, si le back-office l'a activée.
+  // Entrée « Page publique » : seulement si le back-office l'a activée.
   showPublicPage?: boolean
-  // Entrée « Billetterie » : seulement dans l'espace connecté, si le back-office l'a activée.
+  // Entrée « Billetterie » : seulement si le back-office l'a activée.
   showBilletterie?: boolean
 }>()
 

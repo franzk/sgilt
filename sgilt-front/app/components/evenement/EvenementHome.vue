@@ -33,7 +33,6 @@
       :subcat-keys="inspirationSubcats"
       :count="INSPIRATIONS_COUNT"
       :more-label="$t('evenement.home.inspirations.see-all')"
-      layout="carousel"
       @more="navigateTo('/search')"
       @select="(provider) => navigateTo(`/${provider.slug}`)"
     >
@@ -67,7 +66,7 @@
     </template>
 
     <EventInspirations
-      :description="$t('evenement.home.inspirations.description')"
+      :description="$t('evenement.home.inspirations.description-event')"
       :subcat-keys="inspirationSubcats"
       @search="navigateTo('/search')"
       @select="(provider) => navigateTo(`/${provider.slug}`)"

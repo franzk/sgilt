@@ -57,7 +57,8 @@ import { usePrestataireSuggestions } from '~/data/prestataire/usePrestataireSugg
 const THUMBS_COUNT = 3
 
 const props = defineProps<{
-  // Texte sous le titre, propre à l'écran (accueil : tout le catalogue ; rubrique : ce qu'elle regroupe).
+  // Texte sous le titre, accordé au filtrage : tout le catalogue (accueil /app), ou ce qui
+  // correspond à l'événement (accueil public, rubrique).
   description: string
   // Sous-catégories cherchées : vide, tout le catalogue ; null, pas encore connues (chargement).
   subcatKeys: string[] | null
@@ -72,17 +73,33 @@ const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys,
 </script>
 
 <style scoped lang="scss">
+@use 'sass:math';
 @use '@/assets/styles/base' as *;
 
-// Largeurs servant au calcul des seuils d'affichage des vignettes (voir plus bas).
+// ── Largeurs du bandeau, en rem (les tokens d'espacement sont en px : convertis) ──
+@function to-rem($px) {
+  @return math.div($px, 16px) * 1rem;
+}
+
 $thumb-width: 8.5rem;
+$thumb-gap: to-rem($spacing-m);
+$text-min-width: 12rem;
+$band-gap: to-rem($spacing-l);
+$divider-width: to-rem(1px);
+
+// Largeur utile (hors padding) qu'il faut pour afficher `$tiles` tuiles (vignettes + loupe) :
+// texte, séparateur et ses deux écarts, puis les tuiles et leurs écarts.
+@function band-width($tiles) {
+  @return $text-min-width + 2 * $band-gap + $divider-width + $tiles * $thumb-width +
+    ($tiles - 1) * $thumb-gap;
+}
 
 .event-inspirations {
   // Les vignettes s'adaptent à la largeur du bandeau lui-même (accueil, rubrique…), pas de l'écran.
   container-type: inline-size;
   display: flex;
   align-items: center;
-  gap: $spacing-l;
+  gap: $band-gap;
   padding: $spacing-l $spacing-xl;
   border-radius: $radius-lg;
   background: $surface-soft;
@@ -92,7 +109,7 @@ $thumb-width: 8.5rem;
     display: flex;
     flex-direction: column;
     gap: $spacing-xs;
-    min-width: 12rem;
+    min-width: $text-min-width;
 
     .title {
       margin: 0;
@@ -112,14 +129,14 @@ $thumb-width: 8.5rem;
   .divider {
     flex-shrink: 0;
     align-self: stretch;
-    width: 1px;
+    width: $divider-width;
     background: $divider-color;
   }
 
   .thumbs {
     display: flex;
     flex-shrink: 0;
-    gap: $spacing-m;
+    gap: $thumb-gap;
 
     .thumb {
       display: block;
@@ -180,22 +197,21 @@ $thumb-width: 8.5rem;
   }
 
   // ── Moins de vignettes quand la place manque ─────────────────────────────────
-  // Largeur utile nécessaire (hors padding) : texte 12rem + 2 écarts de 1.5rem + séparateur
-  // + n tuiles de 8.5rem séparées de 1rem. Soit 52.25rem pour 3 vignettes + la loupe, 42.75rem
-  // pour 2, 33.25rem pour 1. En dessous, on masque la dernière vignette ; la loupe reste.
-  @container (max-width: 52.25rem) {
+  // Sous la largeur qu'il faut pour 3 vignettes + la loupe, on masque la 3e ; puis la 2e, puis la
+  // 1re. La loupe reste toujours.
+  @container (max-width: #{band-width(4)}) {
     .thumbs .thumb:nth-child(3):not(.search-tile) {
       display: none;
     }
   }
 
-  @container (max-width: 42.75rem) {
+  @container (max-width: #{band-width(3)}) {
     .thumbs .thumb:nth-child(2):not(.search-tile) {
       display: none;
     }
   }
 
-  @container (max-width: 33.25rem) {
+  @container (max-width: #{band-width(2)}) {
     .thumbs .thumb:nth-child(1):not(.search-tile) {
       display: none;
     }

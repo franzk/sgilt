@@ -13,7 +13,7 @@
         <button
           class="back"
           type="button"
-          :aria-label="$t('evenement.rubrique.back')"
+          :aria-label="$t('evenement.rubrique.back-aria')"
           @click="$emit('back')"
         >
           <ArrowLeftIcon class="icon" />
@@ -52,7 +52,7 @@
       <EventInspirations
         v-if="isDesktop"
         class="inspirations"
-        :description="$t('evenement.rubrique.inspirations-description')"
+        :description="$t('evenement.home.inspirations.description-event')"
         :subcat-keys="inspirationSubcats"
         @search="search"
         @select="(provider) => $emit('open-provider', provider.slug)"
@@ -62,7 +62,6 @@
         :subcat-keys="inspirationSubcats"
         :count="INSPIRATIONS_COUNT"
         :more-label="$t('evenement.rubrique.see-more')"
-        layout="carousel"
         hide-category
         @more="search"
         @select="(provider) => $emit('open-provider', provider.slug)"

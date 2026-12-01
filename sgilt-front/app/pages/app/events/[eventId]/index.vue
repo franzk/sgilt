@@ -11,7 +11,7 @@
     <!-- ── Desktop ────────────────────────────────────────────────────────────── -->
     <template v-if="isDesktop">
       <EventBoardDesktop
-        v-if="event"
+        v-if="!pending && event"
         :event-meta="event"
         :rubriques="rubriques"
         :cover-image="coverImage"
@@ -25,6 +25,10 @@
           @select="(provider) => startAddPrestataireFlow(`/${provider.slug}`)"
         />
       </EventBoardDesktop>
+      <!-- Pendant le chargement : la place du bandeau, comme sur mobile. -->
+      <div v-else class="desktop-skeleton">
+        <Sk class="banner-skeleton" light />
+      </div>
     </template>
 
     <!-- ── Mobile : même board que le parcours public ─────────────────────────── -->
@@ -54,7 +58,6 @@
           :subcat-keys="ALL_SUBCATS"
           :count="INSPIRATIONS_COUNT"
           :more-label="$t('evenement.home.inspirations.see-all')"
-          layout="carousel"
           @more="startAddPrestataireFlow()"
           @select="(provider) => startAddPrestataireFlow(`/${provider.slug}`)"
         >
@@ -136,5 +139,15 @@ const startAddPrestataireFlow = (to?: string) => {
 
 .cover-banner-skeleton {
   height: 12.5rem;
+}
+
+// Mêmes marges et même bandeau que le board desktop (EventBoardDesktop).
+.desktop-skeleton {
+  padding: $spacing-l $spacing-xl $spacing-xl;
+
+  .banner-skeleton {
+    height: 12.5rem;
+    border-radius: $radius-lg;
+  }
 }
 </style>

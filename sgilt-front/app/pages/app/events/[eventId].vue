@@ -11,7 +11,6 @@
       v-if="isDesktop && event && !route.meta.fullscreen && route.meta.eventSidebar !== false"
       class="sidebar"
       :board-path="`/app/events/${eventId}`"
-      show-reservations
       :reservations-count="reservationsCount"
       :show-public-page="!!event.publicPageStatus"
       :show-billetterie="!!event.billetterieEnabled"

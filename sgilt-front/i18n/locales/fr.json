@@ -401,6 +401,7 @@
         "title": "Des idées pour vous inspirer",
         "see-all": "Voir tous les prestataires",
         "description": "Parcourez les prestataires Sgilt, sans passer par une rubrique.",
+        "description-event": "Découvrez des prestataires et des ambiances qui s'accordent avec votre événement.",
         "search": "Rechercher un prestataire"
       }
     },
@@ -436,12 +437,11 @@
     },
     "rubrique": {
       "page-title": "{rubrique} - Sgilt",
-      "back": "Retour",
+      "back-aria": "Retour à mon événement",
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
       "empty": "Aucune réservation pour le moment.",
       "inspirations-title": "Nos inspirations",
-      "inspirations-description": "Découvrez des prestataires et des ambiances qui s'accordent avec votre événement.",
       "see-more": "Voir plus",
       "content": {
         "lieu": {
