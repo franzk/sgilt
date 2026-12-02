@@ -1,21 +1,24 @@
+<!--
+  Navigation à l'intérieur d'un événement (/app/events/:id et ses sous-pages), en mobile : remplace
+  la navigation globale de l'espace connecté. On sort de l'événement par le header. Mêmes entrées
+  Accueil / Réservations que la sidebar desktop (EventSidebar).
+-->
 <template>
   <nav class="bottom-nav">
-    <NuxtLink :to="boardPath" class="item" :class="{ active: !isPrestatairesActive }">
+    <NuxtLink :to="boardPath" class="item" :class="{ active: !isReservationsActive }">
       <Home2Icon class="icon" />
       <span class="label">{{ $t('nav.home') }}</span>
     </NuxtLink>
 
-    <NuxtLink :to="prestatairesPath" class="item" :class="{ active: isPrestatairesActive }">
-      <TeamIcon class="icon" />
-      <span class="label">{{ $t('nav.prestataires') }}</span>
+    <NuxtLink :to="reservationsPath" class="item" :class="{ active: isReservationsActive }">
+      <CalendarIcon class="icon" />
+      <span class="label">{{ $t('nav.reservations') }}</span>
     </NuxtLink>
   </nav>
 </template>
 
 <script setup lang="ts">
-// Navigation à l'intérieur d'un événement (/app/events/:id et ses sous-pages) : remplace la
-// navigation globale de l'espace connecté. On sort de l'événement par le header.
-import { Home2Icon, TeamIcon } from '@remixicons/vue/line'
+import { CalendarIcon, Home2Icon } from '@remixicons/vue/line'
 
 const props = defineProps<{
   eventId: string
@@ -23,12 +26,12 @@ const props = defineProps<{
 
 const route = useRoute()
 const boardPath = computed(() => `/app/events/${props.eventId}`)
-const prestatairesPath = computed(() => `${boardPath.value}/reservations`)
+const reservationsPath = computed(() => `${boardPath.value}/reservations`)
 // Onglet en surbrillance :
-// - [Prestataires] sur la liste et les réservations ouvertes depuis elle (/reservations/:id),
+// - [Réservations] sur la liste et les réservations ouvertes depuis elle (/reservations/:id),
 // - [Accueil] sur toutes les autres pages de l'événement (board, rubrique, paramètres,
 //    réservations ouvertes depuis une rubrique).
-const isPrestatairesActive = computed(() => route.path.startsWith(prestatairesPath.value))
+const isReservationsActive = computed(() => route.path.startsWith(reservationsPath.value))
 </script>
 
 <style scoped lang="scss">

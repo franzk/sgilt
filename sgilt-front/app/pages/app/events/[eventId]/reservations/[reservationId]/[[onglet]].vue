@@ -1,5 +1,5 @@
 <!--
-  FICHE D'UNE RÉSERVATION, ouverte depuis la liste « Prestataires » de l'événement (ou depuis un mail,
+  FICHE D'UNE RÉSERVATION, ouverte depuis la liste « Réservations » de l'événement (ou depuis un mail,
   une notification). Exemple : événement 42, réservation 123.
     /app/events/42/reservations/123           onglet Suivi
     /app/events/42/reservations/123/details   onglet Détails (idem /documents, /prestataire)
@@ -22,16 +22,16 @@
 </template>
 
 <script setup lang="ts">
-// Fiche d'une réservation ouverte depuis la liste « Prestataires » (voir le commentaire en tête).
+// Fiche d'une réservation ouverte depuis la liste « Réservations » (voir le commentaire en tête).
 import ReservationBoard from '~/components/shared/ReservationBoard.vue'
 import { useEventContext } from '~/data/evenement/useEventContext'
 
-definePageMeta({ layout: 'app' })
+definePageMeta({ layout: 'app', eventSidebar: false })
 
 const route = useRoute()
 const { eventId, event } = useEventContext()
 
-// La liste « Prestataires », d'où la fiche est normalement ouverte.
+// La liste « Réservations », d'où la fiche est normalement ouverte.
 const listPath = `/app/events/${eventId}/reservations`
 // Retour : la liste, sauf à l'arrivée d'un client invité (?from=invitation) — l'event board.
 const backPath = route.query.from === 'invitation' ? `/app/events/${eventId}` : listPath

@@ -158,17 +158,6 @@
     "page-title": "Votre organisation - Sgilt",
     "rubriques-title": "Votre organisation",
     "settings-aria": "Paramètres de l'événement",
-    "board": {
-      "tagline": {
-        "mariage": "Une belle journée se prépare !",
-        "anniversaire": "Ça se fête, et ça se prépare !",
-        "soiree_privee": "Une belle soirée en perspective !",
-        "fete_entreprise": "Un beau moment à partager !",
-        "seminaire": "Une belle journée d'équipe se prépare !",
-        "evenement_public": "Un événement qui rassemble !",
-        "autre": "Une belle idée prend forme !"
-      }
-    },
     "page-publique": {
       "page-title": "Page publique - Sgilt",
       "title": "Page publique",
@@ -364,7 +353,6 @@
       "journal": "Journal des modifications"
     },
     "home": {
-      "invite": "Choisissez une rubrique pour avancer dans votre organisation.",
       "hero": {
         "title": {
           "mariage": "Votre mariage prend forme ! 🎉",
@@ -404,15 +392,6 @@
           "description": "Photographes, vidéastes, photobooths pour immortaliser le jour J."
         }
       },
-      "glance": {
-        "title": "Votre événement en un coup d'œil",
-        "date": "Date",
-        "nb-invites": "Nombre d'invités",
-        "type": "Type d'événement",
-        "lieu": "Lieu",
-        "to-define": "À définir",
-        "edit": "Modifier les informations"
-      },
       "free-search": {
         "title": "Vous savez déjà ce qu'il vous faut ?",
         "description": "Parcourez tous les prestataires Sgilt, sans passer par une rubrique.",
@@ -420,13 +399,16 @@
       },
       "inspirations": {
         "title": "Des idées pour vous inspirer",
-        "see-all": "Voir tous les prestataires"
+        "see-all": "Voir tous les prestataires",
+        "description": "Parcourez les prestataires Sgilt, sans passer par une rubrique.",
+        "description-event": "Découvrez des prestataires et des ambiances qui s'accordent avec votre événement.",
+        "search": "Rechercher un prestataire"
       }
     },
-    "prestataires": {
-      "page-title": "Prestataires - Sgilt",
-      "title": "Mes prestataires",
-      "empty": "Aucun prestataire pour le moment."
+    "reservations": {
+      "page-title": "Réservations - Sgilt",
+      "title": "Mes réservations",
+      "empty": "Aucune réservation pour le moment."
     },
     "banner": {
       "label": "Événement en cours de création",
@@ -449,12 +431,13 @@
       "photo-video": "Photo / Vidéo",
       "hebergement": "Hébergement",
       "autre": "Autre",
-      "reservation-count": "{n} réservation | {n} réservations"
+      "reservation-count": "{n} réservation | {n} réservations",
+      "state-reserved": "Réservé",
+      "state-to-define": "À définir"
     },
     "rubrique": {
       "page-title": "{rubrique} - Sgilt",
       "back-aria": "Retour à mon événement",
-      "search": "Rechercher dans Sgilt",
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
       "empty": "Aucune réservation pour le moment.",
@@ -1481,7 +1464,6 @@
   },
   "nav": {
     "home": "Accueil",
-    "prestataires": "Prestataires",
     "notifications": "Notifications",
     "profile": "Profil",
     "my-events": "Mes événements",

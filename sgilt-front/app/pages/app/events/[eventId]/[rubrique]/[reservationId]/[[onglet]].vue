@@ -24,7 +24,7 @@
 import ReservationBoard from '~/components/shared/ReservationBoard.vue'
 import { useEventContext } from '~/data/evenement/useEventContext'
 
-definePageMeta({ layout: 'app' })
+definePageMeta({ layout: 'app', eventSidebar: false })
 
 const route = useRoute()
 const { eventId, event } = useEventContext()

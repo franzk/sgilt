@@ -1,7 +1,7 @@
 <!--
   Event board, commun au parcours public (/evenement, événement local) et à l'espace connecté
-  (/app/events/:id sur mobile, événement en base) : couverture, accroche du type d'événement
-  (remplaçable par le slot `intro`) et rubriques. La page fournit les données et décide de la
+  (/app/events/:id sur mobile, événement en base) : couverture, accueil propre à la page (slot
+  `intro`, rempli par le parcours public) et rubriques. La page fournit les données et décide de la
   navigation (réglages, rubrique).
 -->
 <template>
@@ -33,11 +33,8 @@
       </div>
     </div>
 
-    <!-- ── Formule d'accroche ─────────────────────────────────────────────────── -->
-    <slot name="intro">
-      <!-- contenu par défaut, si aucun <template #intro> n'est fourni -->
-      <p v-if="tagline" class="tagline">{{ tagline }}</p>
-    </slot>
+    <!-- ── Accueil propre à la page (parcours public) ─────────────────────────── -->
+    <slot name="intro" />
 
     <!-- ── Rubriques ──────────────────────────────────────────────────────────── -->
     <section class="rubriques">
@@ -68,12 +65,12 @@ import { useNbInvitesLabel } from '~/composables/useNbInvitesLabel'
 const { nbInvitesLabel } = useNbInvitesLabel()
 
 // Champs affichés : communs à l'événement en base (EventMeta) et à l'événement local (LocalEvent,
-// qui reprend les mêmes noms ; son type peut être null tant qu'il n'est pas choisi).
-type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville' | 'nbInvites'> & {
-  eventType?: string | null
-}
+// qui reprend les mêmes noms). Repris tels quels par le board desktop (EventBoardDesktop) : les
+// deux montrent les mêmes informations de l'événement. Pas le lieu, volontairement : la ville
+// suffit dans le bandeau ; le lieu reste dans les paramètres.
+export type BoardEventMeta = Pick<EventMeta, 'title' | 'date' | 'ville' | 'nbInvites'>
 
-const props = defineProps<{
+defineProps<{
   eventMeta: BoardEventMeta
   // Rubriques dans l'ordre d'affichage.
   rubriques: EventRubrique[]
@@ -84,13 +81,6 @@ defineEmits<{
   settings: []
   rubrique: [rubriqueKey: string]
 }>()
-
-// Accroche du type d'événement ; aucune pour un type sans texte (ou pas encore choisi).
-const { t, te } = useI18n()
-const tagline = computed(() => {
-  const key = `evenement.board.tagline.${props.eventMeta.eventType ?? ''}`
-  return te(key) ? t(key) : null
-})
 
 // ── Parallax ───────────────────────────────────────────────────────────────────
 const coverRef = ref<HTMLElement | null>(null)
@@ -224,16 +214,6 @@ onUnmounted(() => {
         flex-shrink: 0;
       }
     }
-  }
-
-  // ── Formule d'accroche ─────────────────────────────────────────────────────
-  .tagline {
-    margin: 0;
-    font-family: 'Cormorant Garamond', serif;
-    font-style: italic;
-    font-size: 1.3rem;
-    color: $brand-primary;
-    text-align: center;
   }
 
   // ── Rubriques ───────────────────────────────────────────────────────────────

@@ -1,52 +1,42 @@
+<!--
+  Page d'une rubrique, commune au parcours public (/evenement/:rubrique, événement local) et à
+  l'espace connecté (/app/events/:id/:rubrique, événement en base) : en-tête (bouton retour rond
+  en haut à gauche, comme SgiltHero ; icône, nom, accroche), réservations et inspirations (bandeau en desktop, carrousel en mobile).
+  La page fournit la rubrique (et ses réservations) et décide de la navigation (retour, recherche
+  d'un prestataire).
+-->
 <template>
   <div class="rubrique">
-    <!-- ── Barre de navigation ──────────────────────────────────────────────────── -->
-    <header class="top-bar">
-      <button
-        class="back"
-        type="button"
-        :aria-label="$t('evenement.rubrique.back-aria')"
-        @click="$emit('back')"
-      >
-        <ArrowLeftSIcon class="icon" />
-      </button>
-      <span class="top-title">{{ name }}</span>
-    </header>
-
-    <!-- ── Couverture ─────────────────────────────────────────────────────────── -->
-    <!-- Pas de couverture tant que la rubrique n'a pas son visuel. -->
-    <div v-if="coverImage" class="cover" :style="{ backgroundImage: `url(${coverImage})` }" />
-
     <div class="content">
-      <!-- ── Présentation ───────────────────────────────────────────────────────── -->
-      <section class="intro">
-        <span
-          class="badge"
-          :class="{ 'no-cover': !coverImage }"
-          :style="{ color: rubriqueAccent(rubriqueKey) }"
-          aria-hidden="true"
+      <!-- ── En-tête ────────────────────────────────────────────────────────────── -->
+      <section class="intro" :style="{ '--rubrique-color': rubriqueAccent(rubriqueKey) }">
+        <button
+          class="back"
+          type="button"
+          :aria-label="$t('evenement.rubrique.back-aria')"
+          @click="$emit('back')"
         >
-          <component :is="rubriqueIcon(rubriqueKey)" class="icon" />
-        </span>
-        <h1 class="name">{{ name }}</h1>
-        <p class="tagline">{{ $t(`evenement.rubrique.content.${rubriqueKey}.tagline`) }}</p>
-
-        <button class="cta primary" type="button" @click="search">
-          <SearchIcon class="icon" aria-hidden="true" />
-          {{ $t('evenement.rubrique.search') }}
+          <ArrowLeftIcon class="icon" />
         </button>
+        <div class="intro-body">
+          <span class="icon-tile" aria-hidden="true">
+            <component :is="rubriqueIcon(rubriqueKey)" class="icon" />
+          </span>
+          <span class="separator" aria-hidden="true" />
+          <div class="intro-text">
+            <h1 class="name">{{ name }}</h1>
+            <p class="tagline">{{ $t(`evenement.rubrique.content.${rubriqueKey}.tagline`) }}</p>
+          </div>
+        </div>
       </section>
-
-      <!-- Conseil de la rubrique, seulement s'il est rédigé (clé présente dans les traductions). -->
-      <p v-if="tip" class="tip">
-        <LightbulbFlashIcon class="icon" aria-hidden="true" />
-        {{ tip }}
-      </p>
 
       <!-- ── Mes réservations ─────────────────────────────────────────────────── -->
       <section class="reservations">
         <div class="section-head">
-          <h2 class="section-title">{{ $t('evenement.rubrique.reservations-title') }}</h2>
+          <h2 class="section-title">
+            <CalendarIcon class="title-icon" aria-hidden="true" />
+            {{ $t('evenement.rubrique.reservations-title') }}
+          </h2>
           <button class="add" type="button" @click="search">
             {{ $t('evenement.rubrique.add') }}
             <AddIcon class="icon" aria-hidden="true" />
@@ -58,12 +48,21 @@
         </slot>
       </section>
 
-      <!-- ── Nos inspirations ─────────────────────────────────────────────────── -->
+      <!-- ── Inspirations : bandeau en desktop, carrousel en mobile ─────────────── -->
+      <EventInspirations
+        v-if="isDesktop"
+        class="inspirations"
+        :description="$t('evenement.home.inspirations.description-event')"
+        :subcat-keys="inspirationSubcats"
+        @search="search"
+        @select="(provider) => $emit('open-provider', provider.slug)"
+      />
       <PrestataireSuggestions
+        v-if="isMobile"
         :subcat-keys="inspirationSubcats"
         :count="INSPIRATIONS_COUNT"
         :more-label="$t('evenement.rubrique.see-more')"
-        layout="carousel"
+        hide-category
         @more="search"
         @select="(provider) => $emit('open-provider', provider.slug)"
       >
@@ -76,18 +75,10 @@
 </template>
 
 <script setup lang="ts">
-// Page d'une rubrique, commune au parcours public (/evenement/:rubrique, événement local) et à
-// l'espace connecté (/app/events/:id/:rubrique, événement en base) : présentation, conseil,
-// réservations et inspirations. La page fournit la rubrique (et ses réservations) et décide de la
-// navigation (retour, recherche d'un prestataire).
-import {
-  AddIcon,
-  ArrowLeftSIcon,
-  LightbulbFlashIcon,
-  SearchIcon,
-} from '@remixicons/vue/line'
+import { AddIcon, ArrowLeftIcon, CalendarIcon } from '@remixicons/vue/line'
+import EventInspirations from '~/components/evenement/EventInspirations.vue'
 import PrestataireSuggestions from '~/components/prestataire/PrestataireSuggestions.vue'
-import { RUBRIQUE_COVERS, rubriqueAccent, rubriqueIcon } from '~/constants/event-rubriques'
+import { rubriqueAccent, rubriqueIcon } from '~/constants/event-rubriques'
 import { fetchRubriqueContenu } from '~/data/template/service/templateService'
 import type { RubriqueContenu } from '~/data/template/domain/RubriqueContenu'
 
@@ -107,24 +98,12 @@ const emit = defineEmits<{
   'open-provider': [slug: string]
 }>()
 
-const { t, te } = useI18n()
+const { t } = useI18n()
+const { isMobile, isDesktop } = useDevice()
 
 const name = computed(() => t(`evenement.rubriques.${props.rubriqueKey}`))
 
-const tip = computed(() => {
-  const key = `evenement.rubrique.content.${props.rubriqueKey}.tip`
-  return te(key) ? t(key) : null
-})
-
 useHead(() => ({ title: t('evenement.rubrique.page-title', { rubrique: name.value }) }))
-
-// ── Couverture ───────────────────────────────────────────────────────────────
-// Visuel propre à la rubrique, aucun s'il n'existe pas.
-const { toUrl } = useImageUrl()
-const coverImage = computed(() => {
-  const rubriqueCover = RUBRIQUE_COVERS[props.rubriqueKey]
-  return rubriqueCover ? toUrl(rubriqueCover) : null
-})
 
 // ── Inspirations ─────────────────────────────────────────────────────────────
 // Prestataires de la rubrique (ce qu'elle regroupe dans le template du type) ; tous pour une
@@ -161,56 +140,6 @@ async function search() {
   flex-direction: column;
   background: $surface-white;
 
-  // ── Barre de navigation ──────────────────────────────────────────────────────
-  .top-bar {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 3.25rem;
-    padding: 0 $spacing-m;
-    background: $surface-white;
-    border-bottom: 1px solid $divider-color;
-
-    .back {
-      position: absolute;
-      padding: 0;
-      border: none;
-      background: none;
-      cursor: pointer;
-      left: $spacing-s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
-      color: $text-primary;
-
-      .icon {
-        width: 1.5rem;
-        height: 1.5rem;
-      }
-    }
-
-    .top-title {
-      font-family: 'Cormorant Garamond', serif;
-      font-size: 1.35rem;
-      font-weight: 600;
-      color: $text-primary;
-    }
-  }
-
-  // ── Couverture ───────────────────────────────────────────────────────────────
-  .cover {
-    height: 12.5rem;
-    background-size: cover;
-    background-position: center;
-
-    @media (min-width: $breakpoint-desktop) {
-      height: 33vh;
-    }
-  }
-
   .content {
     display: flex;
     flex-direction: column;
@@ -218,105 +147,136 @@ async function search() {
     width: 100%;
     max-width: 45rem;
     margin: 0 auto;
-    padding: 0 $spacing-m $spacing-xl;
+    padding: $spacing-l $spacing-m $spacing-xl;
 
-    // ── Présentation ───────────────────────────────────────────────────────────
+    // Desktop : toute la largeur, comme l'accueil de l'événement.
+    @media (min-width: $breakpoint-desktop) {
+      max-width: none;
+      padding: $spacing-l $spacing-xl $spacing-xl;
+    }
+
+    // ── En-tête ────────────────────────────────────────────────────────────────
     .intro {
       display: flex;
       flex-direction: column;
+      align-items: flex-start;
       gap: $spacing-s;
-
-      .badge {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 4.5rem;
-        height: 4.5rem;
-        // La pastille chevauche le bas de la couverture.
-        margin-top: -2.25rem;
-        border: 3px solid $surface-white;
-        border-radius: 50%;
-        background: $surface-white;
-        box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.12);
-
-        .icon {
-          width: 2rem;
-          height: 2rem;
-        }
-
-        // Sans couverture, la pastille ne chevauche rien.
-        &.no-cover {
-          margin-top: $spacing-l;
-        }
-      }
-
-      .name {
-        margin: 0;
-        font-family: 'Cormorant Garamond', serif;
-        font-size: 2.25rem;
-        font-weight: 600;
-        line-height: 1.1;
-        color: $text-primary;
-      }
-
-      .tagline {
-        margin: 0 0 $spacing-xs;
-        color: $text-secondary;
-        font-size: $font-size-sm;
-        line-height: $line-height-normal;
-      }
-
-      .cta {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: $spacing-xs;
-        width: 100%;
-        height: 3.25rem;
-        border-radius: 9999px;
-        font-family: inherit;
-        font-size: $font-size-md;
-        font-weight: $font-weight-bold;
-        text-decoration: none;
-        cursor: pointer;
-
-        &.primary {
-          border: none;
-          background: $brand-accent;
-          color: $brand-primary;
-          box-shadow: 0 0.25rem 0.625rem rgba($brand-primary, 0.18);
-        }
-
-        &:focus-visible {
-          outline: 3px solid $brand-primary;
-          outline-offset: 4px;
-        }
-
-        .icon {
-          width: 1.25rem;
-          height: 1.25rem;
-        }
-      }
-    }
-
-    // ── Conseil ────────────────────────────────────────────────────────────────
-    .tip {
-      display: flex;
-      align-items: center;
-      gap: $spacing-s;
-      margin: 0;
       padding: $spacing-m;
       border-radius: $radius-lg;
-      background: $surface-soft;
-      color: $text-primary;
-      font-size: $font-size-sm;
-      line-height: $line-height-normal;
+      // Dans les tons de la rubrique (sa couleur d'accent, --rubrique-color), très éclaircie.
+      background: linear-gradient(
+        110deg,
+        color-mix(in srgb, var(--rubrique-color) 5%, $surface-white) 30%,
+        color-mix(in srgb, var(--rubrique-color) 18%, $surface-white)
+      );
 
-      .icon {
+      @media (min-width: $breakpoint-desktop) {
+        padding: $spacing-m $spacing-xl $spacing-l $spacing-m;
+      }
+
+      // Retour : bouton rond translucide en haut à gauche, comme celui de SgiltHero.
+      .back {
+        display: flex;
         flex-shrink: 0;
-        width: 2rem;
-        height: 2rem;
-        color: $brand-accent;
+        align-items: center;
+        justify-content: center;
+        width: 2.2rem;
+        height: 2.2rem;
+        padding: 0;
+        border: 1px solid color-mix(in srgb, var(--rubrique-color) 20%, $surface-white);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(6px);
+        color: $text-primary;
+        cursor: pointer;
+        transition: background 120ms ease;
+
+        &:hover {
+          background: $surface-white;
+        }
+
+        .icon {
+          width: 1rem;
+          height: 1rem;
+        }
+      }
+
+      .intro-body {
+        display: flex;
+        align-items: center;
+        gap: $spacing-m;
+        width: 100%;
+
+        @media (min-width: $breakpoint-desktop) {
+          gap: $spacing-l;
+          padding-left: $spacing-m;
+        }
+
+        .icon-tile {
+          display: flex;
+          flex-shrink: 0;
+          align-items: center;
+          justify-content: center;
+          width: 3.5rem;
+          height: 3.5rem;
+          border-radius: $radius-lg;
+          background: $surface-white;
+          box-shadow: 0 0.25rem 0.75rem rgba($brand-primary, 0.08);
+          color: var(--rubrique-color);
+
+          @media (min-width: $breakpoint-desktop) {
+            width: 5rem;
+            height: 5rem;
+          }
+
+          .icon {
+            width: 1.75rem;
+            height: 1.75rem;
+
+            @media (min-width: $breakpoint-desktop) {
+              width: 2.5rem;
+              height: 2.5rem;
+            }
+          }
+        }
+
+        .separator {
+          flex-shrink: 0;
+          align-self: stretch;
+          width: 1px;
+          background: color-mix(in srgb, var(--rubrique-color) 25%, $surface-white);
+        }
+
+        .intro-text {
+          display: flex;
+          flex-direction: column;
+          gap: $spacing-xxs;
+          min-width: 0;
+
+          .name {
+            margin: 0;
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.75rem;
+            font-weight: 600;
+            line-height: 1.1;
+            color: $text-primary;
+
+            @media (min-width: $breakpoint-desktop) {
+              font-size: 2.5rem;
+            }
+          }
+
+          .tagline {
+            margin: 0;
+            color: $text-secondary;
+            font-size: $font-size-sm;
+            line-height: $line-height-normal;
+
+            @media (min-width: $breakpoint-desktop) {
+              font-size: $font-size-md;
+            }
+          }
+        }
       }
     }
 
@@ -329,11 +289,25 @@ async function search() {
 
     // Titres de section, dont celui des inspirations (slot de PrestataireSuggestions).
     .section-title {
+      display: flex;
+      align-items: center;
+      gap: $spacing-s;
       margin: 0;
       font-family: 'Cormorant Garamond', serif;
       font-size: 1.6rem;
       font-weight: 600;
       color: $text-primary;
+
+      .title-icon {
+        flex-shrink: 0;
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+    }
+
+    // Bandeau d'inspiration (desktop) : un peu plus détaché des réservations.
+    .inspirations {
+      margin-top: $spacing-l;
     }
 
     // ── Mes réservations ──────────────────────────────────────────────────────

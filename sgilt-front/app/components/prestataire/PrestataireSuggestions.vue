@@ -1,3 +1,9 @@
+<!--
+  Carrousel de quelques prestataires suggérés (titre, « voir plus », cartes aux images en paysage),
+  en mobile : inspirations d'une rubrique, idées de l'accueil de l'événement. En desktop, c'est le
+  bandeau EventInspirations. La page fournit les sous-catégories et décide de la navigation
+  (« voir plus », clic sur une carte).
+-->
 <template>
   <!-- Rien si la recherche ne trouve personne. -->
   <section v-if="loading || providers.length > 0" class="prestataire-suggestions">
@@ -9,9 +15,16 @@
         <ArrowRightIcon class="icon" aria-hidden="true" />
       </button>
     </div>
-    <div class="cards" :class="layout">
+    <div class="cards">
       <template v-if="loading">
-        <PrestataireCard v-for="n in count" :key="n" class="card" loading />
+        <PrestataireCard
+          v-for="n in count"
+          :key="n"
+          class="card"
+          loading
+          landscape
+          :hide-category="hideCategory"
+        />
       </template>
       <template v-else>
         <PrestataireCard
@@ -20,6 +33,8 @@
           class="card"
           :provider="provider"
           selectable
+          landscape
+          :hide-category="hideCategory"
           @select="$emit('select', provider)"
         />
       </template>
@@ -28,22 +43,18 @@
 </template>
 
 <script setup lang="ts">
-// Section de quelques prestataires suggérés (titre, « voir plus », cartes) : inspirations d'une
-// rubrique, idées de l'accueil de l'événement. La page fournit les sous-catégories et décide de la
-// navigation (« voir plus », clic sur une carte).
 import { ArrowRightIcon } from '@remixicons/vue/line'
 import PrestataireCard from '~/components/cards/PrestataireCard.vue'
 import type { PrestataireCardDetail } from '~/data/prestataire/domain/PrestataireCardDetail'
-import { searchPrestataires } from '~/data/prestataire/service/prestataireService'
-import { ALL_CATEGORY_KEY } from '~/utils/constants'
+import { usePrestataireSuggestions } from '~/data/prestataire/usePrestataireSuggestions'
 
 const props = defineProps<{
   // Sous-catégories cherchées : vide, tout le catalogue ; null, pas encore connues (chargement).
   subcatKeys: string[] | null
   count: number
   moreLabel: string
-  // Carrousel horizontal (mobile, colonne étroite) ou grille d'une ligne.
-  layout: 'carousel' | 'grid'
+  // Sans le tag de catégorie sur les cartes (ex. dans une rubrique, où il la répète).
+  hideCategory?: boolean
 }>()
 
 defineEmits<{
@@ -51,29 +62,7 @@ defineEmits<{
   select: [provider: PrestataireCardDetail]
 }>()
 
-const providers = ref<PrestataireCardDetail[]>([])
-const loading = ref(true)
-// Seule la dernière recherche lancée est affichée (les sous-catégories peuvent changer en cours).
-let lastRequest = 0
-
-async function load(subcatKeys: string[] | null) {
-  const request = ++lastRequest
-  loading.value = true
-  if (!subcatKeys) return
-  try {
-    const { results } = await searchPrestataires({ categoryKey: ALL_CATEGORY_KEY, subcatKeys })
-    if (request === lastRequest) providers.value = results.slice(0, props.count)
-  } catch (e) {
-    console.error(e)
-  } finally {
-    if (request === lastRequest) loading.value = false
-  }
-}
-
-// Côté client seulement : les suggestions ne sont jamais rendues en SSR.
-onMounted(() => {
-  watch(() => props.subcatKeys, load, { immediate: true })
-})
+const { providers, loading } = usePrestataireSuggestions(() => props.subcatKeys, props.count)
 </script>
 
 <style scoped lang="scss">
@@ -112,32 +101,24 @@ onMounted(() => {
     }
   }
 
+  // Défilement horizontal : les cartes débordent jusqu'aux bords de l'écran.
   .cards {
-    // Défilement horizontal : les cartes débordent jusqu'aux bords de l'écran.
-    &.carousel {
-      display: flex;
-      gap: $spacing-s;
-      margin: 0 (-$spacing-m);
-      // Marge verticale : laisse la place à l'élévation des cartes au survol.
-      padding: $spacing-xs $spacing-m;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      scrollbar-width: none;
+    display: flex;
+    gap: $spacing-s;
+    margin: 0 (-$spacing-m);
+    // Marge verticale : laisse la place à l'élévation des cartes au survol.
+    padding: $spacing-xs $spacing-m;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
 
-      &::-webkit-scrollbar {
-        display: none;
-      }
-
-      .card {
-        flex: 0 0 11rem;
-        scroll-snap-align: start;
-      }
+    &::-webkit-scrollbar {
+      display: none;
     }
 
-    &.grid {
-      display: grid;
-      grid-template-columns: repeat(v-bind(count), minmax(0, 1fr));
-      gap: $spacing-m;
+    .card {
+      flex: 0 0 8.5rem;
+      scroll-snap-align: start;
     }
   }
 }

@@ -1,4 +1,9 @@
-﻿<script setup lang="ts">
+﻿<!--
+  Carte d'un prestataire (photo, tag de catégorie, nom, description courte) : listes, recherche,
+  suggestions. Lien vers sa fiche, ou `selectable` pour laisser la page décider (émet `select`).
+  Options : image en paysage (`landscape`, carrousels) et sans tag de catégorie (`hide-category`).
+-->
+<script setup lang="ts">
 import type { PrestataireCardDetail } from '~/data/prestataire/domain/PrestataireCardDetail'
 import SgiltImage from '~/components/basics/media/SgiltImage.vue'
 import { NuxtLink } from '#components'
@@ -9,6 +14,10 @@ const props = defineProps<{
   provider?: PrestataireCardDetail
   loading?: boolean
   selectable?: boolean
+  // Image en paysage (4/3) plutôt que presque carrée : carte plus basse (carrousels).
+  landscape?: boolean
+  // Sans le tag de catégorie sur l'image (ex. dans une rubrique, où il la répète).
+  hideCategory?: boolean
 }>()
 const emit = defineEmits<{ select: [provider: PrestataireCardDetail] }>()
 
@@ -29,10 +38,10 @@ function handleClick() {
     :class="[{ 'is-loading': loading }, { selectable: props.selectable }]"
     @click="handleClick"
   >
-    <div class="image-wrapper">
+    <div class="image-wrapper" :class="{ landscape }">
       <template v-if="!loading">
         <SgiltImage :src="provider?.image" :alt="provider?.name" width="400" height="360" />
-        <div class="category-tag">
+        <div v-if="!hideCategory" class="category-tag">
           <span><SgiltCategoryIcon :categoryKey="provider?.categoryKey" class="inner-icon" /></span>
           <span class="category-name">{{ categoryName(provider?.categoryKey) }}</span>
         </div>
@@ -40,7 +49,13 @@ function handleClick() {
 
       <template v-else>
         <Sk class="image-skeleton" />
-        <Sk width="1.5rem" height="1.5rem" radius="6px" class="category-placeholder" />
+        <Sk
+          v-if="!hideCategory"
+          width="1.5rem"
+          height="1.5rem"
+          radius="6px"
+          class="category-placeholder"
+        />
       </template>
     </div>
 
@@ -99,6 +114,10 @@ function handleClick() {
     overflow: hidden;
     margin: 0;
     border-radius: 12px;
+
+    &.landscape {
+      aspect-ratio: 4 / 3;
+    }
 
     img {
       width: 100%;
