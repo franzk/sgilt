@@ -9,7 +9,7 @@ import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.prestataire.dto.*;
 import org.mapstruct.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -61,7 +61,7 @@ public abstract class PrestataireMapper {
     @Mapping(target = "prestataireName", source = "prestataire.name")
     @Mapping(target = "email", source = "prestataire.utilisateur.email")
     public abstract PrestataireOnboardingPendingDto toOnboardingPendingDto(
-            Prestataire prestataire, LocalDateTime linkSentAt, LocalDateTime linkExpiresAt);
+            Prestataire prestataire, Instant linkSentAt, Instant linkExpiresAt);
 
     /**
      * Mappe un prestataire vers sa fiche complète.

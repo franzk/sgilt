@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.reservation.mapper;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import net.franzka.sgilt.core.prestataire.domain.MediaUtils;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
@@ -79,7 +79,7 @@ public interface ReservationMapper {
     @Mapping(source = "reservation.utilisateur.lastName",       target = "clientLastName")
     @Mapping(source = "reservation.utilisateur.phone",          target = "clientPhone")
     @Mapping(source = "reservation.utilisateur.email",          target = "clientEmail")
-    ProReservationDetailDto toProReservationDetailDto(Reservation reservation, LocalDateTime lastUpdateDate);
+    ProReservationDetailDto toProReservationDetailDto(Reservation reservation, Instant lastUpdateDate);
 
     @Mapping(source = "prestataire.id",          target = "prestataireId")
     @Mapping(source = "prestataire.name",        target = "prestataireName")

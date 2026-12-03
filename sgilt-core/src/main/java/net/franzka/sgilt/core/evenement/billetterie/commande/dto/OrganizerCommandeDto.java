@@ -2,7 +2,7 @@ package net.franzka.sgilt.core.evenement.billetterie.commande.dto;
 
 import net.franzka.sgilt.core.evenement.billetterie.commande.domain.OrganizerCommandeStatus;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -26,6 +26,6 @@ public record OrganizerCommandeDto(
         String buyerEmail,
         int quantity,
         int totalCents,
-        LocalDateTime createdAt,
-        LocalDateTime scannedAt
+        Instant createdAt,
+        Instant scannedAt
 ) {}

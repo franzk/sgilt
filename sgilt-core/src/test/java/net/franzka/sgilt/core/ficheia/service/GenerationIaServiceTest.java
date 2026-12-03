@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.ficheia.service;
 
+import java.time.Instant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import net.franzka.sgilt.core.ficheia.domain.GenerationIa;
 import net.franzka.sgilt.core.ficheia.dto.FicheIaGenerationDto;
@@ -15,7 +16,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -189,7 +189,7 @@ class GenerationIaServiceTest {
 
         @Test
         void givenLineWithLastGeneration_whenGetState_thenReturnsResultTriesAndTimestamp() {
-            LocalDateTime timestamp = LocalDateTime.now();
+            Instant timestamp = Instant.now();
             GenerationIa generationIa = GenerationIa.builder()
                     .triesLeft(1).lastGeneration(toJson(dto)).lastGenerationDateTime(timestamp).build();
             when(generationIaRepository.findByPrestataire(prestataire)).thenReturn(Optional.of(generationIa));

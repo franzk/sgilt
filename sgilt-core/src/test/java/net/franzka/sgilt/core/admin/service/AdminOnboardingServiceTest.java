@@ -23,8 +23,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -87,8 +88,8 @@ class AdminOnboardingServiceTest {
             ActionToken token = ActionToken.builder()
                     .id(UUID.randomUUID())
                     .type(ActionType.PRESTATAIRE_ONBOARDING)
-                    .createdAt(LocalDateTime.now().minusDays(1))
-                    .expiresAt(LocalDateTime.now().plusDays(6))
+                    .createdAt(Instant.now().minus(Duration.ofDays(1)))
+                    .expiresAt(Instant.now().plus(Duration.ofDays(6)))
                     .build();
             PrestataireOnboardingPendingDto dto = new PrestataireOnboardingPendingDto(
                     prestataire.getId(), prestataire.getName(), EMAIL, token.getCreatedAt(), token.getExpiresAt());
@@ -162,7 +163,7 @@ class AdminOnboardingServiceTest {
             InitOnboardingRequest content = mock(InitOnboardingRequest.class);
             OnboardingPendingDto dto = new OnboardingPendingDto(
                     onboarding.getId(), "client@example.com", "mariage", LocalDate.of(2027, 6, 12), 1,
-                    OnboardingState.OPEN, LocalDateTime.now(), LocalDateTime.now().plusHours(24));
+                    OnboardingState.OPEN, Instant.now(), Instant.now().plus(Duration.ofHours(24)));
             when(onboardingSessionService.listPending())
                     .thenReturn(List.of(new OnboardingSessionService.PendingOnboarding(onboarding, content)));
             when(onboardingMapper.toPendingDto(onboarding, content)).thenReturn(dto);

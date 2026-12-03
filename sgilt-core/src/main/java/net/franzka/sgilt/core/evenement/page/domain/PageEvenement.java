@@ -6,7 +6,7 @@ import net.franzka.sgilt.core.evenement.domain.Evenement;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -64,16 +64,16 @@ public class PageEvenement {
     private List<PageEvenementPicto> pictos;
 
     /** Date de publication ; null tant que la page est un brouillon, introuvable sur /e/{slug}. */
-    private LocalDateTime publishedAt;
+    private Instant publishedAt;
 
     /** Date de la première publication, qui verrouille le slug ; null si jamais publiée. */
-    private LocalDateTime firstPublishedAt;
+    private Instant firstPublishedAt;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
     }
 }

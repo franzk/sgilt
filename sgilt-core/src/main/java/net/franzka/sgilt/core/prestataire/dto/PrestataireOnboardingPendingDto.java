@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.prestataire.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -11,6 +11,6 @@ public record PrestataireOnboardingPendingDto(
         UUID prestataireId,
         String prestataireName,
         String email,
-        LocalDateTime linkSentAt,
-        LocalDateTime linkExpiresAt
+        Instant linkSentAt,
+        Instant linkExpiresAt
 ) {}

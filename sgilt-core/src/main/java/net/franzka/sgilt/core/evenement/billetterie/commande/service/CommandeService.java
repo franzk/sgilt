@@ -24,7 +24,7 @@ import net.franzka.sgilt.core.pay.PaymentIntentRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -83,7 +83,7 @@ public class CommandeService {
         if (request.quantity() > remainingTickets) {
             throw new NotEnoughTicketsException(billetterie.getId(), request.quantity(), remainingTickets);
         }
-        LocalDateTime expiresAt = LocalDateTime.now().plus(COMMANDE_HOLD_DURATION);
+        Instant expiresAt = Instant.now().plus(COMMANDE_HOLD_DURATION);
         Commande commande = commandeRepository.save(commandeMapper.toCommande(request, billetterie, expiresAt));
         return commandeMapper.toCommandeDto(commande, createPaymentIntent(commande));
     }
@@ -107,14 +107,14 @@ public class CommandeService {
      * @return les commandes, quel que soit leur statut
      */
     public List<OrganizerCommandeDto> getOrganizerCommandes(Billetterie billetterie) {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         return commandeRepository.findByBilletterieIdOrderByCreatedAtDesc(billetterie.getId()).stream()
                 .map(commande -> commandeMapper.toOrganizerCommandeDto(commande, organizerStatus(commande, now)))
                 .toList();
     }
 
     // Statut vu par l'organisateur : une commande en attente expirée (sans paiement) est abandonnée.
-    private static OrganizerCommandeStatus organizerStatus(Commande commande, LocalDateTime now) {
+    private static OrganizerCommandeStatus organizerStatus(Commande commande, Instant now) {
         return switch (commande.getStatus()) {
             case PAID -> OrganizerCommandeStatus.PAID;
             case CANCELLED -> OrganizerCommandeStatus.CANCELLED;
@@ -193,7 +193,7 @@ public class CommandeService {
         }
         ScanStatus status = scanStatus(commande);
         if (status == ScanStatus.VALIDATED) {
-            commande.setScannedAt(LocalDateTime.now());
+            commande.setScannedAt(Instant.now());
             commandeRepository.save(commande);
         }
         log.info("Scan : {} — commandeId={}", status, commande.getId());
@@ -265,7 +265,7 @@ public class CommandeService {
      */
     public int getHeldTickets(Billetterie billetterie) {
         return sumQuantities(commandeRepository.findByBilletterieIdAndStatusAndExpiresAtAfter(
-                billetterie.getId(), CommandeStatus.PENDING, LocalDateTime.now()));
+                billetterie.getId(), CommandeStatus.PENDING, Instant.now()));
     }
 
     private static int sumQuantities(List<Commande> commandes) {

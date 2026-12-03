@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.evenement.service;
 
+import java.time.Instant;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.evenement.domain.JournalEvenement;
 import net.franzka.sgilt.core.evenement.dto.JournalEvenementDto;
@@ -17,7 +18,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -97,7 +97,7 @@ class JournalEvenementServiceTest {
 
         @Test
         void givenJournalEntry_whenDerniereModification_thenReturnsCreatedAt() {
-            LocalDateTime createdAt = LocalDateTime.of(2026, 5, 12, 14, 30);
+            Instant createdAt = Instant.parse("2026-05-12T14:30:00Z");
             JournalEvenement entry = JournalEvenement.builder().build();
             entry.setCreatedAt(createdAt);
 
@@ -116,7 +116,7 @@ class JournalEvenementServiceTest {
         @Test
         void givenJournalEntries_whenGetPage_thenReturnsMappedDtoPage() {
             JournalEvenement entry = JournalEvenement.builder().build();
-            JournalEvenementDto dto = new JournalEvenementDto(UUID.randomUUID(), LocalDateTime.now(), List.of());
+            JournalEvenementDto dto = new JournalEvenementDto(UUID.randomUUID(), Instant.now(), List.of());
 
             when(journalEvenementRepository.findByEvenementIdOrderByCreatedAtDesc(eq(EVENT_ID), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(entry)));

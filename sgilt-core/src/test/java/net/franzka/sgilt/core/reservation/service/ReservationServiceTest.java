@@ -31,8 +31,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -478,7 +478,7 @@ class ReservationServiceTest {
             Reservation reservation = reservationWith(ReservationStatus.NEW);
             AdminReservationListItemDto dto = new AdminReservationListItemDto(
                     reservation.getId(), "Anniversaire de Paul", "client@example.com",
-                    "presta@example.com", "studio-fleur", ReservationStatus.NEW, LocalDateTime.now());
+                    "presta@example.com", "studio-fleur", ReservationStatus.NEW, Instant.now());
             when(reservationRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(reservation));
             when(reservationMapper.toAdminListItemDto(reservation)).thenReturn(dto);
 
@@ -492,7 +492,7 @@ class ReservationServiceTest {
             Reservation reservation = reservationWith(ReservationStatus.CONFIRMED);
             AdminReservationListItemDto dto = new AdminReservationListItemDto(
                     reservation.getId(), "Anniversaire de Paul", "client@example.com",
-                    "presta@example.com", "studio-fleur", ReservationStatus.CONFIRMED, LocalDateTime.now());
+                    "presta@example.com", "studio-fleur", ReservationStatus.CONFIRMED, Instant.now());
             when(reservationRepository.findByStatusOrderByCreatedAtDesc(ReservationStatus.CONFIRMED))
                     .thenReturn(List.of(reservation));
             when(reservationMapper.toAdminListItemDto(reservation)).thenReturn(dto);
@@ -694,7 +694,7 @@ class ReservationServiceTest {
             UUID reservationId = UUID.randomUUID();
             Reservation reservation = reservationWith(ReservationStatus.NEW);
             reservation.setEvenement(Evenement.builder().id(EVENT_ID).build());
-            LocalDateTime lastUpdateDate = LocalDateTime.of(2027, 1, 10, 14, 30);
+            Instant lastUpdateDate = Instant.parse("2027-01-10T14:30:00Z");
             ProReservationDetailDto dto = mock(ProReservationDetailDto.class);
             when(reservationRepository.findById(reservationId)).thenReturn(Optional.of(reservation));
             when(journalEvenementService.derniereModification(EVENT_ID)).thenReturn(Optional.of(lastUpdateDate));

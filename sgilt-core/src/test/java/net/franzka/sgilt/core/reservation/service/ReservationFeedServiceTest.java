@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.reservation.service;
 
+import java.time.Instant;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.Document;
 import net.franzka.sgilt.core.reservation.domain.FeedCaller;
@@ -239,7 +240,7 @@ class ReservationFeedServiceTest {
             when(documentRepository.findByUploadId(uploadId)).thenReturn(List.of(
                     Document.builder().reservation(reservation).prestataire(prestataire).isPersonal(true).build(),
                     Document.builder().reservation(reservation).prestataire(prestataire).isPersonal(false)
-                            .deletedAt(java.time.LocalDateTime.now()).build()));
+                            .deletedAt(java.time.Instant.now()).build()));
 
             reservationFeedService.completeUpload(reservationId, FeedCaller.PRESTATAIRE, uploadId);
 

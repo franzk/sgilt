@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -69,8 +70,8 @@ public class OnboardingSessionService {
             Onboarding onboarding = Onboarding.builder()
                     .hmacPayload(generated.payload())
                     .email(email)
-                    .expiresAt(LocalDateTime.now().plusHours(
-                            confirmationTokenProperties.confirmationExpirationHours()))
+                    .expiresAt(Instant.now().plus(Duration.ofHours(
+                            confirmationTokenProperties.confirmationExpirationHours())))
                     .data(objectMapper.writeValueAsString(request))
                     .build();
 
@@ -105,11 +106,11 @@ public class OnboardingSessionService {
         if (OnboardingState.USED.equals(state) || OnboardingState.CANCELLED.equals(state)) {
             throw new TokenAlreadyUsedException();
         }
-        if (OnboardingState.OPEN.equals(state) && !onboarding.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (OnboardingState.OPEN.equals(state) && !onboarding.getExpiresAt().isAfter(Instant.now())) {
             throw new TokenExpiredException();
         }
         if (OnboardingState.PENDING_CONFIRMATION.equals(state)
-                && !onboarding.getExpiresAt().isAfter(LocalDateTime.now())) {
+                && !onboarding.getExpiresAt().isAfter(Instant.now())) {
             throw new TokenExpiredException();
         }
 

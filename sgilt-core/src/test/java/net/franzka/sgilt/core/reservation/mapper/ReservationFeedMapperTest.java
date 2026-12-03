@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.reservation.mapper;
 
+import java.time.Instant;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.Document;
 import net.franzka.sgilt.core.reservation.domain.Note;
@@ -10,7 +11,6 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,7 +41,7 @@ class ReservationFeedMapperTest {
 
         @Test
         void givenNoteFromClient_whenToFeedItem_thenMapsClientAuthorFields() {
-            LocalDateTime createdAt = LocalDateTime.of(2027, 1, 1, 10, 0);
+            Instant createdAt = Instant.parse("2027-01-01T10:00:00Z");
             Note note = Note.builder()
                     .id(UUID.randomUUID()).utilisateur(client).createdAt(createdAt)
                     .title("Titre").content("Contenu").isPersonal(false).build();
@@ -65,7 +65,7 @@ class ReservationFeedMapperTest {
         @Test
         void givenNoteFromPrestataire_whenToFeedItem_thenMapsPrestataireAuthorFields() {
             Note note = Note.builder()
-                    .id(UUID.randomUUID()).prestataire(prestataire).createdAt(LocalDateTime.now())
+                    .id(UUID.randomUUID()).prestataire(prestataire).createdAt(Instant.now())
                     .generatedKey("feed.system.confirmed").isPersonal(false).build();
 
             FeedItemDto dto = mapper.toFeedItem(note, false, reservationId);
@@ -89,7 +89,7 @@ class ReservationFeedMapperTest {
         @Test
         void givenDocumentWithoutUploadId_whenToFeedItem_thenMapsSingleFileUploadWithDocumentId() {
             UUID documentId = UUID.randomUUID();
-            LocalDateTime createdAt = LocalDateTime.of(2027, 1, 1, 10, 0);
+            Instant createdAt = Instant.parse("2027-01-01T10:00:00Z");
             Document document = Document.builder()
                     .id(documentId).utilisateur(client).createdAt(createdAt)
                     .title("devis.pdf").fileName("devis.pdf").mimeType("application/pdf")
@@ -113,7 +113,7 @@ class ReservationFeedMapperTest {
         void givenDocumentWithUploadId_whenToFeedItem_thenUsesUploadIdAsItemId() {
             UUID uploadId = UUID.randomUUID();
             Document document = Document.builder()
-                    .id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now())
+                    .id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now())
                     .fileName("devis.pdf").filePath("path/devis.pdf").uploadId(uploadId).isPersonal(false).build();
 
             FeedItemDto dto = mapper.toFeedItem(document, false, reservationId);
@@ -125,7 +125,7 @@ class ReservationFeedMapperTest {
         @Test
         void givenDocumentFromPrestataire_whenToFeedItem_thenMapsPrestataireAuthorFields() {
             Document document = Document.builder()
-                    .id(UUID.randomUUID()).prestataire(prestataire).createdAt(LocalDateTime.now())
+                    .id(UUID.randomUUID()).prestataire(prestataire).createdAt(Instant.now())
                     .fileName("contrat.pdf").filePath("path/contrat.pdf").isPersonal(false).build();
 
             FeedItemDto dto = mapper.toFeedItem(document, false, reservationId);
@@ -167,8 +167,8 @@ class ReservationFeedMapperTest {
 
         @Test
         void givenMultipleItems_whenToFeedItems_thenOnlyFirstIsMarkedAsMessageInitial() {
-            Note first = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now()).isPersonal(false).build();
-            Note second = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now()).isPersonal(false).build();
+            Note first = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
+            Note second = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
 
             List<FeedItemDto> result = mapper.toFeedItems(List.of(first, second), reservationId);
 
@@ -180,9 +180,9 @@ class ReservationFeedMapperTest {
         @Test
         void givenDocumentsOfSameUpload_whenToFeedItems_thenGroupsThemInOneItemAtFirstDocumentPosition() {
             UUID uploadId = UUID.randomUUID();
-            Note initial = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now()).isPersonal(false).build();
+            Note initial = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
             Document devis = document(uploadId, "devis.pdf");
-            Note note = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now()).isPersonal(false).build();
+            Note note = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
             Document contrat = document(uploadId, "contrat.pdf");
 
             List<FeedItemDto> result = mapper.toFeedItems(List.of(initial, devis, note, contrat), reservationId);
@@ -193,7 +193,7 @@ class ReservationFeedMapperTest {
 
         @Test
         void givenDocumentsWithoutUploadId_whenToFeedItems_thenEachIsItsOwnItem() {
-            Note initial = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now()).isPersonal(false).build();
+            Note initial = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
             Document devis = document(null, "devis.pdf");
             Document contrat = document(null, "contrat.pdf");
 
@@ -206,7 +206,7 @@ class ReservationFeedMapperTest {
 
         private Document document(UUID uploadId, String fileName) {
             return Document.builder()
-                    .id(UUID.randomUUID()).utilisateur(client).createdAt(LocalDateTime.now())
+                    .id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now())
                     .fileName(fileName).filePath("path/" + fileName).uploadId(uploadId).isPersonal(false).build();
         }
     }

@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -224,7 +224,7 @@ public class ReservationFeedService {
         } catch (IOException e) {
             throw new FileStorageException("Erreur de suppression du document " + documentId, e);
         }
-        doc.setDeletedAt(LocalDateTime.now());
+        doc.setDeletedAt(Instant.now());
         feedRepository.save(doc);
     }
 

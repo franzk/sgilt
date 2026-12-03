@@ -3,7 +3,7 @@ package net.franzka.sgilt.core.admin.dto;
 import net.franzka.sgilt.core.admin.domain.ClientInvitationStatus;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -30,6 +30,6 @@ public record ClientInvitationDto(
         LocalDate eventDate,
         String prestataireName,
         ClientInvitationStatus status,
-        LocalDateTime linkSentAt,
-        LocalDateTime linkExpiresAt
+        Instant linkSentAt,
+        Instant linkExpiresAt
 ) {}

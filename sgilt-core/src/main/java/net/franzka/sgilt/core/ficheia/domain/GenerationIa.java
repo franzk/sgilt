@@ -6,7 +6,7 @@ import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -37,7 +37,7 @@ public class GenerationIa {
     @Column(columnDefinition = "jsonb")
     private String lastGeneration;
 
-    private LocalDateTime lastGenerationDateTime;
+    private Instant lastGenerationDateTime;
 
     @Column(nullable = false)
     private Integer triesLeft = DEFAULT_TRIES_LEFT;

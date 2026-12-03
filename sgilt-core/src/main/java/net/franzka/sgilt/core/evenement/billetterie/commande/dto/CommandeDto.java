@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.evenement.billetterie.commande.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -16,6 +16,6 @@ public record CommandeDto(
         UUID id,
         int quantity,
         int totalCents,
-        LocalDateTime expiresAt,
+        Instant expiresAt,
         String clientSecret
 ) {}

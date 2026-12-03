@@ -11,7 +11,7 @@ import net.franzka.sgilt.core.ficheia.repository.GenerationIaRepository;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Service métier pour l'entité {@link GenerationIa}.
@@ -56,7 +56,7 @@ public class GenerationIaService {
      */
     public GenerationIa recordSuccess(GenerationIa generationIa, FicheIaGenerationDto dto, String url) {
         generationIa.setLastGeneration(toJson(dto));
-        generationIa.setLastGenerationDateTime(LocalDateTime.now());
+        generationIa.setLastGenerationDateTime(Instant.now());
         generationIa.setSourceUrl(url);
         generationIa.setTriesLeft(generationIa.getTriesLeft() - 1);
         return generationIaRepository.save(generationIa);

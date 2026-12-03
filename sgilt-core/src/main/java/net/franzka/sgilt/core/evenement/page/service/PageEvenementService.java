@@ -23,6 +23,7 @@ import net.franzka.sgilt.core.evenement.page.mapper.PageEvenementMapper;
 import net.franzka.sgilt.core.evenement.page.repository.PageEvenementRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -219,7 +220,7 @@ public class PageEvenementService {
 
     // Met la page en ligne maintenant ; la première fois, verrouille son slug.
     private PageEvenement markPublished(PageEvenement pageEvenement) {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         pageEvenement.setPublishedAt(now);
         if (pageEvenement.getFirstPublishedAt() == null) pageEvenement.setFirstPublishedAt(now);
         return pageEvenement;

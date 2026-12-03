@@ -14,8 +14,8 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
@@ -40,7 +40,7 @@ class ReservationMapperTest {
             .lieu("Domaine des Tilleuls").nbInvites("50 - 100").ambiance("festif").momentCle("danse")
             .description("Une grande fête").notePartagee("Pas de gluten").build();
     private final UUID reservationId = UUID.randomUUID();
-    private final LocalDateTime createdAt = LocalDateTime.now();
+    private final Instant createdAt = Instant.now();
 
     private final Reservation reservation = Reservation.builder()
             .id(reservationId).prestataire(prestataire).evenement(evenement).utilisateur(client)
@@ -160,7 +160,7 @@ class ReservationMapperTest {
 
         @Test
         void givenFullReservation_whenToProReservationDetailDto_thenMapsAllFields() {
-            LocalDateTime lastUpdateDate = LocalDateTime.of(2027, 1, 10, 14, 30);
+            Instant lastUpdateDate = Instant.parse("2027-01-10T14:30:00Z");
 
             ProReservationDetailDto dto = mapper.toProReservationDetailDto(reservation, lastUpdateDate);
 

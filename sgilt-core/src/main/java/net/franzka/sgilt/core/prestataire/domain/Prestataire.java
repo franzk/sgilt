@@ -6,7 +6,7 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -95,9 +95,9 @@ public class Prestataire {
     private PrestataireFlow flow;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
     /**
      * Rang d'affichage aléatoire, réattribué en masse toutes les 30 minutes (voir
@@ -110,6 +110,6 @@ public class Prestataire {
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
     }
 }

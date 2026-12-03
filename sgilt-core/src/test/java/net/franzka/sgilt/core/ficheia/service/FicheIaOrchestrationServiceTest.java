@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.ficheia.service;
 
+import java.time.Instant;
 import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIInvalidDataException;
 import com.openai.errors.OpenAIRetryableException;
@@ -21,7 +22,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -129,7 +129,7 @@ class FicheIaOrchestrationServiceTest {
             FicheIaGenerationDto generated = new FicheIaGenerationDto(
                     "Courte description", "Baseline", List.of("Offre 1"),
                     new IdentityDto("Citation", "Bio"), List.of(), List.of(), List.of(), "Budget");
-            LocalDateTime timestamp = LocalDateTime.now();
+            Instant timestamp = Instant.now();
             GenerationIa saved = GenerationIa.builder().triesLeft(2).lastGenerationDateTime(timestamp).build();
 
             when(prestataireService.getEntityByUtilisateurOwner(utilisateur)).thenReturn(prestataire);

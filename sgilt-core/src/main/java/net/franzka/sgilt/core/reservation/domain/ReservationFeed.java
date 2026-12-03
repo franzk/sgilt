@@ -8,7 +8,7 @@ import lombok.experimental.SuperBuilder;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -45,13 +45,13 @@ public abstract class ReservationFeed {
     private Boolean isPersonal = true;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
         if (this.isPersonal == null) this.isPersonal = true;
     }
 }

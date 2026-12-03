@@ -1,5 +1,7 @@
 package net.franzka.sgilt.core.jwt.service;
 
+import java.time.Instant;
+import java.time.Duration;
 import jakarta.persistence.EntityNotFoundException;
 import net.franzka.sgilt.core.config.ConfirmationTokenProperties;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
@@ -17,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -71,7 +72,7 @@ class ActionTokenServiceTest {
             actionTokenService.createToken(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", EMAIL));
 
             assertThat(captor.getValue().getExpiresAt())
-                    .isCloseTo(LocalDateTime.now().plusHours(168), within3Seconds());
+                    .isCloseTo(Instant.now().plus(Duration.ofHours(168)), within3Seconds());
         }
 
         @Test
@@ -86,7 +87,7 @@ class ActionTokenServiceTest {
             actionTokenService.createToken(ActionType.CLIENT_INVITATION, Map.of("email", "julie@example.com"));
 
             assertThat(captor.getValue().getExpiresAt())
-                    .isCloseTo(LocalDateTime.now().plusHours(72), within3Seconds());
+                    .isCloseTo(Instant.now().plus(Duration.ofHours(72)), within3Seconds());
         }
 
         @Test
@@ -137,7 +138,7 @@ class ActionTokenServiceTest {
         @Test
         void givenExpiredToken_whenCheckToken_thenThrowsTokenExpired() {
             ActionToken token = tokenFor(EMAIL);
-            token.setExpiresAt(LocalDateTime.now().minusHours(1));
+            token.setExpiresAt(Instant.now().minus(Duration.ofHours(1)));
             when(verificationTokenHmacService.verify("payload-signature")).thenReturn(token.getHmacPayload());
             when(actionTokenRepository.findByHmacPayload(token.getHmacPayload())).thenReturn(Optional.of(token));
 
@@ -265,14 +266,14 @@ class ActionTokenServiceTest {
         @Test
         void givenExistingToken_whenRenewExpiration_thenExpiresAtIsResetAndTokenRebuilt() {
             ActionToken token = tokenFor(EMAIL);
-            token.setExpiresAt(LocalDateTime.now().minusDays(10));
+            token.setExpiresAt(Instant.now().minus(Duration.ofDays(10)));
             when(confirmationTokenProperties.prestataireOnboardingExpirationHours()).thenReturn(168);
             when(verificationTokenHmacService.buildToken(token.getHmacPayload())).thenReturn("payload-signature");
 
             String hmacToken = actionTokenService.renewExpiration(token);
 
             assertThat(hmacToken).isEqualTo("payload-signature");
-            assertThat(token.getExpiresAt()).isCloseTo(LocalDateTime.now().plusHours(168), within3Seconds());
+            assertThat(token.getExpiresAt()).isCloseTo(Instant.now().plus(Duration.ofHours(168)), within3Seconds());
             verify(actionTokenRepository).save(token);
         }
 
@@ -280,13 +281,13 @@ class ActionTokenServiceTest {
         void givenClientInvitationToken_whenRenewExpiration_thenExpiresAtUsesClientInvitationExpirationHours() {
             ActionToken token = tokenFor(EMAIL);
             token.setType(ActionType.CLIENT_INVITATION);
-            token.setExpiresAt(LocalDateTime.now().minusDays(10));
+            token.setExpiresAt(Instant.now().minus(Duration.ofDays(10)));
             when(confirmationTokenProperties.clientInvitationExpirationHours()).thenReturn(72);
             when(verificationTokenHmacService.buildToken(token.getHmacPayload())).thenReturn("payload-signature");
 
             actionTokenService.renewExpiration(token);
 
-            assertThat(token.getExpiresAt()).isCloseTo(LocalDateTime.now().plusHours(72), within3Seconds());
+            assertThat(token.getExpiresAt()).isCloseTo(Instant.now().plus(Duration.ofHours(72)), within3Seconds());
         }
     }
 
@@ -300,8 +301,8 @@ class ActionTokenServiceTest {
                 .hmacPayload("payload-" + UUID.randomUUID())
                 .type(ActionType.PRESTATAIRE_ONBOARDING)
                 .payload("{\"email\":\"" + email + "\"}")
-                .expiresAt(LocalDateTime.now().plusHours(168))
-                .createdAt(LocalDateTime.now())
+                .expiresAt(Instant.now().plus(Duration.ofHours(168)))
+                .createdAt(Instant.now())
                 .build();
     }
 

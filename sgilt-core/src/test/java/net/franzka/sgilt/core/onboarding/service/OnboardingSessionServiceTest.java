@@ -27,8 +27,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -116,14 +117,14 @@ class OnboardingSessionServiceTest {
             when(confirmationTokenProperties.confirmationExpirationHours()).thenReturn(EXPIRATION_HOURS);
             when(objectMapper.writeValueAsString(any())).thenReturn("{}");
 
-            LocalDateTime before = LocalDateTime.now();
+            Instant before = Instant.now();
             onboardingSessionService.initiate(EMAIL, buildRequest());
-            LocalDateTime after = LocalDateTime.now();
+            Instant after = Instant.now();
 
             ArgumentCaptor<Onboarding> captor = ArgumentCaptor.forClass(Onboarding.class);
             verify(onboardingRepository).save(captor.capture());
             assertThat(captor.getValue().getExpiresAt())
-                    .isBetween(before.plusHours(EXPIRATION_HOURS), after.plusHours(EXPIRATION_HOURS));
+                    .isBetween(before.plus(Duration.ofHours(EXPIRATION_HOURS)), after.plus(Duration.ofHours(EXPIRATION_HOURS)));
         }
 
         @Test
@@ -164,7 +165,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenUsedSession_whenCheckToken_thenThrowsTokenAlreadyUsedException() {
-            Onboarding onboarding = buildOnboarding(OnboardingState.USED, LocalDateTime.now().plusHours(1));
+            Onboarding onboarding = buildOnboarding(OnboardingState.USED, Instant.now().plus(Duration.ofHours(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -174,7 +175,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenCancelledSession_whenCheckToken_thenThrowsTokenAlreadyUsedException() {
-            Onboarding onboarding = buildOnboarding(OnboardingState.CANCELLED, LocalDateTime.now().plusHours(1));
+            Onboarding onboarding = buildOnboarding(OnboardingState.CANCELLED, Instant.now().plus(Duration.ofHours(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -184,7 +185,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenExpiredOpenSession_whenCheckToken_thenThrowsTokenExpiredException() {
-            Onboarding onboarding = buildOnboarding(OnboardingState.OPEN, LocalDateTime.now().minusSeconds(1));
+            Onboarding onboarding = buildOnboarding(OnboardingState.OPEN, Instant.now().minus(Duration.ofSeconds(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -194,7 +195,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenOpenSession_whenCheckToken_thenReturnsOnboarding() {
-            Onboarding onboarding = buildOnboarding(OnboardingState.OPEN, LocalDateTime.now().plusHours(1));
+            Onboarding onboarding = buildOnboarding(OnboardingState.OPEN, Instant.now().plus(Duration.ofHours(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -205,7 +206,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenPendingSessionWithinGracePeriod_whenCheckToken_thenReturnsOnboarding() {
-            Onboarding onboarding = buildPendingOnboarding(LocalDateTime.now().plusMinutes(4));
+            Onboarding onboarding = buildPendingOnboarding(Instant.now().plus(Duration.ofMinutes(4)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -216,7 +217,7 @@ class OnboardingSessionServiceTest {
 
         @Test
         void givenPendingSessionAfterGracePeriod_whenCheckToken_thenThrowsTokenExpiredException() {
-            Onboarding onboarding = buildPendingOnboarding(LocalDateTime.now().minusSeconds(1));
+            Onboarding onboarding = buildPendingOnboarding(Instant.now().minus(Duration.ofSeconds(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
@@ -224,7 +225,7 @@ class OnboardingSessionServiceTest {
                     .isThrownBy(() -> onboardingSessionService.checkToken(TOKEN));
         }
 
-        private Onboarding buildOnboarding(OnboardingState state, LocalDateTime expiresAt) {
+        private Onboarding buildOnboarding(OnboardingState state, Instant expiresAt) {
             return Onboarding.builder()
                     .hmacPayload(PAYLOAD)
                     .state(state)
@@ -232,7 +233,7 @@ class OnboardingSessionServiceTest {
                     .build();
         }
 
-        private Onboarding buildPendingOnboarding(LocalDateTime expiresAt) {
+        private Onboarding buildPendingOnboarding(Instant expiresAt) {
             return Onboarding.builder()
                     .hmacPayload(PAYLOAD)
                     .state(OnboardingState.PENDING_CONFIRMATION)
@@ -272,7 +273,7 @@ class OnboardingSessionServiceTest {
         void givenPendingSession_whenAdvanceToConfirmation_thenDoesNotSave() {
             Onboarding onboarding = Onboarding.builder()
                     .state(OnboardingState.PENDING_CONFIRMATION)
-                    .confirmationPeriodExpiresAt(LocalDateTime.now().plusMinutes(4))
+                    .confirmationPeriodExpiresAt(Instant.now().plus(Duration.ofMinutes(4)))
                     .build();
 
             onboardingSessionService.advanceToConfirmation(onboarding);
@@ -283,7 +284,7 @@ class OnboardingSessionServiceTest {
         private Onboarding buildOpenOnboarding() {
             return Onboarding.builder()
                     .state(OnboardingState.OPEN)
-                    .expiresAt(LocalDateTime.now().plusHours(1))
+                    .expiresAt(Instant.now().plus(Duration.ofHours(1)))
                     .build();
         }
     }

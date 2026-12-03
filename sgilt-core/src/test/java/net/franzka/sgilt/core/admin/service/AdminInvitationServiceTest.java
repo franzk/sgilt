@@ -24,8 +24,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -127,8 +128,8 @@ class AdminInvitationServiceTest {
 
         @Test
         void givenInvitedClientWithValidLink_whenListInvitations_thenReturnsSentInvitationWithLinkDates() {
-            LocalDateTime sentAt = LocalDateTime.now().minusDays(1);
-            LocalDateTime expiresAt = sentAt.plusDays(7);
+            Instant sentAt = Instant.now().minus(Duration.ofDays(1));
+            Instant expiresAt = sentAt.plus(Duration.ofDays(7));
             ActionToken token = ActionToken.builder().type(ActionType.CLIENT_INVITATION).expiresAt(expiresAt).build();
             token.setCreatedAt(sentAt);
             when(actionTokenService.findAllByType(ActionType.CLIENT_INVITATION)).thenReturn(List.of(token));
@@ -145,8 +146,8 @@ class AdminInvitationServiceTest {
 
         @Test
         void givenInvitedClientWithExpiredLink_whenListInvitations_thenReturnsExpiredInvitationWithLinkDates() {
-            LocalDateTime sentAt = LocalDateTime.now().minusDays(8);
-            LocalDateTime expiresAt = sentAt.plusDays(7);
+            Instant sentAt = Instant.now().minus(Duration.ofDays(8));
+            Instant expiresAt = sentAt.plus(Duration.ofDays(7));
             ActionToken token = ActionToken.builder().type(ActionType.CLIENT_INVITATION).expiresAt(expiresAt).build();
             token.setCreatedAt(sentAt);
             when(actionTokenService.findAllByType(ActionType.CLIENT_INVITATION)).thenReturn(List.of(token));

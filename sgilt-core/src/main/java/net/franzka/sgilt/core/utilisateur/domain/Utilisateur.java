@@ -5,7 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -43,9 +43,9 @@ public class Utilisateur {
     private UtilisateurStatus status;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
-    private LocalDateTime deletedAt;
+    private Instant deletedAt;
 
     /**
      * Date de version des CGU et de la politique de confidentialité acceptées (ex. "2026-06").
@@ -56,10 +56,10 @@ public class Utilisateur {
     /**
      * Horodatage de l'acceptation des CGU et de la politique de confidentialité.
      */
-    private LocalDateTime cguAcceptedAt;
+    private Instant cguAcceptedAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
     }
 }

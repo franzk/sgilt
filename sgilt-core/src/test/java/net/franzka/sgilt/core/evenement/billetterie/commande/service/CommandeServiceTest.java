@@ -27,7 +27,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
@@ -71,7 +72,7 @@ class CommandeServiceTest {
         when(commandeRepository.findByBilletterieIdAndStatus(BILLETTERIE_ID, CommandeStatus.PAID))
                 .thenReturn(commandes(paid));
         when(commandeRepository.findByBilletterieIdAndStatusAndExpiresAtAfter(
-                eq(BILLETTERIE_ID), eq(CommandeStatus.PENDING), any(LocalDateTime.class)))
+                eq(BILLETTERIE_ID), eq(CommandeStatus.PENDING), any(Instant.class)))
                 .thenReturn(commandes(held));
     }
 
@@ -114,13 +115,13 @@ class CommandeServiceTest {
         @Test
         void givenAnyCall_whenGetRemainingTickets_thenOnlyCountsPendingNotYetExpired() {
             givenTakenTickets(List.of(), List.of());
-            ArgumentCaptor<LocalDateTime> instant = ArgumentCaptor.forClass(LocalDateTime.class);
+            ArgumentCaptor<Instant> instant = ArgumentCaptor.forClass(Instant.class);
 
             commandeService.getRemainingTickets(billetterie);
 
             verify(commandeRepository).findByBilletterieIdAndStatusAndExpiresAtAfter(
                     eq(BILLETTERIE_ID), eq(CommandeStatus.PENDING), instant.capture());
-            assertThat(instant.getValue()).isCloseTo(LocalDateTime.now(), within(5, ChronoUnit.SECONDS));
+            assertThat(instant.getValue()).isCloseTo(Instant.now(), within(5, ChronoUnit.SECONDS));
         }
     }
 
@@ -133,7 +134,7 @@ class CommandeServiceTest {
 
         // Commande dans un statut donné, dont le blocage finit dans minutesToExpiry minutes.
         private Commande commande(CommandeStatus status, long minutesToExpiry) {
-            return Commande.builder().status(status).expiresAt(LocalDateTime.now().plusMinutes(minutesToExpiry)).build();
+            return Commande.builder().status(status).expiresAt(Instant.now().plus(Duration.ofMinutes(minutesToExpiry))).build();
         }
 
         // Statut passé au mapper pour une commande seule.
@@ -215,7 +216,7 @@ class CommandeServiceTest {
         @Test
         void givenPendingCommandesNotYetExpired_whenGetHeldTickets_thenSumsTheirPlaces() {
             when(commandeRepository.findByBilletterieIdAndStatusAndExpiresAtAfter(
-                    eq(BILLETTERIE_ID), eq(CommandeStatus.PENDING), any(LocalDateTime.class)))
+                    eq(BILLETTERIE_ID), eq(CommandeStatus.PENDING), any(Instant.class)))
                     .thenReturn(commandes(List.of(1, 4)));
 
             assertThat(commandeService.getHeldTickets(billetterie)).isEqualTo(5);
@@ -259,8 +260,8 @@ class CommandeServiceTest {
             Commande commande = Commande.builder().build();
             Commande saved = Commande.builder().id(commandeId).quantity(4).unitPriceCents(1200).build();
             CommandeDto dto = mock(CommandeDto.class);
-            ArgumentCaptor<LocalDateTime> expiresAt = ArgumentCaptor.forClass(LocalDateTime.class);
-            when(commandeMapper.toCommande(eq(request), eq(billetterie), any(LocalDateTime.class))).thenReturn(commande);
+            ArgumentCaptor<Instant> expiresAt = ArgumentCaptor.forClass(Instant.class);
+            when(commandeMapper.toCommande(eq(request), eq(billetterie), any(Instant.class))).thenReturn(commande);
             when(commandeRepository.save(commande)).thenReturn(saved);
             when(payClient.createPaymentIntent(new PaymentIntentRequest(commandeId, 4800)))
                     .thenReturn(new PaymentIntentResponse("pi_123_secret_456"));
@@ -270,7 +271,7 @@ class CommandeServiceTest {
 
             verify(commandeMapper).toCommande(eq(request), eq(billetterie), expiresAt.capture());
             assertThat(expiresAt.getValue()).isCloseTo(
-                    LocalDateTime.now().plus(CommandeService.COMMANDE_HOLD_DURATION), within(5, ChronoUnit.SECONDS));
+                    Instant.now().plus(CommandeService.COMMANDE_HOLD_DURATION), within(5, ChronoUnit.SECONDS));
         }
 
         @Test
@@ -431,7 +432,7 @@ class CommandeServiceTest {
         private final ScanResultDto result = mock(ScanResultDto.class);
 
         // La commande de cette billetterie qui a le code du QR.
-        private Commande givenCommandeOfCode(CommandeStatus status, LocalDateTime scannedAt) {
+        private Commande givenCommandeOfCode(CommandeStatus status, Instant scannedAt) {
             Commande commande = Commande.builder().id(UUID.randomUUID()).status(status).scannedAt(scannedAt).build();
             when(commandeRepository.findForUpdateByBilletterieIdAndCode(BILLETTERIE_ID, CODE))
                     .thenReturn(Optional.of(commande));
@@ -444,13 +445,13 @@ class CommandeServiceTest {
             when(commandeMapper.toScanResultDto(ScanStatus.VALIDATED, commande)).thenReturn(result);
 
             assertThat(commandeService.scan(billetterie, QR_CONTENT)).isSameAs(result);
-            assertThat(commande.getScannedAt()).isCloseTo(LocalDateTime.now(), within(5, ChronoUnit.SECONDS));
+            assertThat(commande.getScannedAt()).isCloseTo(Instant.now(), within(5, ChronoUnit.SECONDS));
             verify(commandeRepository).save(commande);
         }
 
         @Test
         void givenPaidCommandeAlreadyScanned_whenScan_thenAlreadyUsedAndKeepsFirstScanTime() {
-            LocalDateTime firstScan = LocalDateTime.of(2026, 11, 20, 20, 14);
+            Instant firstScan = Instant.parse("2026-11-20T20:14:00Z");
             Commande commande = givenCommandeOfCode(CommandeStatus.PAID, firstScan);
             when(commandeMapper.toScanResultDto(ScanStatus.ALREADY_USED, commande)).thenReturn(result);
 

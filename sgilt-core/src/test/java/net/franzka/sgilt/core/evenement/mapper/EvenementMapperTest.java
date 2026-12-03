@@ -16,8 +16,8 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
@@ -85,7 +85,7 @@ class EvenementMapperTest {
                     .nbInvites("80").imagePath("cover.jpg").notePartagee("Note partagee")
                     .description("Description").momentCle("Vin d'honneur").utilisateur(utilisateur)
                     .startTime(LocalTime.of(19, 0)).endTime(LocalTime.of(2, 0)).billetterieEnabled(true).build();
-            LocalDateTime lastUpdate = LocalDateTime.of(2027, 5, 1, 10, 0);
+            Instant lastUpdate = Instant.parse("2027-05-01T10:00:00Z");
 
             EventMetaDto dto = mapper.toMetaDto(evenement, lastUpdate, PublicPageStatus.DRAFT);
 

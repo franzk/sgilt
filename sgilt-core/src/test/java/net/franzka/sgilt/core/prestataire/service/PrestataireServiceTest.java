@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.prestataire.service;
 
+import java.time.Instant;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.prestataire.domain.MediaType;
@@ -589,7 +590,7 @@ class PrestataireServiceTest {
         @Test
         void givenSoftDeletedPrestataire_whenUpdate_thenThrowsNotFound() {
             Prestataire prestataire = prestataireWith(PrestataireStatus.DRAFT);
-            prestataire.setDeletedAt(java.time.LocalDateTime.now());
+            prestataire.setDeletedAt(java.time.Instant.now());
             when(prestataireRepository.findById(prestataire.getId())).thenReturn(Optional.of(prestataire));
 
             assertThatThrownBy(() -> prestataireService.update(prestataire.getId(), patch, utilisateur))

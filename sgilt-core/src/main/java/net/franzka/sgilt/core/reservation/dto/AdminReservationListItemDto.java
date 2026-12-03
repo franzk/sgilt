@@ -2,7 +2,7 @@ package net.franzka.sgilt.core.reservation.dto;
 
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -15,5 +15,5 @@ public record AdminReservationListItemDto(
         String providerEmail,
         String providerSlug,
         ReservationStatus status,
-        LocalDateTime createdAt
+        Instant createdAt
 ) {}
