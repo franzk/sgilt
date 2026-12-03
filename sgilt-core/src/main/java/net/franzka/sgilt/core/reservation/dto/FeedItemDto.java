@@ -2,7 +2,7 @@ package net.franzka.sgilt.core.reservation.dto;
 
 import lombok.Builder;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -25,7 +25,7 @@ public record FeedItemDto(
         String authorName,
         String authorPhoto,
         String authorRole,
-        LocalDateTime createdAt,
+        Instant createdAt,
         String title,
 
         // ── Note ────────────────────────────────────────────────────────────────

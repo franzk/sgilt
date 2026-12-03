@@ -17,6 +17,7 @@ import net.franzka.sgilt.core.evenement.page.dto.EvenementInfosDto;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,7 +41,7 @@ class CommandeMapperTest {
             Billetterie billetterie = Billetterie.builder().unitPriceCents(1200).build();
             CreateCommandeRequest request =
                     new CreateCommandeRequest("slug", 3, "Jeanne", "Martin", "jeanne@example.com");
-            LocalDateTime expiresAt = LocalDateTime.of(2026, 3, 12, 19, 15);
+            Instant expiresAt = Instant.parse("2026-03-12T19:15:00Z");
 
             Commande commande = mapper.toCommande(request, billetterie, expiresAt);
 
@@ -67,7 +68,7 @@ class CommandeMapperTest {
         @Test
         void givenCommandeAndClientSecret_whenToCommandeDto_thenMapsItWithTotal() {
             UUID id = UUID.randomUUID();
-            LocalDateTime expiresAt = LocalDateTime.of(2026, 3, 12, 19, 15);
+            Instant expiresAt = Instant.parse("2026-03-12T19:15:00Z");
             Commande commande = Commande.builder()
                     .id(id).quantity(3).unitPriceCents(1200).expiresAt(expiresAt).build();
 
@@ -104,8 +105,8 @@ class CommandeMapperTest {
         @Test
         void givenCommandeAndStatus_whenToOrganizerCommandeDto_thenMapsBuyerTotalScanAndGivenStatus() {
             UUID id = UUID.randomUUID();
-            LocalDateTime createdAt = LocalDateTime.of(2026, 11, 12, 18, 42);
-            LocalDateTime scannedAt = LocalDateTime.of(2026, 11, 20, 20, 14);
+            Instant createdAt = Instant.parse("2026-11-12T18:42:00Z");
+            Instant scannedAt = Instant.parse("2026-11-20T20:14:00Z");
             Commande commande = Commande.builder()
                     .id(id).status(CommandeStatus.PENDING).quantity(3).unitPriceCents(1200)
                     .buyerFirstName("Jeanne").buyerLastName("Martin").buyerEmail("jeanne@example.com")
@@ -126,7 +127,7 @@ class CommandeMapperTest {
 
         @Test
         void givenStatusAndCommande_whenToScanResultDto_thenMapsBuyerPlacesAndScannedAt() {
-            LocalDateTime scannedAt = LocalDateTime.of(2026, 11, 20, 20, 14);
+            Instant scannedAt = Instant.parse("2026-11-20T20:14:00Z");
             Commande commande = Commande.builder().quantity(4).buyerFirstName("Jean").buyerLastName("Dupont")
                     .buyerEmail("jean@example.com").scannedAt(scannedAt).build();
 

@@ -46,8 +46,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -170,7 +170,7 @@ class EvenementServiceTest {
 
         @Test
         void givenJournalEntry_whenGetEvent_thenMapperCalledWithLastUpdateDate() {
-            LocalDateTime lastUpdate = LocalDateTime.of(2026, 5, 12, 10, 0);
+            Instant lastUpdate = Instant.parse("2026-05-12T10:00:00Z");
             Evenement event = ownerEvent(b -> b);
             when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
             when(journalEvenementService.derniereModification(EVENT_ID)).thenReturn(Optional.of(lastUpdate));

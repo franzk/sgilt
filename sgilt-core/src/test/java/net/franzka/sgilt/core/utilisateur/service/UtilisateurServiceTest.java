@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.utilisateur.service;
 
+import java.time.Instant;
 import net.bytebuddy.utility.RandomString;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import net.franzka.sgilt.core.utilisateur.domain.UtilisateurStatus;
@@ -18,7 +19,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import net.franzka.sgilt.core.utilisateur.dto.UtilisateurProfileDto;
 import net.franzka.sgilt.core.utilisateur.exception.UtilisateurNotFoundException;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -190,7 +190,7 @@ class UtilisateurServiceTest {
             utilisateurService.acceptCgu(utilisateur);
 
             assertThat(utilisateur.getCguVersionAccepted()).isEqualTo("2026-06");
-            assertThat(utilisateur.getCguAcceptedAt()).isCloseTo(LocalDateTime.now(), within3Seconds());
+            assertThat(utilisateur.getCguAcceptedAt()).isCloseTo(Instant.now(), within3Seconds());
             verify(utilisateurRepository).save(utilisateur);
         }
     }

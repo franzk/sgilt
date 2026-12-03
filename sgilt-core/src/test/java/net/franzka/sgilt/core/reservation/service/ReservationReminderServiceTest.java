@@ -1,5 +1,7 @@
 package net.franzka.sgilt.core.reservation.service;
 
+import java.time.Instant;
+import java.time.Duration;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationReminder;
 import net.franzka.sgilt.core.reservation.domain.ReservationReminderType;
@@ -15,7 +17,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -85,10 +86,10 @@ class ReservationReminderServiceTest {
 
             service.sendContactPendingReminders();
 
-            ArgumentCaptor<LocalDateTime> captor = ArgumentCaptor.forClass(LocalDateTime.class);
+            ArgumentCaptor<Instant> captor = ArgumentCaptor.forClass(Instant.class);
             verify(reservationRepository).findByStatusAndCreatedAtBefore(eq(ReservationStatus.NEW), captor.capture());
             assertThat(captor.getValue()).isCloseTo(
-                    LocalDateTime.now().minusDays(ReservationReminderService.CONTACT_PENDING_REMINDER_DELAY_DAYS),
+                    Instant.now().minus(Duration.ofDays(ReservationReminderService.CONTACT_PENDING_REMINDER_DELAY_DAYS)),
                     within(5, SECONDS));
         }
     }

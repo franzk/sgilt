@@ -5,7 +5,7 @@ import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -36,5 +36,5 @@ public class ReservationReminder {
     private ReservationReminderType type;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime sentAt;
+    private Instant sentAt;
 }

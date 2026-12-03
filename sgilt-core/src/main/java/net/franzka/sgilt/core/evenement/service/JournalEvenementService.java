@@ -11,7 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +51,7 @@ public class JournalEvenementService {
      * @param evenementId l'identifiant de l'événement
      * @return la date de la dernière modification, ou vide si aucune entrée
      */
-    public Optional<LocalDateTime> derniereModification(UUID evenementId) {
+    public Optional<Instant> derniereModification(UUID evenementId) {
         return journalEvenementRepository.findFirstByEvenementIdOrderByCreatedAtDesc(evenementId)
                 .map(JournalEvenement::getCreatedAt);
     }

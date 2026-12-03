@@ -1,7 +1,7 @@
 package net.franzka.sgilt.core.reservation.dto;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -26,7 +26,7 @@ public record ProReservationDetailDto(
         String evenementMomentCle,
         String evenementDescription,
         String evenementNotePartagee,
-        LocalDateTime evenementLastUpdateDate,
+        Instant evenementLastUpdateDate,
         String clientFirstName,
         String clientLastName,
         String clientPhone,

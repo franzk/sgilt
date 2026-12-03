@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -97,7 +98,7 @@ class PageEvenementMapperTest {
 
         @Test
         void givenPublishedPage_whenToOrganizerPageDto_thenPublishedAndSlugLocked() {
-            LocalDateTime publishedAt = LocalDateTime.of(2026, 1, 5, 10, 0);
+            Instant publishedAt = Instant.parse("2026-01-05T10:00:00Z");
 
             assertThat(mapper.toOrganizerPageDto(page().publishedAt(publishedAt).firstPublishedAt(publishedAt).build()))
                     .isEqualTo(new OrganizerPageDto(content, true, true));
@@ -105,7 +106,7 @@ class PageEvenementMapperTest {
 
         @Test
         void givenUnpublishedPage_whenToOrganizerPageDto_thenNotPublishedButSlugLocked() {
-            assertThat(mapper.toOrganizerPageDto(page().firstPublishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build()))
+            assertThat(mapper.toOrganizerPageDto(page().firstPublishedAt(Instant.parse("2026-01-05T10:00:00Z")).build()))
                     .isEqualTo(new OrganizerPageDto(content, false, true));
         }
     }

@@ -43,7 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -153,7 +153,7 @@ public class EvenementService {
      */
     public EventDto getEvent(UUID eventId, UUID utilisateurId) {
         Evenement event = getOwnedEvent(eventId, utilisateurId);
-        LocalDateTime lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
+        Instant lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
         EventMetaDto meta = evenementMapper.toMetaDto(event, lastUpdateDate, pageEvenementService.getPublicPageStatus(event));
         return new EventDto(meta, rubriquesWithReservations(event));
     }
@@ -323,7 +323,7 @@ public class EvenementService {
         applyPatch(event, patch);
         evenementRepository.save(event);
         journalEvenementService.save(event, modifications);
-        LocalDateTime lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
+        Instant lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
         return evenementMapper.toMetaDto(event, lastUpdateDate, pageEvenementService.getPublicPageStatus(event));
     }
 
@@ -347,7 +347,7 @@ public class EvenementService {
         event.setEndTime(horaires.endTime());
         evenementRepository.save(event);
         journalEvenementService.save(event, modifications);
-        LocalDateTime lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
+        Instant lastUpdateDate = journalEvenementService.derniereModification(eventId).orElse(null);
         return evenementMapper.toMetaDto(event, lastUpdateDate, pageEvenementService.getPublicPageStatus(event));
     }
 

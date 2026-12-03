@@ -4,7 +4,7 @@ import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -100,6 +100,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
      * @param createdBefore la date de création maximale (exclue)
      * @return la liste des réservations correspondantes
      */
-    List<Reservation> findByStatusAndCreatedAtBefore(ReservationStatus status, LocalDateTime createdBefore);
+    List<Reservation> findByStatusAndCreatedAtBefore(ReservationStatus status, Instant createdBefore);
 
 }

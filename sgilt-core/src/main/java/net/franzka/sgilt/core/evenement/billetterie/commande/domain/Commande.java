@@ -6,7 +6,7 @@ import net.franzka.sgilt.core.evenement.billetterie.domain.Billetterie;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -60,21 +60,21 @@ public class Commande {
     private CommandeStatus status;
 
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 
     /** Code d'entrée de la commande, contenu du QR de son e-billet (fait entrer toutes ses places) ; tiré au passage PAID. */
     @Column(unique = true)
     private String code;
 
     /** Heure du scan de son e-billet à l'entrée (usage unique) ; null tant qu'il n'a pas été scanné. */
-    private LocalDateTime scannedAt;
+    private Instant scannedAt;
 
     /** Fin du blocage des places d'une commande PENDING. */
     @Column(nullable = false)
-    private LocalDateTime expiresAt;
+    private Instant expiresAt;
 
     @PrePersist
     protected void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
     }
 }

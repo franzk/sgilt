@@ -3,7 +3,7 @@ package net.franzka.sgilt.core.onboarding.dto;
 import net.franzka.sgilt.core.onboarding.domain.OnboardingState;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -17,6 +17,6 @@ public record OnboardingPendingDto(
         LocalDate eventDate,
         int demandeCount,
         OnboardingState state,
-        LocalDateTime createdAt,
-        LocalDateTime expiresAt
+        Instant createdAt,
+        Instant expiresAt
 ) {}

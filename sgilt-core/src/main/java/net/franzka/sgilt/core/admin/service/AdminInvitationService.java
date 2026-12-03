@@ -21,7 +21,7 @@ import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -134,7 +134,7 @@ public class AdminInvitationService {
         if (pendingToken == null) {
             return ClientInvitationStatus.NOT_SENT;
         }
-        return pendingToken.getExpiresAt().isAfter(LocalDateTime.now())
+        return pendingToken.getExpiresAt().isAfter(Instant.now())
                 ? ClientInvitationStatus.SENT
                 : ClientInvitationStatus.EXPIRED;
     }

@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
@@ -72,7 +73,7 @@ class PageEvenementServiceTest {
         Evenement evenement = Evenement.builder().id(EVENEMENT_ID).date(DATE).startTime(startTime).endTime(endTime)
                 .pagePubliqueEnabled(true).build();
         PageEvenement page = PageEvenement.builder().evenement(evenement).slug(SLUG)
-                .publishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build();
+                .publishedAt(Instant.parse("2026-01-05T10:00:00Z")).build();
         when(pageEvenementRepository.findBySlug(SLUG)).thenReturn(Optional.of(page));
         return page;
     }
@@ -81,7 +82,7 @@ class PageEvenementServiceTest {
     private void givenOfflinePage(boolean published, boolean pagePubliqueEnabled) {
         Evenement evenement = Evenement.builder().id(EVENEMENT_ID).pagePubliqueEnabled(pagePubliqueEnabled).build();
         PageEvenement page = PageEvenement.builder().evenement(evenement).slug(SLUG)
-                .publishedAt(published ? LocalDateTime.of(2026, 1, 5, 10, 0) : null).build();
+                .publishedAt(published ? Instant.parse("2026-01-05T10:00:00Z") : null).build();
         when(pageEvenementRepository.findBySlug(SLUG)).thenReturn(Optional.of(page));
     }
 
@@ -355,7 +356,7 @@ class PageEvenementServiceTest {
         @Test
         void givenPublishedOnce_whenPutOrganizerContentWithSameSlug_thenReplacesItsFields() {
             PageEvenement existing = PageEvenement.builder().evenement(evenement).slug(SLUG)
-                    .firstPublishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build();
+                    .firstPublishedAt(Instant.parse("2026-01-05T10:00:00Z")).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(existing));
             when(pageEvenementRepository.findBySlug(SLUG)).thenReturn(Optional.of(existing));
 
@@ -367,7 +368,7 @@ class PageEvenementServiceTest {
         @Test
         void givenPublishedOnce_whenPutOrganizerContentWithNewSlug_thenThrowsSlugLocked() {
             PageEvenement existing = PageEvenement.builder().evenement(evenement).slug("ancien-slug")
-                    .firstPublishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build();
+                    .firstPublishedAt(Instant.parse("2026-01-05T10:00:00Z")).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(existing));
 
             assertThatThrownBy(() -> pageEvenementService.putOrganizerContent(evenement, PAGE))
@@ -410,7 +411,7 @@ class PageEvenementServiceTest {
 
         @Test
         void givenDraftPublishedBefore_whenPublish_thenKeepsFirstPublicationDate() {
-            LocalDateTime firstPublishedAt = LocalDateTime.of(2026, 1, 5, 10, 0);
+            Instant firstPublishedAt = Instant.parse("2026-01-05T10:00:00Z");
             PageEvenement page = PageEvenement.builder().evenement(evenement).slug(SLUG).firstPublishedAt(firstPublishedAt).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
 
@@ -422,7 +423,7 @@ class PageEvenementServiceTest {
 
         @Test
         void givenPublishedPage_whenPublish_thenChangesNothing() {
-            LocalDateTime publishedAt = LocalDateTime.of(2026, 1, 5, 10, 0);
+            Instant publishedAt = Instant.parse("2026-01-05T10:00:00Z");
             PageEvenement page = PageEvenement.builder().evenement(evenement).slug(SLUG)
                     .publishedAt(publishedAt).firstPublishedAt(publishedAt).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
@@ -473,7 +474,7 @@ class PageEvenementServiceTest {
 
         @Test
         void givenPublishedPage_whenUnpublish_thenBecomesDraftWithSlugStillLocked() {
-            LocalDateTime publishedAt = LocalDateTime.of(2026, 1, 5, 10, 0);
+            Instant publishedAt = Instant.parse("2026-01-05T10:00:00Z");
             PageEvenement page = PageEvenement.builder().evenement(evenement).slug(SLUG)
                     .publishedAt(publishedAt).firstPublishedAt(publishedAt).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
@@ -504,7 +505,7 @@ class PageEvenementServiceTest {
 
         @Test
         void givenPublishedPage_whenPutOrganizerTicketing_thenSavesItAsPublished() {
-            PageEvenement page = PageEvenement.builder().publishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build();
+            PageEvenement page = PageEvenement.builder().publishedAt(Instant.parse("2026-01-05T10:00:00Z")).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
 
             pageEvenementService.putOrganizerTicketing(evenement, TICKETING);
@@ -562,7 +563,7 @@ class PageEvenementServiceTest {
 
         @Test
         void givenPublishedPage_whenGetPublicPageStatus_thenPublished() {
-            PageEvenement page = PageEvenement.builder().publishedAt(LocalDateTime.of(2026, 1, 5, 10, 0)).build();
+            PageEvenement page = PageEvenement.builder().publishedAt(Instant.parse("2026-01-05T10:00:00Z")).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
 
             assertThat(pageEvenementService.getPublicPageStatus(enabled)).isEqualTo(PublicPageStatus.PUBLISHED);
@@ -580,7 +581,7 @@ class PageEvenementServiceTest {
         private Evenement givenPageOf(boolean published, boolean pagePubliqueEnabled) {
             Evenement event = Evenement.builder().id(EVENEMENT_ID).pagePubliqueEnabled(pagePubliqueEnabled).build();
             PageEvenement page = PageEvenement.builder().evenement(event)
-                    .publishedAt(published ? LocalDateTime.of(2026, 1, 5, 10, 0) : null).build();
+                    .publishedAt(published ? Instant.parse("2026-01-05T10:00:00Z") : null).build();
             when(pageEvenementRepository.findByEvenementId(EVENEMENT_ID)).thenReturn(Optional.of(page));
             return event;
         }

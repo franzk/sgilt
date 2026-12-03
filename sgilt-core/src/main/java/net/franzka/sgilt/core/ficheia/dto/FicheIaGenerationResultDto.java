@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.ficheia.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * État de la génération IA de fiche exposé au frontend : le résultat généré (jamais nul pour
@@ -11,4 +11,4 @@ import java.time.LocalDateTime;
 public record FicheIaGenerationResultDto(
         FicheIaGenerationDto result,
         int triesLeft,
-        LocalDateTime lastGenerationDateTime) {}
+        Instant lastGenerationDateTime) {}

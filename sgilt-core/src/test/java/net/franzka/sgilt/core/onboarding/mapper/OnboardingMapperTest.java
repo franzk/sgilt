@@ -10,8 +10,8 @@ import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,8 +27,8 @@ class OnboardingMapperTest {
         @Test
         void givenOnboardingAndItsEvent_whenToPendingDto_thenMapsTheSessionAndTheEvent() {
             UUID id = UUID.randomUUID();
-            LocalDateTime createdAt = LocalDateTime.of(2027, 1, 1, 10, 0);
-            LocalDateTime expiresAt = LocalDateTime.of(2027, 1, 8, 10, 0);
+            Instant createdAt = Instant.parse("2027-01-01T10:00:00Z");
+            Instant expiresAt = Instant.parse("2027-01-08T10:00:00Z");
             LocalDate date = LocalDate.of(2027, 6, 12);
             Onboarding onboarding = Onboarding.builder()
                     .id(id).email("client@sgilt.fr").state(OnboardingState.OPEN)

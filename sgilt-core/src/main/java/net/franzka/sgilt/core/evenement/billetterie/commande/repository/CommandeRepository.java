@@ -6,7 +6,7 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +51,7 @@ public interface CommandeRepository extends JpaRepository<Commande, UUID> {
      * @return les commandes
      */
     List<Commande> findByBilletterieIdAndStatusAndExpiresAtAfter(UUID billetterieId, CommandeStatus status,
-                                                                 LocalDateTime instant);
+                                                                 Instant instant);
 
     /**
      * Retourne les commandes d'une billetterie dans un statut donné dont l'e-billet a été scanné.

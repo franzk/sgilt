@@ -3,7 +3,7 @@ package net.franzka.sgilt.core.evenement.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import net.franzka.sgilt.core.evenement.page.domain.PublicPageStatus;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.time.LocalTime;
 import java.util.UUID;
 
@@ -25,7 +25,7 @@ public record EventMetaDto(
         String sharedNote,
         String description,
         String momentCle,
-        LocalDateTime lastUpdateDate,
+        Instant lastUpdateDate,
         ClientInfoDto clientInfo,
         PublicPageStatus publicPageStatus,
         // Interrupteur du back-office : la billetterie est activée.

@@ -11,7 +11,8 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,7 +61,7 @@ public class ActionTokenService {
                     .hmacPayload(generated.payload())
                     .type(type)
                     .payload(objectMapper.writeValueAsString(payload))
-                    .expiresAt(LocalDateTime.now().plusHours(expirationHours(type)))
+                    .expiresAt(Instant.now().plus(Duration.ofHours(expirationHours(type))))
                     .build();
 
             return new TokenCreationResult(actionTokenRepository.save(token), generated.fullToken());
@@ -85,7 +86,7 @@ public class ActionTokenService {
         ActionToken actionToken = actionTokenRepository.findByHmacPayload(hmacPayload)
                 .orElseThrow(EntityNotFoundException::new);
 
-        if (!actionToken.getExpiresAt().isAfter(LocalDateTime.now())) {
+        if (!actionToken.getExpiresAt().isAfter(Instant.now())) {
             throw new TokenExpiredException();
         }
 
@@ -166,7 +167,7 @@ public class ActionTokenService {
      * @return le token complet ({@code payload-signature}) à inclure dans le lien renvoyé
      */
     public String renewExpiration(ActionToken actionToken) {
-        actionToken.setExpiresAt(LocalDateTime.now().plusHours(expirationHours(actionToken.getType())));
+        actionToken.setExpiresAt(Instant.now().plus(Duration.ofHours(expirationHours(actionToken.getType()))));
         actionTokenRepository.save(actionToken);
         return verificationTokenHmacService.buildToken(actionToken.getHmacPayload());
     }

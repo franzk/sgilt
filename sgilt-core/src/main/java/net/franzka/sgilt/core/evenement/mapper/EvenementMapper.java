@@ -14,7 +14,7 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Mapper(componentModel = "spring")
 public interface EvenementMapper {
@@ -57,7 +57,7 @@ public interface EvenementMapper {
     @Mapping(source = "evenement.billetterieEnabled", target = "billetterieEnabled")
     @Mapping(source = "evenement.startTime",    target = "startTime")
     @Mapping(source = "evenement.endTime",      target = "endTime")
-    EventMetaDto toMetaDto(Evenement evenement, LocalDateTime lastUpdateDate, PublicPageStatus publicPageStatus);
+    EventMetaDto toMetaDto(Evenement evenement, Instant lastUpdateDate, PublicPageStatus publicPageStatus);
 
     /**
      * Mappe un événement complet (pas encore créé) vers l'entité, en statut ACTIVE, avec les

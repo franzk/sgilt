@@ -15,7 +15,7 @@ import net.franzka.sgilt.core.evenement.page.dto.EvenementInfosDto;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Mapper(componentModel = "spring")
 public interface CommandeMapper {
@@ -40,7 +40,7 @@ public interface CommandeMapper {
     @Mapping(target = "expiresAt",      source = "expiresAt")
     @Mapping(target = "code",           ignore = true)
     @Mapping(target = "scannedAt",      ignore = true)
-    Commande toCommande(CreateCommandeRequest request, Billetterie billetterie, LocalDateTime expiresAt);
+    Commande toCommande(CreateCommandeRequest request, Billetterie billetterie, Instant expiresAt);
 
     /**
      * Mappe une commande vers ce qu'en voit l'acheteur, avec de quoi la payer.

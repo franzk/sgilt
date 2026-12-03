@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.reservation.service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import lombok.RequiredArgsConstructor;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
@@ -332,7 +332,7 @@ public class ReservationService {
     public ProReservationDetailDto getProReservationDetail(UUID reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(ReservationNotFoundException::new);
-        LocalDateTime lastUpdateDate = journalEvenementService
+        Instant lastUpdateDate = journalEvenementService
                 .derniereModification(reservation.getEvenement().getId())
                 .orElse(null);
         return reservationMapper.toProReservationDetailDto(reservation, lastUpdateDate);

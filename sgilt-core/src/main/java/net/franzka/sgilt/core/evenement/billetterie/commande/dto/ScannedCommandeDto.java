@@ -1,6 +1,6 @@
 package net.franzka.sgilt.core.evenement.billetterie.commande.dto;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Commande dont l'e-billet vient d'être scanné, telle que la voit l'organisateur à l'entrée.
@@ -15,5 +15,5 @@ public record ScannedCommandeDto(
         String buyerFirstName,
         String buyerLastName,
         int quantity,
-        LocalDateTime scannedAt
+        Instant scannedAt
 ) {}

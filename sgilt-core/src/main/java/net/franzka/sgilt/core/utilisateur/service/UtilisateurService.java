@@ -10,7 +10,7 @@ import net.franzka.sgilt.core.utilisateur.exception.UtilisateurNotFoundException
 import net.franzka.sgilt.core.utilisateur.repository.UtilisateurRepository;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -152,7 +152,7 @@ public class UtilisateurService {
      */
     public void acceptCgu(Utilisateur utilisateur) {
         utilisateur.setCguVersionAccepted(CGU_VERSION);
-        utilisateur.setCguAcceptedAt(LocalDateTime.now());
+        utilisateur.setCguAcceptedAt(Instant.now());
         utilisateurRepository.save(utilisateur);
     }
 

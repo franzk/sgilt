@@ -13,7 +13,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -42,9 +43,9 @@ public class ReservationReminderService {
     @Transactional
     @Scheduled(cron = "0 30 18 * * *", zone = "Europe/Paris")
     public void sendContactPendingReminders() {
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         List<Reservation> reservations = reservationRepository
-                .findByStatusAndCreatedAtBefore(ReservationStatus.NEW, now.minusDays(CONTACT_PENDING_REMINDER_DELAY_DAYS))
+                .findByStatusAndCreatedAtBefore(ReservationStatus.NEW, now.minus(Duration.ofDays(CONTACT_PENDING_REMINDER_DELAY_DAYS)))
                 .stream()
                 .filter(r -> !reservationReminderRepository.existsByReservationIdAndType(r.getId(), ReservationReminderType.CONTACT_PENDING))
                 .toList();
@@ -54,7 +55,7 @@ public class ReservationReminderService {
     }
 
     // trace le rappel puis publie l'évènement — republié sur RabbitMQ après commit
-    private void sendContactPendingReminder(Reservation reservation, LocalDateTime sentAt) {
+    private void sendContactPendingReminder(Reservation reservation, Instant sentAt) {
         reservationReminderRepository.save(ReservationReminder.builder()
                 .reservation(reservation)
                 .type(ReservationReminderType.CONTACT_PENDING)

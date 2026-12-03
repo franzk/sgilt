@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.prestataire.mapper;
 
+import java.time.Instant;
 import net.franzka.sgilt.core.prestataire.domain.Engagement;
 import net.franzka.sgilt.core.prestataire.domain.MediaType;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
@@ -19,7 +20,6 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -108,8 +108,8 @@ class PrestataireMapperTest {
             Utilisateur utilisateur = Utilisateur.builder().email("pro@sgilt.fr").build();
             Prestataire prestataire = Prestataire.builder()
                     .id(UUID.randomUUID()).name("Studio Fleur").utilisateur(utilisateur).build();
-            LocalDateTime sentAt = LocalDateTime.of(2027, 1, 1, 10, 0);
-            LocalDateTime expiresAt = LocalDateTime.of(2027, 1, 8, 10, 0);
+            Instant sentAt = Instant.parse("2027-01-01T10:00:00Z");
+            Instant expiresAt = Instant.parse("2027-01-08T10:00:00Z");
 
             PrestataireOnboardingPendingDto dto = mapper.toOnboardingPendingDto(prestataire, sentAt, expiresAt);
 
