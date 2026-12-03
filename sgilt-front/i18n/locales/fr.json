@@ -1518,11 +1518,15 @@
     "hero-title-line2": "est prêt 🔑",
     "hero-sub": "Créez votre mot de passe pour sécuriser votre espace Sgilt.",
     "error": {
-      "invalid": "Ce lien est invalide.",
-      "already-used": "Ce lien a déjà été utilisé. Si vous avez un compte, connectez-vous.",
-      "expired": "Ce lien a expiré. Veuillez refaire une demande.",
-      "expired-prestataire": "Ce lien a expiré, mais vous pouvez toujours accéder à votre espace : connectez-vous ci-dessous, puis cliquez sur « mot de passe oublié ».",
-      "login-cta": "Se connecter",
+      "invalid-title": "Oups, ce lien a perdu son chemin !",
+      "invalid": "Il semble que ce lien soit incomplet, expiré ou qu'il ait déjà été utilisé.",
+      "already-used-title": "Votre compte est déjà activé !",
+      "already-used": "Ce lien a déjà été utilisé pour créer votre compte.\nVous pouvez dès maintenant vous connecter avec votre adresse e-mail et le mot de passe que vous avez choisi.",
+      "cancelled-title": "Ce lien a été remplacé",
+      "cancelled": "Vous avez envoyé une demande plus récente avec cette même adresse e-mail. Pour des raisons de sécurité, seul le dernier lien envoyé est valable.\n\nUtilisez le lien du dernier e-mail que vous avez reçu pour créer votre compte et accéder à votre demande.",
+      "expired-title": "Ce lien a expiré",
+      "expired": "Pour des raisons de sécurité, votre lien d’activation est valable pendant 24 heures.\n\nVotre demande de réservation est toujours enregistrée. Contactez-nous pour obtenir un nouveau lien et finaliser la création de votre compte.",
+      "expired-prestataire": "Pas d’inquiétude, vous pouvez toujours accéder à votre espace. Rendez-vous sur la page de connexion, puis cliquez sur « Mot de passe oublié » pour définir un nouveau mot de passe.",
       "server": "Une erreur est survenue. Veuillez réessayer."
     },
     "form": {
@@ -1584,6 +1588,10 @@
       "message": "Réessayez dans un instant."
     },
     "back-home": "Retour à l'accueil"
+  },
+  "error-screen": {
+    "login-cta": "Se connecter",
+    "contact-cta": "Contacter l'équipe Sgilt"
   },
   "engagement": {
     "REPONSE_48H": { "label": "48h", "description": "Réponse sous 48h" },

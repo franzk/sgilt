@@ -1,6 +1,7 @@
 package net.franzka.sgilt.core.jwt.repository;
 
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
+import net.franzka.sgilt.core.jwt.domain.ActionTokenState;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -24,10 +25,11 @@ public interface ActionTokenRepository extends JpaRepository<ActionToken, UUID> 
     Optional<ActionToken> findByHmacPayload(String hmacPayload);
 
     /**
-     * Retourne tous les tokens d'action d'un type donné, quel que soit leur état d'expiration.
+     * Retourne les tokens d'action d'un type et d'un état donnés, quel que soit leur état d'expiration.
      *
-     * @param type le type d'action recherché
+     * @param type  le type d'action recherché
+     * @param state l'état recherché
      * @return les tokens correspondants
      */
-    List<ActionToken> findByType(ActionType type);
+    List<ActionToken> findByTypeAndState(ActionType type, ActionTokenState state);
 }

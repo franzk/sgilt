@@ -4,8 +4,10 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import net.franzka.sgilt.core.config.ConfirmationTokenProperties;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
+import net.franzka.sgilt.core.jwt.domain.ActionTokenState;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.repository.ActionTokenRepository;
+import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -77,8 +79,9 @@ public class ActionTokenService {
      * @param token le token {@code payload-signature} reçu par email
      * @return le token d'action chargé et vérifié
      * @throws net.franzka.sgilt.core.onboarding.exception.InvalidTokenException si la signature HMAC est invalide
-     * @throws EntityNotFoundException si aucun token ne correspond au payload
-     * @throws TokenExpiredException   si le token est expiré
+     * @throws EntityNotFoundException   si aucun token ne correspond au payload
+     * @throws TokenAlreadyUsedException si le token a déjà servi (compte déjà créé)
+     * @throws TokenExpiredException     si le token est expiré
      */
     public ActionToken checkToken(String token) {
         String hmacPayload = verificationTokenHmacService.verify(token);
@@ -86,6 +89,9 @@ public class ActionTokenService {
         ActionToken actionToken = actionTokenRepository.findByHmacPayload(hmacPayload)
                 .orElseThrow(EntityNotFoundException::new);
 
+        if (ActionTokenState.USED.equals(actionToken.getState())) {
+            throw new TokenAlreadyUsedException();
+        }
         if (!actionToken.getExpiresAt().isAfter(Instant.now())) {
             throw new TokenExpiredException();
         }
@@ -94,37 +100,45 @@ public class ActionTokenService {
     }
 
     /**
-     * Charge un token d'action par son identifiant.
+     * Charge un token d'action encore en attente par son identifiant.
      *
      * @param id l'identifiant du token
      * @return le token correspondant
-     * @throws EntityNotFoundException si aucun token ne correspond à cet identifiant
+     * @throws EntityNotFoundException   si aucun token ne correspond à cet identifiant
+     * @throws TokenAlreadyUsedException si le token a déjà servi (ex. formulaire de mot de passe
+     *                                   soumis une seconde fois)
      */
     public ActionToken findById(UUID id) {
-        return actionTokenRepository.findById(id)
+        ActionToken actionToken = actionTokenRepository.findById(id)
                 .orElseThrow(EntityNotFoundException::new);
+        if (ActionTokenState.USED.equals(actionToken.getState())) {
+            throw new TokenAlreadyUsedException();
+        }
+        return actionToken;
     }
 
     /**
-     * Supprime le token d'action, le marquant comme consommé.
+     * Marque le token d'action comme utilisé ({@link ActionTokenState#USED}) : il est conservé
+     * pour qu'un lien recliqué soit reconnu comme déjà utilisé.
      * À n'appeler qu'après le succès de l'action que le token protégeait.
      *
      * @param actionToken le token à consommer
      */
     public void consume(ActionToken actionToken) {
-        actionTokenRepository.delete(actionToken);
+        actionToken.setState(ActionTokenState.USED);
+        actionTokenRepository.save(actionToken);
     }
 
     /**
-     * Liste tous les tokens d'action en attente pour un flow donné, quel que soit leur état
-     * d'expiration. Utilisé par le back-office pour afficher les onboardings dont le lien n'a
-     * pas encore été cliqué.
+     * Liste tous les tokens d'action en attente ({@link ActionTokenState#OPEN}) pour un flow donné,
+     * quel que soit leur état d'expiration. Utilisé par le back-office pour afficher les onboardings
+     * dont le lien n'a pas encore été cliqué.
      *
      * @param type le type d'action recherché
      * @return les tokens en attente pour ce type
      */
     public List<ActionToken> findAllByType(ActionType type) {
-        return actionTokenRepository.findByType(type);
+        return actionTokenRepository.findByTypeAndState(type, ActionTokenState.OPEN);
     }
 
     /**

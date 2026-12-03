@@ -15,6 +15,7 @@ import net.franzka.sgilt.core.onboarding.domain.OnboardingState;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingRequest;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
+import net.franzka.sgilt.core.onboarding.exception.TokenCancelledException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.repository.OnboardingRepository;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
@@ -174,12 +175,12 @@ class OnboardingSessionServiceTest {
         }
 
         @Test
-        void givenCancelledSession_whenCheckToken_thenThrowsTokenAlreadyUsedException() {
+        void givenCancelledSession_whenCheckToken_thenThrowsTokenCancelledException() {
             Onboarding onboarding = buildOnboarding(OnboardingState.CANCELLED, Instant.now().plus(Duration.ofHours(1)));
             when(verificationTokenHmacService.verify(TOKEN)).thenReturn(PAYLOAD);
             when(onboardingRepository.findByHmacPayload(PAYLOAD)).thenReturn(Optional.of(onboarding));
 
-            assertThatExceptionOfType(TokenAlreadyUsedException.class)
+            assertThatExceptionOfType(TokenCancelledException.class)
                     .isThrownBy(() -> onboardingSessionService.checkToken(TOKEN));
         }
 
@@ -389,6 +390,26 @@ class OnboardingSessionServiceTest {
             assertThatExceptionOfType(EntityNotFoundException.class)
                     .isThrownBy(() -> onboardingSessionService.findById(id));
         }
+
+        @Test
+        void givenUsedOnboarding_whenFindById_thenThrowsTokenAlreadyUsedException() {
+            UUID id = UUID.randomUUID();
+            Onboarding onboarding = Onboarding.builder().id(id).state(OnboardingState.USED).build();
+            when(onboardingRepository.findById(id)).thenReturn(Optional.of(onboarding));
+
+            assertThatExceptionOfType(TokenAlreadyUsedException.class)
+                    .isThrownBy(() -> onboardingSessionService.findById(id));
+        }
+
+        @Test
+        void givenCancelledOnboarding_whenFindById_thenThrowsTokenCancelledException() {
+            UUID id = UUID.randomUUID();
+            Onboarding onboarding = Onboarding.builder().id(id).state(OnboardingState.CANCELLED).build();
+            when(onboardingRepository.findById(id)).thenReturn(Optional.of(onboarding));
+
+            assertThatExceptionOfType(TokenCancelledException.class)
+                    .isThrownBy(() -> onboardingSessionService.findById(id));
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -399,13 +420,15 @@ class OnboardingSessionServiceTest {
     class Consume {
 
         @Test
-        void givenOnboarding_whenConsume_thenDeletesOnboarding() throws JacksonException {
-            Onboarding onboarding = Onboarding.builder().data("{}").build();
+        void givenOnboarding_whenConsume_thenMarksItUsedAndKeepsIt() throws JacksonException {
+            Onboarding onboarding = Onboarding.builder().data("{}").state(OnboardingState.PENDING_CONFIRMATION).build();
             when(objectMapper.readValue("{}", InitOnboardingRequest.class)).thenReturn(buildRequest());
 
             onboardingSessionService.consume(onboarding);
 
-            verify(onboardingRepository).delete(onboarding);
+            assertThat(onboarding.getState()).isEqualTo(OnboardingState.USED);
+            verify(onboardingRepository).save(onboarding);
+            verify(onboardingRepository, never()).delete(any());
         }
 
         @Test

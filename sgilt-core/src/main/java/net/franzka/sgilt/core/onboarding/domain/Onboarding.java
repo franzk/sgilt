@@ -12,8 +12,8 @@ import java.util.UUID;
  * Entité JPA représentant une session d'onboarding : un visiteur a commencé l'organisation d'un
  * événement et doit confirmer son adresse email pour créer son compte.
  * Regroupe le token de confirmation envoyé par email et l'événement complet (coordonnées, données,
- * rubriques et demandes initiées). Créée à l'envoi de l'événement, consommée et supprimée à la
- * création du compte.
+ * rubriques et demandes initiées). Créée à l'envoi de l'événement, passée à {@code USED} à la
+ * création du compte (conservée pour reconnaître un lien recliqué).
  */
 @Entity
 @Table(name = "onboarding")

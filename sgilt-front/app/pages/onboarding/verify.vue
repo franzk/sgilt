@@ -1,3 +1,9 @@
+<!--
+  Page d'atterrissage du lien reçu par email (/onboarding/verify?token=…) : inscription client,
+  invitation client depuis le BO, onboarding prestataire. Vérifie le lien puis fait créer le mot de
+  passe ; sinon affiche l'erreur adaptée (lien invalide, expiré, déjà utilisé, remplacé) dans
+  l'écran d'erreur commun (ErrorScreen).
+-->
 <template>
   <div class="verify-page">
     <div v-if="status === 'idle' || status === 'pending'" class="state-center">
@@ -5,15 +11,12 @@
     </div>
 
     <div v-else-if="pageError" class="state-center">
-      <div class="error-card">
-        <div class="error-card__icon-wrap">
-          <ErrorWarningIcon class="error-card__icon" />
-        </div>
-        <p class="error-card__message">{{ pageError.message }}</p>
-        <button v-if="pageError.showLoginButton" type="button" class="btn-login" @click="handleLogin">
-          {{ $t('confirmation.error.login-cta') }}
-        </button>
-      </div>
+      <ErrorScreen
+        :image="pageError.image"
+        :title="pageError.title"
+        :text="pageError.text"
+        :show-login="pageError.showLogin"
+      />
     </div>
 
     <template v-else>
@@ -151,16 +154,17 @@
 
 <script setup lang="ts">
 import { FetchError } from 'ofetch'
-import { CheckboxCircleIcon, ErrorWarningIcon, UserIcon, EyeIcon, EyeOffIcon } from '@remixicons/vue/line'
+import { CheckboxCircleIcon, UserIcon, EyeIcon, EyeOffIcon } from '@remixicons/vue/line'
+import ErrorScreen from '~/components/shared/ErrorScreen.vue'
 import { confirmOnboardingAccount } from '~/data/onboarding/api/onboardingApi'
 import type { TokenExpiredResponseDto, VerifyTokenResponseDto } from '~/data/onboarding/dto/OnboardingDto'
 import OnboardingSuccess from '~/assets/svg/OnboardingSuccess.vue'
 
 const route = useRoute()
 const { t } = useI18n()
-const { login } = useKeycloak()
 
-definePageMeta({ layout: 'app' })
+// layout sans barre de navigation basse : la personne n'est pas encore connectée à son espace
+definePageMeta({ layout: 'account' })
 useHead(() => ({ title: t('confirmation.page-title') }))
 
 const token = Array.isArray(route.query.token) ? route.query.token[0] : route.query.token
@@ -176,33 +180,83 @@ const {
 const email = computed(() => data.value?.email ?? null)
 const setPasswordToken = computed(() => data.value?.setPasswordToken ?? null)
 
+// illustrations de l'écran d'erreur : panneau cassé par défaut, panneau validé quand le compte
+// existe déjà (lien déjà utilisé), sablier quand le lien a expiré, emails en double quand le lien a
+// été remplacé par une demande plus récente
+const BROKEN_SIGN_IMAGE = '/images/errors/panneau-casse.png'
+const CHECK_SIGN_IMAGE = '/images/errors/panneau-check.png'
+const TIME_OUT_IMAGE = '/images/errors/time-out.png'
+const DUPLICATE_EMAILS_IMAGE = '/images/errors/duplicate-emails.png'
+
+// illustration, titre et texte de l'écran d'erreur ; « Se connecter » masqué quand la personne
+// n'a pas de compte (showLogin à false), « Contacter » toujours présent
 interface VerifyErrorState {
-  message: string
-  showLoginButton: boolean
+  image: string
+  title: string
+  text: string
+  showLogin?: boolean
 }
 
 const pageError = computed<VerifyErrorState | null>(() => {
   if (!fetchError.value) return null
   const code = fetchError.value.statusCode
   // 400 — signature HMAC invalide ou JWT malformé (lien altéré/tronqué)
-  if (code === 400) return { message: t('confirmation.error.invalid'), showLoginButton: false }
-  // 403 — session déjà consommée, flow client uniquement (le prestataire retombe en 404, jamais 403)
-  if (code === 403) return { message: t('confirmation.error.already-used'), showLoginButton: true }
+  if (code === 400) {
+    return {
+      image: BROKEN_SIGN_IMAGE,
+      title: t('confirmation.error.invalid-title'),
+      text: t('confirmation.error.invalid'),
+    }
+  }
+  // 403 — lien déjà utilisé, tous flows confondus : cas typique, l'invité reclique sur son lien
+  // d'invitation pour se connecter alors que son compte est déjà créé.
+  // 404 — même cas : lien bien signé (sinon 400) mais introuvable, c'est-à-dire consommé avant que
+  // les liens utilisés soient conservés en base (USED) — ils étaient alors supprimés, et seule la
+  // création du compte les supprimait
+  if (code === 403 || code === 404) {
+    return {
+      image: CHECK_SIGN_IMAGE,
+      title: t('confirmation.error.already-used-title'),
+      text: t('confirmation.error.already-used'),
+    }
+  }
+  // 409 — lien d'inscription client remplacé par une demande plus récente : pas de compte (pas de
+  // « Se connecter »), le bon lien est dans le dernier email reçu
+  if (code === 409) {
+    return {
+      image: DUPLICATE_EMAILS_IMAGE,
+      title: t('confirmation.error.cancelled-title'),
+      text: t('confirmation.error.cancelled'),
+      showLogin: false,
+    }
+  }
   if (code === 410) {
     // 410 — session/token expiré
     const flow = (fetchError.value.data as TokenExpiredResponseDto | undefined)?.flow
+    // invitation client / prestataire : le compte existe déjà (sans mot de passe) → « mot de passe oublié »
     if (flow === 'PRESTATAIRE') {
-      return { message: t('confirmation.error.expired-prestataire'), showLoginButton: true }
+      return {
+        image: TIME_OUT_IMAGE,
+        title: t('confirmation.error.expired-title'),
+        text: t('confirmation.error.expired-prestataire'),
+      }
     }
-    return { message: t('confirmation.error.expired'), showLoginButton: false }
+    // inscription client depuis le site : pas de compte, la demande reste en base (l'équipe peut
+    // prolonger la session) → pas de « Se connecter »
+    return {
+      image: TIME_OUT_IMAGE,
+      title: t('confirmation.error.expired-title'),
+      text: t('confirmation.error.expired'),
+      showLogin: false,
+    }
   }
-  // autres codes (404 token inconnu des deux flows, 500...) — pas d'état dédié
-  return { message: t('confirmation.error.server'), showLoginButton: false }
+  // autres codes (500...) — pas d'état dédié
+  return {
+    image: BROKEN_SIGN_IMAGE,
+    title: t('errors.generic.title'),
+    text: t('confirmation.error.server'),
+  }
 })
-
-function handleLogin(): void {
-  login({ redirectUri: window.location.origin + '/auth/redirect' })
-}
 
 const password = ref('')
 const passwordConfirm = ref('')
@@ -312,55 +366,6 @@ async function submit(): Promise<void> {
     font-size: $font-size-md;
     color: $text-secondary;
     text-align: center;
-  }
-}
-
-.error-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: $spacing-m;
-  max-width: 380px;
-  padding: $spacing-xl $spacing-l;
-  background: $surface-white;
-  border-radius: $radius-lg;
-  box-shadow: 0 4px 24px $shadow-m;
-  text-align: center;
-
-  &__icon-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: rgba($state-error, 0.12);
-  }
-
-  &__icon {
-    width: 28px;
-    height: 28px;
-    color: $state-error;
-  }
-
-  &__message {
-    font-size: $font-size-md;
-    color: $text-primary;
-    line-height: 1.5;
-    margin: 0;
-  }
-
-  .btn-login {
-    font-size: $font-size-md;
-    font-weight: $font-weight-semibold;
-    font-family: inherit;
-    padding: $spacing-s $spacing-l;
-    background: $brand-primary;
-    color: $text-inverted;
-    border: none;
-    border-radius: $border-radius-xxl;
-    cursor: pointer;
-    letter-spacing: 0.01em;
   }
 }
 
