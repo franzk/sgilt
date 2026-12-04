@@ -1,9 +1,10 @@
 <!--
-  Écran d'erreur commun de l'application : une illustration, un grand titre, un texte, et les deux
-  mêmes actions — « Se connecter » et « Contacter l'équipe Sgilt ». « Se connecter » peut être
-  masqué quand la personne n'a pas de compte (showLogin à false).
+  Écran d'erreur commun de l'application : une illustration, un grand titre, un texte, et des
+  actions au choix — par défaut « Se connecter » et « Contacter l'équipe Sgilt » ; « Retour à
+  l'accueil » sur demande (showHome). Chacune se masque par sa prop.
   Mobile : illustration au-dessus du texte ; desktop : illustration à gauche, texte à droite.
-  Utilisé par la page d'atterrissage des liens email (/onboarding/verify) ; à reprendre pour les 404.
+  Utilisé par la page d'atterrissage des liens email (/onboarding/verify) et la page d'erreur
+  de l'application (error.vue).
 -->
 <template>
   <div class="error-screen">
@@ -22,7 +23,11 @@
           <UserIcon class="icon" aria-hidden="true" />
           {{ $t('error-screen.login-cta') }}
         </button>
-        <NuxtLink to="/m/nous-contacter" class="btn-contact">
+        <button v-if="showHome" type="button" class="btn-home" @click="backHome">
+          <HomeIcon class="icon" aria-hidden="true" />
+          {{ $t('error-screen.home-cta') }}
+        </button>
+        <NuxtLink v-if="showContact" to="/m/nous-contacter" class="btn-contact">
           <MailIcon class="icon" aria-hidden="true" />
           {{ $t('error-screen.contact-cta') }}
         </NuxtLink>
@@ -32,7 +37,7 @@
 </template>
 
 <script setup lang="ts">
-import { MailIcon, UserIcon } from '@remixicons/vue/line'
+import { HomeIcon, MailIcon, UserIcon } from '@remixicons/vue/line'
 
 interface Props {
   // chemin de l'illustration (dossier public), ex. /images/errors/panneau-casse.png
@@ -41,14 +46,26 @@ interface Props {
   text: string
   // bouton « Se connecter » — à masquer quand la personne n'a pas de compte
   showLogin?: boolean
+  // bouton « Contacter l'équipe Sgilt »
+  showContact?: boolean
+  // bouton « Retour à l'accueil »
+  showHome?: boolean
 }
 
-withDefaults(defineProps<Props>(), { showLogin: true })
+withDefaults(defineProps<Props>(), { showLogin: true, showContact: true, showHome: false })
 
 const { login } = useKeycloak()
+// même cible que le logo de l'en-tête
+const homeLink = useHomeLink()
 
 function handleLogin(): void {
   login({ redirectUri: window.location.origin + '/auth/redirect' })
+}
+
+// clearError : sort de l'état d'erreur de Nuxt (page d'erreur affichée), sinon elle resterait à
+// l'écran ; sans effet hors de cet état (ex. /onboarding/verify), simple redirection.
+function backHome(): Promise<void> {
+  return clearError({ redirect: homeLink.value })
 }
 </script>
 
@@ -131,7 +148,8 @@ function handleLogin(): void {
       margin-top: $spacing-xs;
 
       .btn-login,
-      .btn-contact {
+      .btn-contact,
+      .btn-home {
         display: inline-flex;
         align-items: center;
         gap: $spacing-s;
@@ -151,7 +169,8 @@ function handleLogin(): void {
         }
       }
 
-      .btn-login {
+      .btn-login,
+      .btn-home {
         background: $brand-accent;
         border: $border-width-s solid $brand-accent;
       }

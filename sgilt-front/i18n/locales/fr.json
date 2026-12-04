@@ -566,8 +566,6 @@
     "back": "Retour"
   },
   "provider": {
-    "not-found": "Ce prestataire est introuvable.",
-    "back-to-search": "← Retour à la recherche",
     "details": {
       "verify-date": "Choisir une date",
       "rates": "Tarifs",
@@ -1580,18 +1578,18 @@
   },
   "errors": {
     "not-found": {
-      "title": "Page introuvable",
-      "message": "Cette page n'existe pas ou n'est plus disponible."
+      "title": "Oups, vous avez pris un petit détour !",
+      "message": "La page que vous recherchez n'existe plus ou a peut-être changé d'adresse.\nPas d'inquiétude, il y a encore plein de choses à découvrir sur Sgilt."
     },
     "generic": {
-      "title": "Une erreur est survenue",
-      "message": "Réessayez dans un instant."
-    },
-    "back-home": "Retour à l'accueil"
+      "title": "Un petit imprévu en coulisses !",
+      "message": "Une erreur est survenue de notre côté. Nous sommes désolés pour ce contretemps.\nVous pouvez revenir à l'accueil et poursuivre votre navigation. Si le problème persiste, n'hésitez pas à nous contacter."
+    }
   },
   "error-screen": {
     "login-cta": "Se connecter",
-    "contact-cta": "Contacter l'équipe Sgilt"
+    "contact-cta": "Contacter l'équipe Sgilt",
+    "home-cta": "Retour à l'accueil"
   },
   "engagement": {
     "REPONSE_48H": { "label": "48h", "description": "Réponse sous 48h" },

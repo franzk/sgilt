@@ -1,3 +1,8 @@
+<!--
+  Fiche publique d'un prestataire (/{slug}) : détails, choix d'une date, puis envoi d'une demande
+  (écrans /{slug}/demande) ou ajout à un événement existant (fenêtre de finalisation).
+  Slug inconnu : 404 (error.vue).
+-->
 <template>
   <PrestataireDetails
     v-if="prestataire"
@@ -6,11 +11,6 @@
     @select="onSelect"
     @back="router.back()"
   />
-
-  <div v-else-if="!loading" class="not-found">
-    <p>{{ $t('provider.not-found') }}</p>
-    <NuxtLink to="/search">{{ $t('provider.back-to-search') }}</NuxtLink>
-  </div>
 
   <FinalisationAddPrestataire
     v-if="prestataire"
@@ -30,7 +30,12 @@ const router = useRouter()
 const route = useRoute()
 const slug = route.params.slug as string
 
-const { prestataire, loading } = usePrestataire(slug)
+const { prestataire, load } = usePrestataire()
+
+// Slug inconnu : 404, la page d'erreur de l'application (error.vue) prend le relais. Cette route
+// attrape toute URL à un segment : c'est aussi la 404 de toute adresse inconnue du type /xxx.
+await useAsyncData(`prestataire-${slug}`, () => load(slug))
+if (!prestataire.value) throw createError({ statusCode: 404 })
 
 /**
  * Indexation conditionnée à la présence des deux champs SEO — pas de génération de repli, une
@@ -76,24 +81,3 @@ function onSelect(p: PrestataireDetail) {
   navigateTo(`/${p.slug}/demande`)
 }
 </script>
-
-<style scoped lang="scss">
-@use '@/assets/styles/base' as *;
-
-.not-found {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 50vh;
-  gap: 1rem;
-  font-size: 1rem;
-  color: $text-secondary;
-
-  a {
-    color: $color-primary;
-    text-decoration: none;
-    font-weight: 500;
-  }
-}
-</style>
