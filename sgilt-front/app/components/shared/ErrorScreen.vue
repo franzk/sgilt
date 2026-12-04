@@ -23,14 +23,14 @@
           <UserIcon class="icon" aria-hidden="true" />
           {{ $t('error-screen.login-cta') }}
         </button>
-        <NuxtLink v-if="showContact" to="/m/nous-contacter" class="btn-contact">
-          <MailIcon class="icon" aria-hidden="true" />
-          {{ $t('error-screen.contact-cta') }}
-        </NuxtLink>
         <button v-if="showHome" type="button" class="btn-home" @click="backHome">
           <HomeIcon class="icon" aria-hidden="true" />
           {{ $t('error-screen.home-cta') }}
         </button>
+        <NuxtLink v-if="showContact" to="/m/nous-contacter" class="btn-contact">
+          <MailIcon class="icon" aria-hidden="true" />
+          {{ $t('error-screen.contact-cta') }}
+        </NuxtLink>
       </div>
     </div>
   </div>

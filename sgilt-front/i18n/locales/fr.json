@@ -1582,10 +1582,9 @@
       "message": "La page que vous recherchez n'existe plus ou a peut-être changé d'adresse.\nPas d'inquiétude, il y a encore plein de choses à découvrir sur Sgilt."
     },
     "generic": {
-      "title": "Une erreur est survenue",
-      "message": "Réessayez dans un instant."
-    },
-    "back-home": "Retour à l'accueil"
+      "title": "Un petit imprévu en coulisses !",
+      "message": "Une erreur est survenue de notre côté. Nous sommes désolés pour ce contretemps.\nVous pouvez revenir à l'accueil et poursuivre votre navigation. Si le problème persiste, n'hésitez pas à nous contacter."
+    }
   },
   "error-screen": {
     "login-cta": "Se connecter",
