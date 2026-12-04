@@ -1,15 +1,25 @@
 <!--
   Page d'erreur de l'application (convention Nuxt) : remplace la page pour toute erreur non
   rattrapée — URL inconnue, slug d'événement inconnu (createError 404), erreur serveur. Dans le
-  layout par défaut, avec l'en-tête, pour que le visiteur ne soit pas perdu. 404 : page
-  introuvable ; tout autre statut : erreur générique. Un seul bouton, retour à l'accueil.
+  layout par défaut, avec l'en-tête, pour que le visiteur ne soit pas perdu. 404 : écran d'erreur
+  commun (ErrorScreen) avec l'illustration et un seul bouton, retour à l'accueil ; tout autre
+  statut : erreur générique (en attendant son illustration), même bouton.
 -->
 <template>
   <NuxtLayout>
-    <div class="error-page">
+    <div v-if="notFound" class="error-screen-wrapper">
+      <ErrorScreen
+        :image="NOT_FOUND_IMAGE"
+        :title="$t('errors.not-found.title')"
+        :text="$t('errors.not-found.message')"
+        :show-login="false"
+        :show-contact="false"
+        show-home
+      />
+    </div>
+    <div v-else class="error-page">
       <span class="badge" aria-hidden="true">
-        <SignpostIcon v-if="notFound" />
-        <ErrorWarningIcon v-else />
+        <ErrorWarningIcon />
       </span>
       <h1 class="title">{{ $t(`errors.${messageKey}.title`) }}</h1>
       <p class="message">{{ $t(`errors.${messageKey}.message`) }}</p>
@@ -23,9 +33,12 @@
 
 <script setup lang="ts">
 import type { NuxtError } from '#app'
-import { ErrorWarningIcon, HomeIcon, SignpostIcon } from '@remixicons/vue/line'
+import { ErrorWarningIcon, HomeIcon } from '@remixicons/vue/line'
+import ErrorScreen from '~/components/shared/ErrorScreen.vue'
 
 const props = defineProps<{ error: NuxtError }>()
+
+const NOT_FOUND_IMAGE = '/images/errors/panneaux-404.png'
 
 const { t } = useI18n()
 
@@ -42,6 +55,14 @@ function backHome(): Promise<void> {
 
 <style scoped lang="scss">
 @use '@/assets/styles/base' as *;
+
+.error-screen-wrapper {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $spacing-xl $spacing-m;
+}
 
 .error-page {
   width: 100%;

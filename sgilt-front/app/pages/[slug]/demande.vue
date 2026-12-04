@@ -1,3 +1,7 @@
+<!--
+  Écrans de demande à un prestataire (/{slug}/demande) : récap de l'événement, puis coordonnées et
+  envoi (?etape=coordonnees). Slug inconnu : 404 (error.vue).
+-->
 <template>
   <div v-if="noFlowWarning" class="no-flow">
     <p class="no-flow-title">{{ $t('tunnel.no-flow.title') }}</p>
@@ -24,11 +28,6 @@
       @continue="goToPublicStep('coordonnees')"
     />
   </template>
-
-  <div v-else-if="!loading" class="not-found">
-    <p>{{ $t('provider.not-found') }}</p>
-    <NuxtLink to="/search">{{ $t('provider.back-to-search') }}</NuxtLink>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -43,7 +42,11 @@ const route = useRoute()
 const slug = route.params.slug as string
 
 const { state, confirmation, submitted, initDemande, submit, reset: resetDemande } = useDemande()
-const { prestataire, loading } = usePrestataire(slug)
+const { prestataire, load } = usePrestataire()
+
+// Slug inconnu : 404, la page d'erreur de l'application (error.vue) prend le relais.
+await useAsyncData(`prestataire-${slug}`, () => load(slug))
+if (!prestataire.value) throw createError({ statusCode: 404 })
 
 // Le prestataire visé vient de la route : la page le charge, la demande n'en garde qu'une référence.
 watch(
@@ -166,23 +169,6 @@ onMounted(() => {
     line-height: 1.6;
     margin: 0;
   }
-
-  a {
-    color: $color-primary;
-    text-decoration: none;
-    font-weight: 500;
-  }
-}
-
-.not-found {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 50vh;
-  gap: 1rem;
-  font-size: 1rem;
-  color: $text-secondary;
 
   a {
     color: $color-primary;

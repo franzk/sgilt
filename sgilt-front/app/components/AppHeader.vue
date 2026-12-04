@@ -61,12 +61,11 @@ import AccountMenuPopin from '~/components/profile/AccountMenuPopin.vue'
 import NotificationBell from '~/components/notifications/NotificationBell.vue'
 import UserAvatar from '~/components/basics/UserAvatar.vue'
 import { SearchIcon, UserIcon } from '@remixicons/vue/line'
-import { isMaFicheEmpty } from '~/data/prestataire/useMaFiche'
 
 const accountMenuAnchorRef = ref<HTMLElement | null>(null)
 const accountMenuOpen = ref(false)
 
-const { isAuthenticated, hasRole } = useKeycloak()
+const { isAuthenticated } = useKeycloak()
 
 const ROUTES_WITHOUT_SHADOW_MOBILE = ['/fete', '/date', '/commencer', '/search']
 const ROUTES_SHADOW_ON_SCROLL = ['/app', '/app/a-suivre', '/pro/reservations']
@@ -97,26 +96,7 @@ onUnmounted(() => {
   window.removeEventListener('scroll', updateScrolled)
 })
 
-/**
- * Fiche prestataire encore entièrement vide : ramène vers le fork d'onboarding plutôt que vers
- * le board habituel. La fiche vient de l'état partagé useMaFiche : pas d'appel si elle est déjà
- * chargée (ex. par l'accueil /pro).
- */
-const proFicheEmpty = ref(false)
-
-watch(
-  () => mounted.value && isAuthenticated.value && hasRole('PRO'),
-  async (isProAuthenticated) => {
-    proFicheEmpty.value = isProAuthenticated ? await isMaFicheEmpty() : false
-  },
-  { immediate: true },
-)
-
-const logoLink = computed(() => {
-  if (!mounted.value || !isAuthenticated.value) return '/'
-  if (hasRole('PRO')) return proFicheEmpty.value ? '/pro/page-edition' : '/pro'
-  return '/app'
-})
+const logoLink = useHomeLink()
 
 const hideShadow = computed(() => {
   if (!mounted.value) return false
