@@ -152,11 +152,11 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
     * def redirectUri = decodeURIComponent(response.loginUrl.split('redirect_uri=')[1].split('&')[0])
     And match redirectUri contains '/reservations/' + reservationId + '?from=invitation'
 
-    # Le lien est consommé : il ne sert pas deux fois
+    # Le lien est consommé : il ne sert pas deux fois — 403, le front invite à se connecter
     Given path '/api/v1/onboarding/verify'
     And param token = actionToken
     When method GET
-    Then status 404
+    Then status 403
 
     # Conséquence : le client activé sort de la liste des invitations
     Given path '/api/v1/admin/invitations'

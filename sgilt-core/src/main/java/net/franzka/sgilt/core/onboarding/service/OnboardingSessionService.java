@@ -10,6 +10,7 @@ import net.franzka.sgilt.core.onboarding.domain.Onboarding;
 import net.franzka.sgilt.core.onboarding.domain.OnboardingState;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingRequest;
 import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
+import net.franzka.sgilt.core.onboarding.exception.TokenCancelledException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.repository.OnboardingRepository;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
@@ -84,7 +85,8 @@ public class OnboardingSessionService {
 
     /**
      * Vérifie le token HMAC et charge la session correspondante.
-     * Contrôle l'état (USED/CANCELLED → exception) et l'expiration (OPEN → TokenExpiredException,
+     * Contrôle l'état (USED → TokenAlreadyUsedException, CANCELLED → TokenCancelledException) et
+     * l'expiration (OPEN → TokenExpiredException,
      * PENDING_CONFIRMATION → vérification de la période de grâce).
      * Ne modifie pas l'état de la session.
      *
@@ -92,7 +94,8 @@ public class OnboardingSessionService {
      * @return la session d'onboarding chargée et vérifiée
      * @throws net.franzka.sgilt.core.onboarding.exception.InvalidTokenException si la signature HMAC est invalide
      * @throws EntityNotFoundException   si aucune session ne correspond au payload
-     * @throws TokenAlreadyUsedException si la session a déjà été consommée ou annulée
+     * @throws TokenAlreadyUsedException si la session a déjà été consommée (compte créé)
+     * @throws TokenCancelledException   si la session a été remplacée par une demande plus récente
      * @throws TokenExpiredException     si la session ou la période de grâce est expirée
      */
     public Onboarding checkToken(String token) {
@@ -103,9 +106,7 @@ public class OnboardingSessionService {
 
         OnboardingState state = onboarding.getState();
 
-        if (OnboardingState.USED.equals(state) || OnboardingState.CANCELLED.equals(state)) {
-            throw new TokenAlreadyUsedException();
-        }
+        checkNotUsedNorCancelled(onboarding);
         if (OnboardingState.OPEN.equals(state) && !onboarding.getExpiresAt().isAfter(Instant.now())) {
             throw new TokenExpiredException();
         }
@@ -158,19 +159,36 @@ public class OnboardingSessionService {
     }
 
     /**
-     * Charge une session d'onboarding par son identifiant.
+     * Charge une session d'onboarding encore utilisable par son identifiant.
      *
      * @param id l'identifiant de la session
      * @return la session correspondante
-     * @throws EntityNotFoundException si aucune session ne correspond à cet identifiant
+     * @throws EntityNotFoundException   si aucune session ne correspond à cet identifiant
+     * @throws TokenAlreadyUsedException si la session a déjà été consommée (ex. formulaire de mot de
+     *                                   passe soumis une seconde fois)
+     * @throws TokenCancelledException   si la session a été remplacée par une demande plus récente
      */
     public Onboarding findById(UUID id) {
-        return onboardingRepository.findById(id)
+        Onboarding onboarding = onboardingRepository.findById(id)
                 .orElseThrow(EntityNotFoundException::new);
+        checkNotUsedNorCancelled(onboarding);
+        return onboarding;
+    }
+
+    // Session consommée (USED : compte créé) ou remplacée par une demande plus récente (CANCELLED)
+    private void checkNotUsedNorCancelled(Onboarding onboarding) {
+        if (OnboardingState.USED.equals(onboarding.getState())) {
+            throw new TokenAlreadyUsedException();
+        }
+        if (OnboardingState.CANCELLED.equals(onboarding.getState())) {
+            throw new TokenCancelledException();
+        }
     }
 
     /**
-     * Désérialise l'événement et les coordonnées de la session, puis la supprime.
+     * Désérialise l'événement et les coordonnées de la session, puis la marque comme utilisée
+     * ({@link OnboardingState#USED}) : elle est conservée pour qu'un lien recliqué soit reconnu
+     * comme déjà utilisé.
      * Doit être appelé dans un contexte transactionnel.
      *
      * @param onboarding la session à consommer
@@ -178,7 +196,8 @@ public class OnboardingSessionService {
      */
     public InitOnboardingRequest consume(Onboarding onboarding) {
         InitOnboardingRequest request = readContent(onboarding);
-        onboardingRepository.delete(onboarding);
+        onboarding.setState(OnboardingState.USED);
+        onboardingRepository.save(onboarding);
         return request;
     }
 

@@ -45,6 +45,11 @@ public class ActionToken {
     @Column(columnDefinition = "jsonb", nullable = false)
     private String payload;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(columnDefinition = "action_token_state", nullable = false)
+    private ActionTokenState state;
+
     @Column(nullable = false)
     private Instant expiresAt;
 
@@ -54,5 +59,6 @@ public class ActionToken {
     @PrePersist
     protected void onCreate() {
         this.createdAt = Instant.now();
+        this.state = ActionTokenState.OPEN;
     }
 }

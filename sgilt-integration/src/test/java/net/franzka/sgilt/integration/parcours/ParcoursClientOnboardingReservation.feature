@@ -64,12 +64,13 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     And match secondVerificationMail != null
 
     # Conséquence réelle : le token de la 1ère session (désormais annulée par la resoumission) est
-    # refusé — 403, la session n'est plus utilisable même si le lien email est encore dans une boîte mail
+    # refusé — 409 (remplacé par une demande plus récente), la session n'est plus utilisable même si
+    # le lien email est encore dans une boîte mail
     Given url baseUrl
     And path '/api/v1/onboarding/verify'
     And param token = firstSessionToken
     When method GET
-    Then status 403
+    Then status 409
 
     # ── 3. Vérification de l'email avec le token de la session courante (la 2e) ──────────────────
     * def currentToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').buildConfirmationTokenForEmail(clientEmail)
@@ -109,12 +110,13 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     * def welcomeMail = response.find(m => m.payload.includes('WELCOME_EMAIL') && m.payload.includes(clientEmail))
     And match welcomeMail != null
 
-    # Rejouer la confirmation avec le même setPasswordToken échoue : la session a été consommée
+    # Rejouer la confirmation avec le même setPasswordToken échoue : la session a été consommée — 403
+    # (elle reste en base à l'état USED)
     Given url baseUrl
     And path '/api/v1/onboarding/confirm-account'
     And request { setPasswordToken: '#(setPasswordToken)', password: 'Autre1234!', acceptedTerms: true }
     When method POST
-    Then status 404
+    Then status 403
 
     # ── 5. Le client se connecte réellement (vrai JWT KC) et retrouve sa réservation à l'état NEW ─
     * def clientToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(clientEmail, 'Test1234!')

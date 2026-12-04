@@ -5,6 +5,7 @@ import jakarta.persistence.EntityNotFoundException;
 import net.franzka.sgilt.core.onboarding.dto.TokenExpiredResponseDto;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
+import net.franzka.sgilt.core.onboarding.exception.TokenCancelledException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +23,12 @@ public class OnboardingExceptionHandler {
     @ExceptionHandler(TokenAlreadyUsedException.class)
     public ResponseEntity<Void> handleTokenAlreadyUsed(TokenAlreadyUsedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    // 409 — conflit avec l'état existant : une demande plus récente a remplacé ce lien
+    @ExceptionHandler(TokenCancelledException.class)
+    public ResponseEntity<Void> handleTokenCancelled(TokenCancelledException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
     @ExceptionHandler(InvalidTokenException.class)

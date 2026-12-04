@@ -5,9 +5,11 @@ import java.time.Duration;
 import jakarta.persistence.EntityNotFoundException;
 import net.franzka.sgilt.core.config.ConfirmationTokenProperties;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
+import net.franzka.sgilt.core.jwt.domain.ActionTokenState;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.repository.ActionTokenRepository;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
+import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -145,6 +147,29 @@ class ActionTokenServiceTest {
             assertThatThrownBy(() -> actionTokenService.checkToken("payload-signature"))
                     .isInstanceOf(TokenExpiredException.class);
         }
+
+        @Test
+        void givenUsedToken_whenCheckToken_thenThrowsTokenAlreadyUsed() {
+            ActionToken token = tokenFor(EMAIL);
+            token.setState(ActionTokenState.USED);
+            when(verificationTokenHmacService.verify("payload-signature")).thenReturn(token.getHmacPayload());
+            when(actionTokenRepository.findByHmacPayload(token.getHmacPayload())).thenReturn(Optional.of(token));
+
+            assertThatThrownBy(() -> actionTokenService.checkToken("payload-signature"))
+                    .isInstanceOf(TokenAlreadyUsedException.class);
+        }
+
+        @Test
+        void givenUsedAndExpiredToken_whenCheckToken_thenThrowsTokenAlreadyUsed() {
+            ActionToken token = tokenFor(EMAIL);
+            token.setState(ActionTokenState.USED);
+            token.setExpiresAt(Instant.now().minus(Duration.ofHours(1)));
+            when(verificationTokenHmacService.verify("payload-signature")).thenReturn(token.getHmacPayload());
+            when(actionTokenRepository.findByHmacPayload(token.getHmacPayload())).thenReturn(Optional.of(token));
+
+            assertThatThrownBy(() -> actionTokenService.checkToken("payload-signature"))
+                    .isInstanceOf(TokenAlreadyUsedException.class);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -169,6 +194,16 @@ class ActionTokenServiceTest {
 
             assertThatThrownBy(() -> actionTokenService.findById(id)).isInstanceOf(EntityNotFoundException.class);
         }
+
+        @Test
+        void givenUsedToken_whenFindById_thenThrowsTokenAlreadyUsed() {
+            ActionToken token = tokenFor(EMAIL);
+            token.setState(ActionTokenState.USED);
+            when(actionTokenRepository.findById(token.getId())).thenReturn(Optional.of(token));
+
+            assertThatThrownBy(() -> actionTokenService.findById(token.getId()))
+                    .isInstanceOf(TokenAlreadyUsedException.class);
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -179,12 +214,14 @@ class ActionTokenServiceTest {
     class Consume {
 
         @Test
-        void givenToken_whenConsume_thenDeletesIt() {
+        void givenToken_whenConsume_thenMarksItUsedAndKeepsIt() {
             ActionToken token = tokenFor(EMAIL);
 
             actionTokenService.consume(token);
 
-            verify(actionTokenRepository).delete(token);
+            assertThat(token.getState()).isEqualTo(ActionTokenState.USED);
+            verify(actionTokenRepository).save(token);
+            verify(actionTokenRepository, never()).delete(any());
         }
     }
 
@@ -198,7 +235,7 @@ class ActionTokenServiceTest {
         @Test
         void givenTokensForType_whenFindAllByType_thenReturnsThem() {
             List<ActionToken> tokens = List.of(tokenFor(EMAIL));
-            when(actionTokenRepository.findByType(ActionType.PRESTATAIRE_ONBOARDING)).thenReturn(tokens);
+            when(actionTokenRepository.findByTypeAndState(ActionType.PRESTATAIRE_ONBOARDING, ActionTokenState.OPEN)).thenReturn(tokens);
 
             assertThat(actionTokenService.findAllByType(ActionType.PRESTATAIRE_ONBOARDING)).isEqualTo(tokens);
         }
@@ -214,7 +251,7 @@ class ActionTokenServiceTest {
         @Test
         void givenTokenForEmail_whenFindPendingByEmail_thenReturnsIt() {
             ActionToken token = tokenFor(EMAIL);
-            when(actionTokenRepository.findByType(ActionType.PRESTATAIRE_ONBOARDING)).thenReturn(List.of(token));
+            when(actionTokenRepository.findByTypeAndState(ActionType.PRESTATAIRE_ONBOARDING, ActionTokenState.OPEN)).thenReturn(List.of(token));
             when(objectMapper.readValue(eq(token.getPayload()), eq(Map.class))).thenReturn(Map.of("email", EMAIL));
 
             assertThat(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL))
@@ -223,7 +260,7 @@ class ActionTokenServiceTest {
 
         @Test
         void givenNoTokenForEmail_whenFindPendingByEmail_thenThrowsNotFound() {
-            when(actionTokenRepository.findByType(ActionType.PRESTATAIRE_ONBOARDING)).thenReturn(List.of());
+            when(actionTokenRepository.findByTypeAndState(ActionType.PRESTATAIRE_ONBOARDING, ActionTokenState.OPEN)).thenReturn(List.of());
 
             assertThatThrownBy(() -> actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL))
                     .isInstanceOf(EntityNotFoundException.class);
@@ -240,7 +277,7 @@ class ActionTokenServiceTest {
         @Test
         void givenTokenForEmail_whenFindOptionalPendingByEmail_thenReturnsIt() {
             ActionToken token = tokenFor(EMAIL);
-            when(actionTokenRepository.findByType(ActionType.CLIENT_INVITATION)).thenReturn(List.of(token));
+            when(actionTokenRepository.findByTypeAndState(ActionType.CLIENT_INVITATION, ActionTokenState.OPEN)).thenReturn(List.of(token));
             when(objectMapper.readValue(eq(token.getPayload()), eq(Map.class))).thenReturn(Map.of("email", EMAIL));
 
             assertThat(actionTokenService.findOptionalPendingByEmail(ActionType.CLIENT_INVITATION, EMAIL))
@@ -249,7 +286,7 @@ class ActionTokenServiceTest {
 
         @Test
         void givenNoTokenForEmail_whenFindOptionalPendingByEmail_thenReturnsEmpty() {
-            when(actionTokenRepository.findByType(ActionType.CLIENT_INVITATION)).thenReturn(List.of());
+            when(actionTokenRepository.findByTypeAndState(ActionType.CLIENT_INVITATION, ActionTokenState.OPEN)).thenReturn(List.of());
 
             assertThat(actionTokenService.findOptionalPendingByEmail(ActionType.CLIENT_INVITATION, EMAIL))
                     .isEmpty();
@@ -301,6 +338,7 @@ class ActionTokenServiceTest {
                 .hmacPayload("payload-" + UUID.randomUUID())
                 .type(ActionType.PRESTATAIRE_ONBOARDING)
                 .payload("{\"email\":\"" + email + "\"}")
+                .state(ActionTokenState.OPEN)
                 .expiresAt(Instant.now().plus(Duration.ofHours(168)))
                 .createdAt(Instant.now())
                 .build();

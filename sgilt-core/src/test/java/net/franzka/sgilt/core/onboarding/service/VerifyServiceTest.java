@@ -9,6 +9,7 @@ import net.franzka.sgilt.core.onboarding.domain.OnboardingFlow;
 import net.franzka.sgilt.core.onboarding.dto.SetPasswordTokenDto;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenAlreadyUsedException;
+import net.franzka.sgilt.core.onboarding.exception.TokenCancelledException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -124,6 +125,16 @@ class VerifyServiceTest {
             verify(actionTokenService, never()).checkToken(any());
         }
 
+        @Test
+        void givenCancelledToken_whenVerify_thenPropagatesTokenCancelledExceptionWithoutFallback() {
+            when(onboardingSessionService.checkToken(TOKEN)).thenThrow(new TokenCancelledException());
+
+            assertThatExceptionOfType(TokenCancelledException.class)
+                    .isThrownBy(() -> verifyService.verify(TOKEN));
+
+            verify(actionTokenService, never()).checkToken(any());
+        }
+
         private Onboarding buildOnboarding(UUID id) {
             return Onboarding.builder().id(id).email(EMAIL).build();
         }
@@ -186,6 +197,15 @@ class VerifyServiceTest {
             when(actionTokenService.checkToken(TOKEN)).thenThrow(new EntityNotFoundException());
 
             assertThatExceptionOfType(EntityNotFoundException.class)
+                    .isThrownBy(() -> verifyService.verify(TOKEN));
+        }
+
+        @Test
+        void givenUsedActionToken_whenVerify_thenPropagatesTokenAlreadyUsedException() {
+            when(onboardingSessionService.checkToken(TOKEN)).thenThrow(new EntityNotFoundException());
+            when(actionTokenService.checkToken(TOKEN)).thenThrow(new TokenAlreadyUsedException());
+
+            assertThatExceptionOfType(TokenAlreadyUsedException.class)
                     .isThrownBy(() -> verifyService.verify(TOKEN));
         }
 
