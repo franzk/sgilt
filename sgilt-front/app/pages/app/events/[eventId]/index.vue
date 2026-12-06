@@ -3,8 +3,10 @@
   Desktop : le board desktop (bandeau de couverture, rubriques et leur état) et le bandeau des idées
   de prestataires sans filtre, avec la recherche dans tout le catalogue.
   Mobile : le board (couverture, réglages, rubriques), les cartes « Page publique » et « Billetterie »
-  si le back-office les a activées, puis le choix libre et les idées en carrousel.
-  La recherche et les idées démarrent le parcours d'ajout d'un prestataire à l'événement.
+  si le back-office les a activées, puis les idées en carrousel.
+  Sur les deux, « Compléter mon organisation » (fin des rubriques) ouvre l'ajout d'un prestataire
+  externe ou la recherche ; la recherche et les idées démarrent le parcours d'ajout d'un prestataire
+  à l'événement.
 -->
 <template>
   <div class="event-page">
@@ -17,6 +19,8 @@
         :cover-image="coverImage"
         @settings="navigateTo(`/app/events/${eventId}/parametres`)"
         @rubrique="(rubriqueKey) => navigateTo(`/app/events/${eventId}/${rubriqueKey}`)"
+        @add-own-prestataire="navigateTo(`/app/events/${eventId}/ajouter-prestataire`)"
+        @search="startAddPrestataireFlow()"
       >
         <EventInspirations
           :description="$t('evenement.home.inspirations.description')"
@@ -40,6 +44,8 @@
         :cover-image="coverImage"
         @settings="navigateTo(`/app/events/${eventId}/parametres`)"
         @rubrique="(rubriqueKey) => navigateTo(`/app/events/${eventId}/${rubriqueKey}`)"
+        @add-own-prestataire="navigateTo(`/app/events/${eventId}/ajouter-prestataire`)"
+        @search="startAddPrestataireFlow()"
       >
         <PublicPageCard
           v-if="event.publicPageStatus"
@@ -51,8 +57,6 @@
           v-if="event.billetterieEnabled"
           @open="navigateTo(`/app/events/${eventId}/billetterie`)"
         />
-
-        <EventFreeSearch @search="startAddPrestataireFlow()" />
 
         <PrestataireSuggestions
           :subcat-keys="ALL_SUBCATS"
@@ -75,7 +79,6 @@
 import Sk from '~/components/basics/Sk.vue'
 import EventBoard from '~/components/evenement/EventBoard.vue'
 import EventBoardDesktop from '~/components/evenement/EventBoardDesktop.vue'
-import EventFreeSearch from '~/components/evenement/EventFreeSearch.vue'
 import EventInspirations from '~/components/evenement/EventInspirations.vue'
 import BilletterieCard from '~/components/evenement/BilletterieCard.vue'
 import PublicPageCard from '~/components/evenement/PublicPageCard.vue'

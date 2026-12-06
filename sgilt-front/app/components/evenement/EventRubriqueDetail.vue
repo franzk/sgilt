@@ -1,9 +1,10 @@
 <!--
   Page d'une rubrique, commune au parcours public (/evenement/:rubrique, événement local) et à
   l'espace connecté (/app/events/:id/:rubrique, événement en base) : en-tête (bouton retour rond
-  en haut à gauche, comme SgiltHero ; icône, nom, accroche), réservations et inspirations (bandeau en desktop, carrousel en mobile).
+  en haut à gauche, comme SgiltHero ; icône, nom, accroche), réservations, ajout d'un prestataire
+  trouvé hors Sgilt et inspirations (bandeau en desktop, carrousel en mobile).
   La page fournit la rubrique (et ses réservations) et décide de la navigation (retour, recherche
-  d'un prestataire).
+  d'un prestataire, ajout de son propre prestataire).
 -->
 <template>
   <div class="rubrique">
@@ -42,11 +43,19 @@
             <AddIcon class="icon" aria-hidden="true" />
           </button>
         </div>
-        <!-- Rempli par la page quand l'événement a des réservations dans cette rubrique. -->
+        <!-- Rempli par la page quand l'événement a des réservations dans cette rubrique (Sgilt ou
+             externes). Sinon : aucune réservation, et l'appel bien visible à chercher un prestataire. -->
         <slot name="reservations">
           <p class="empty">{{ $t('evenement.rubrique.empty') }}</p>
+          <button class="search-cta" type="button" @click="search">
+            <SearchIcon class="icon" aria-hidden="true" />
+            {{ $t('evenement.rubrique.search-cta') }}
+          </button>
         </slot>
       </section>
+
+      <!-- ── Prestataire trouvé hors Sgilt ─────────────────────────────────────── -->
+      <EventOwnPrestataireCta @add="$emit('add-own-prestataire')" />
 
       <!-- ── Inspirations : bandeau en desktop, carrousel en mobile ─────────────── -->
       <EventInspirations
@@ -75,8 +84,9 @@
 </template>
 
 <script setup lang="ts">
-import { AddIcon, ArrowLeftIcon, CalendarIcon } from '@remixicons/vue/line'
+import { AddIcon, ArrowLeftIcon, CalendarIcon, SearchIcon } from '@remixicons/vue/line'
 import EventInspirations from '~/components/evenement/EventInspirations.vue'
+import EventOwnPrestataireCta from '~/components/evenement/EventOwnPrestataireCta.vue'
 import PrestataireSuggestions from '~/components/prestataire/PrestataireSuggestions.vue'
 import { rubriqueAccent, rubriqueIcon } from '~/constants/event-rubriques'
 import { fetchRubriqueContenu } from '~/data/template/service/templateService'
@@ -91,11 +101,13 @@ const props = defineProps<{
 }>()
 
 // La page décide de la navigation : recherche d'un prestataire (restreinte à la rubrique : `path`),
-// ou fiche d'une inspiration (en connecté, l'une comme l'autre passent par le flow d'ajout à l'événement).
+// fiche d'une inspiration (en connecté, l'une comme l'autre passent par le flow d'ajout à
+// l'événement), ou ajout d'un prestataire trouvé hors Sgilt dans cette rubrique.
 const emit = defineEmits<{
   back: []
   search: [path: string]
   'open-provider': [slug: string]
+  'add-own-prestataire': []
 }>()
 
 const { t } = useI18n()
@@ -341,6 +353,44 @@ async function search() {
         margin: 0;
         color: $text-secondary;
         font-size: $font-size-sm;
+      }
+
+      // Même recherche que « Ajouter + », en couleur d'accent : le geste attendu quand la rubrique
+      // est vide. Pleine largeur en mobile, à sa taille en desktop.
+      .search-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: $spacing-xs;
+        margin-top: $spacing-xs;
+        padding: $spacing-s $spacing-l;
+        border: none;
+        border-radius: 9999px;
+        background: $brand-accent;
+        color: $brand-primary;
+        font-family: inherit;
+        font-size: $font-size-sm;
+        font-weight: $font-weight-bold;
+        cursor: pointer;
+        box-shadow: 0 0.25rem 0.625rem rgba($brand-primary, 0.18);
+
+        @media (min-width: $breakpoint-desktop) {
+          align-self: flex-start;
+        }
+
+        &:hover {
+          filter: brightness(0.96);
+        }
+
+        &:focus-visible {
+          outline: 3px solid $brand-primary;
+          outline-offset: 4px;
+        }
+
+        .icon {
+          width: 1.125rem;
+          height: 1.125rem;
+        }
       }
     }
   }

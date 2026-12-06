@@ -8,6 +8,7 @@
     @back="navigateTo('/evenement')"
     @search="(path) => navigateTo(path)"
     @open-provider="(slug) => navigateTo(`/${slug}`)"
+    @add-own-prestataire="navigateTo(`/evenement/ajouter-prestataire?rubrique=${rubriqueKey}`)"
   />
 </template>
 

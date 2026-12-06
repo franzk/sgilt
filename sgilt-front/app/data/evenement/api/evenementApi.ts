@@ -5,6 +5,10 @@ import { apiFetch } from '~/composables/useApi'
 import type { EvenementSummaryDto } from '../dto/EvenementSummaryDto'
 import type { EventDto } from '../dto/EventDto'
 import type { CreateEventRequestDto } from '../dto/CreateEventRequestDto'
+import type {
+  AddExternalReservationRequestDto,
+  AddExternalReservationResponseDto,
+} from '../dto/AddExternalReservationRequestDto'
 import type { EventMetaDto } from '../dto/EventMetaDto'
 import type { EventMetaPatchRequestDto } from '../dto/EventMetaPatchRequestDto'
 import type { EventHorairesRequestDto } from '../dto/EventHorairesRequestDto'
@@ -65,6 +69,17 @@ export async function selectEventCoverApi(
 // Création d'un événement (flow « Nouvel événement » connecté), avec sa première demande éventuelle.
 export async function createEventApi(body: CreateEventRequestDto): Promise<{ eventId: string }> {
   return apiFetch<{ eventId: string }>('/user/events', { method: 'POST', body })
+}
+
+// Ajout d'un prestataire trouvé hors Sgilt : la réservation naît au statut choisi.
+export async function addExternalReservationApi(
+  eventId: string,
+  body: AddExternalReservationRequestDto,
+): Promise<AddExternalReservationResponseDto> {
+  return apiFetch<AddExternalReservationResponseDto>(
+    `/user/events/${eventId}/reservations/externe`,
+    { method: 'POST', body },
+  )
 }
 
 export async function addReservationApi(

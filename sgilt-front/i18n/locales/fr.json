@@ -392,11 +392,6 @@
           "description": "Photographes, vidéastes, photobooths pour immortaliser le jour J."
         }
       },
-      "free-search": {
-        "title": "Vous savez déjà ce qu'il vous faut ?",
-        "description": "Parcourez tous les prestataires Sgilt, sans passer par une rubrique.",
-        "button": "Rechercher un prestataire"
-      },
       "inspirations": {
         "title": "Des idées pour vous inspirer",
         "see-all": "Voir tous les prestataires",
@@ -409,6 +404,47 @@
       "page-title": "Réservations - Sgilt",
       "title": "Mes réservations",
       "empty": "Aucune réservation pour le moment."
+    },
+    "complete-organisation": {
+      "title": "Compléter mon organisation",
+      "add": "Ajouter mon prestataire",
+      "search": "Rechercher un prestataire",
+      "description": "Ajoutez vos propres prestataires, même s'ils ne sont pas sur Sgilt, ou explorez notre réseau."
+    },
+    "own-prestataire": {
+      "title": "Vous avez déjà votre prestataire ?",
+      "description": "Trouvé par vous-même, hors de Sgilt : ajoutez-le pour suivre toute votre organisation au même endroit.",
+      "button": "Ajouter mon prestataire"
+    },
+    "external-form": {
+      "page-title": "Ajouter mon prestataire - Sgilt",
+      "title": "Ajouter mon prestataire",
+      "subtitle": "Un prestataire trouvé par vous-même ? Ajoutez-le à votre événement pour tout suivre au même endroit.",
+      "name-label": "Nom du prestataire",
+      "name-placeholder": "Ex. : Traiteur Dupont, DJ Max…",
+      "email-label": "E-mail du prestataire",
+      "optional": "(facultatif)",
+      "email-hint": "Nous l'inviterons à suivre la réservation avec vous sur Sgilt.",
+      "status-label": "Où en êtes-vous avec lui ?",
+      "statuses": {
+        "confirmee": {
+          "label": "C'est réservé",
+          "description": "Vous êtes d'accord, la date est retenue."
+        },
+        "en_discussion": {
+          "label": "On est en discussion",
+          "description": "Échanges, devis ou rendez-vous en cours."
+        },
+        "nouvelle": {
+          "label": "Je dois encore le contacter",
+          "description": "Vous le gardez sous le coude pour plus tard."
+        }
+      },
+      "rubrique-label": "Dans quelle rubrique ?",
+      "submit": "Ajouter à mon événement",
+      "error-choice": "Choisissez une option",
+      "error-submit": "Une erreur est survenue. Veuillez réessayer.",
+      "public-not-ready": "L'ajout de votre propre prestataire arrive très bientôt ici."
     },
     "banner": {
       "label": "Événement en cours de création",
@@ -441,6 +477,7 @@
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
       "empty": "Aucune réservation pour le moment.",
+      "search-cta": "Trouver un prestataire",
       "inspirations-title": "Nos inspirations",
       "see-more": "Voir plus",
       "content": {

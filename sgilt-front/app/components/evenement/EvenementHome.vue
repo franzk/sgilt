@@ -13,6 +13,8 @@
     :cover-image="coverImage"
     @settings="navigateTo('/evenement/parametres')"
     @rubrique="(rubriqueKey) => navigateTo(`/evenement/${rubriqueKey}`)"
+    @add-own-prestataire="navigateTo('/evenement/ajouter-prestataire')"
+    @search="navigateTo('/search')"
   >
     <template #intro>
       <div class="board-intro">
@@ -50,6 +52,8 @@
     :cover-image="coverImage"
     @settings="navigateTo('/evenement/parametres')"
     @rubrique="(rubriqueKey) => navigateTo(`/evenement/${rubriqueKey}`)"
+    @add-own-prestataire="navigateTo('/evenement/ajouter-prestataire')"
+    @search="navigateTo('/search')"
   >
     <template #intro>
       <div class="board-intro">

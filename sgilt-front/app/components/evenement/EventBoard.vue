@@ -1,8 +1,9 @@
 <!--
   Event board, commun au parcours public (/evenement, événement local) et à l'espace connecté
   (/app/events/:id sur mobile, événement en base) : couverture, accueil propre à la page (slot
-  `intro`, rempli par le parcours public) et rubriques. La page fournit les données et décide de la
-  navigation (réglages, rubrique).
+  `intro`, rempli par le parcours public) et rubriques, suivies de « Compléter mon organisation »
+  (ajout d'un prestataire trouvé hors Sgilt, recherche). La page fournit les données et décide de la
+  navigation (réglages, rubrique, ajout, recherche).
 -->
 <template>
   <div class="board">
@@ -48,6 +49,11 @@
           @click="$emit('rubrique', rubrique.key)"
         />
       </div>
+      <EventCompleteOrganisation
+        class="complete-organisation"
+        @add="$emit('add-own-prestataire')"
+        @search="$emit('search')"
+      />
     </section>
 
     <slot />
@@ -56,6 +62,7 @@
 
 <script setup lang="ts">
 import { CalendarEventIcon, GroupIcon, MapPin2Icon, SettingsIcon } from '@remixicons/vue/line'
+import EventCompleteOrganisation from '~/components/evenement/EventCompleteOrganisation.vue'
 import EventRubriqueItem from '~/components/evenement/EventRubriqueItem.vue'
 import type { EventMeta } from '~/data/evenement/domain/EventMeta'
 import type { EventRubrique } from '~/data/evenement/domain/EventRubrique'
@@ -80,6 +87,10 @@ defineProps<{
 defineEmits<{
   settings: []
   rubrique: [rubriqueKey: string]
+  // Ajout d'un prestataire trouvé hors Sgilt (rubrique choisie dans le formulaire).
+  'add-own-prestataire': []
+  // Recherche dans tout le réseau Sgilt, sans passer par une rubrique.
+  search: []
 }>()
 
 // ── Parallax ───────────────────────────────────────────────────────────────────
@@ -240,6 +251,10 @@ onUnmounted(() => {
       @media (min-width: $breakpoint-desktop) {
         margin: 0;
       }
+    }
+
+    .complete-organisation {
+      margin-top: $spacing-s;
     }
   }
 }

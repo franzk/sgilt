@@ -6,6 +6,9 @@
     @back="backToBoard"
     @search="(path) => startAddPrestataireFlow(path)"
     @open-provider="(slug) => startAddPrestataireFlow(`/${slug}`)"
+    @add-own-prestataire="
+      navigateTo(`/app/events/${eventId}/ajouter-prestataire?rubrique=${rubrique.key}`)
+    "
   >
     <template v-if="rubrique.reservations.length > 0" #reservations>
       <ReservationList
