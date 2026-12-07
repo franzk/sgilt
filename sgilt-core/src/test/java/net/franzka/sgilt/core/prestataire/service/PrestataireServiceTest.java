@@ -2,7 +2,9 @@ package net.franzka.sgilt.core.prestataire.service;
 
 import java.time.Instant;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
+import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
+import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.prestataire.domain.MediaType;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.prestataire.domain.PrestataireFlow;
@@ -16,6 +18,7 @@ import net.franzka.sgilt.core.prestataire.dto.PrestataireDetailDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireReservationCountsDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireUpdateDto;
 import net.franzka.sgilt.core.prestataire.dto.TestimonialDto;
+import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
 import net.franzka.sgilt.core.prestataire.exception.MediasInvalidException;
 import net.franzka.sgilt.core.prestataire.exception.PrestataireForbiddenException;
 import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
@@ -28,6 +31,7 @@ import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.storage.FileStorageException;
 import net.franzka.sgilt.core.storage.FileStorageService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -74,7 +78,13 @@ class PrestataireServiceTest {
     private ActionLinkService actionLinkService;
 
     @Mock
+    private ActionTokenService actionTokenService;
+
+    @Mock
     private PrestataireMailerService prestataireMailerService;
+
+    @Mock
+    private UtilisateurService utilisateurService;
 
     @InjectMocks
     private PrestataireService prestataireService;
@@ -422,33 +432,40 @@ class PrestataireServiceTest {
     }
 
     // -------------------------------------------------------------------------
-    // resendOnboardingEmail
+    // relaunchOnboarding
     // -------------------------------------------------------------------------
 
     @Nested
-    class ResendOnboardingEmail {
+    class RelaunchOnboarding {
+
+        // un lien d'activation en attente pour le prestataire, reconstruit à l'identique
+        private void givenPendingLink() {
+            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
+            when(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail())).thenReturn(token);
+            when(actionLinkService.rebuildLink(token)).thenReturn(ACTION_URL);
+        }
 
         @Test
-        void givenAutonomeFlow_whenResendOnboardingEmail_thenSendsOnboardingEmail() {
+        void givenAutonomeFlow_whenRelaunchOnboarding_thenSendsOnboardingEmailWithTheRebuiltLink() {
             Prestataire prestataire = prestataireWith(PrestataireStatus.DRAFT, PrestataireFlow.CREATION_AUTONOME);
-
+            givenPendingLink();
             when(prestataireMailerService.sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL))
                     .thenReturn(true);
 
-            boolean delivered = prestataireService.resendOnboardingEmail(prestataire, ACTION_URL);
+            boolean delivered = prestataireService.relaunchOnboarding(prestataire);
 
             assertThat(delivered).isTrue();
             verify(prestataireMailerService, never()).sendPrestatairePageReadyEmail(any(), any(), any(), any());
         }
 
         @Test
-        void givenCleEnMainFlow_whenResendOnboardingEmail_thenSendsPageReadyEmail() {
+        void givenCleEnMainFlow_whenRelaunchOnboarding_thenSendsPageReadyEmailWithTheRebuiltLink() {
             Prestataire prestataire = prestataireWith(PrestataireStatus.PUBLISHED, PrestataireFlow.CREATION_CLE_EN_MAIN);
-
+            givenPendingLink();
             when(prestataireMailerService.sendPrestatairePageReadyEmail(utilisateur.getEmail(), "Jean", ACTION_URL, SLUG))
                     .thenReturn(true);
 
-            boolean delivered = prestataireService.resendOnboardingEmail(prestataire, ACTION_URL);
+            boolean delivered = prestataireService.relaunchOnboarding(prestataire);
 
             assertThat(delivered).isTrue();
             verify(prestataireMailerService, never()).sendPrestataireOnboardingEmail(any(), any(), any());
@@ -965,5 +982,125 @@ class PrestataireServiceTest {
                 "photographe", List.of(), List.of(), List.of(), null, null, List.of(), List.of(), List.of(),
                 PrestataireStatus.PUBLISHED
         );
+    }
+
+    // -------------------------------------------------------------------------
+    // requiresExternalOnboarding / designateExternalPrestataire
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class RequiresExternalOnboarding {
+
+        private static final String EMAIL = "dj.max@exemple.fr";
+
+        @Test
+        void givenEmailOfAPrestataire_whenRequiresExternalOnboarding_thenFalse() {
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL))
+                    .thenReturn(Optional.of(Prestataire.builder().build()));
+
+            assertThat(prestataireService.requiresExternalOnboarding(EMAIL)).isFalse();
+        }
+
+        @Test
+        void givenEmailOfAClientAccount_whenRequiresExternalOnboarding_thenThrowsUnavailable() {
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
+            when(utilisateurService.existsByEmailIgnoreCase(EMAIL)).thenReturn(true);
+
+            assertThatThrownBy(() -> prestataireService.requiresExternalOnboarding(EMAIL))
+                    .isInstanceOf(GuestEmailUnavailableException.class);
+        }
+
+        @Test
+        void givenUnknownEmail_whenRequiresExternalOnboarding_thenTrue() {
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
+
+            assertThat(prestataireService.requiresExternalOnboarding(EMAIL)).isTrue();
+        }
+    }
+
+    @Nested
+    class DesignateExternalPrestataire {
+
+        private static final String EMAIL = "dj.max@exemple.fr";
+
+        // le prestataire sauvegardé est renvoyé tel quel
+        private void givenSaveReturnsItsArgument() {
+            when(prestataireRepository.save(any(Prestataire.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        }
+
+        @Test
+        void givenNoEmail_whenDesignateExternalPrestataire_thenCreatesAGuestWithoutUtilisateur() {
+            givenSaveReturnsItsArgument();
+
+            Prestataire guest = prestataireService.designateExternalPrestataire("DJ beau-frère", null);
+
+            assertThat(guest.getStatus()).isEqualTo(PrestataireStatus.GUEST);
+            assertThat(guest.getFlow()).isEqualTo(PrestataireFlow.AJOUT_ORGANISATEUR);
+            assertThat(guest.getName()).isEqualTo("DJ beau-frère");
+            assertThat(guest.getUtilisateur()).isNull();
+            assertThat(guest.getSlug()).startsWith("guest-");
+            assertThat(guest.getCategoryKey()).isNull();
+            assertThat(guest.getSubcatKey()).isNull();
+            verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
+        }
+
+        private final Prestataire pro = Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.PUBLISHED)
+                .flow(PrestataireFlow.CREATION_AUTONOME).utilisateur(utilisateur).build();
+
+        @Test
+        void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireWithoutAnyMail() {
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail()))
+                    .thenReturn(Optional.empty());
+
+            Prestataire designated = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+
+            assertThat(designated).isSameAs(pro);
+            verify(prestataireRepository, never()).save(any());
+            verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
+            verify(prestataireMailerService, never()).sendPrestataireOnboardingEmail(any(), any(), any());
+        }
+
+        @Test
+        void givenEmailOfANonActivatedPrestataire_whenDesignateExternalPrestataire_thenRelaunchesItsOnboardingWithTheSameLink() {
+            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail()))
+                    .thenReturn(Optional.of(token));
+            when(actionLinkService.rebuildLink(token)).thenReturn(ACTION_URL);
+            when(prestataireMailerService.sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL)).thenReturn(true);
+
+            Prestataire designated = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+
+            assertThat(designated).isSameAs(pro);
+            verify(prestataireMailerService).sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL);
+            verify(actionLinkService, never()).createLink(any(), any());
+        }
+
+        @Test
+        void givenEmailOfAClientAccount_whenDesignateExternalPrestataire_thenThrowsUnavailable() {
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
+            when(utilisateurService.existsByEmailIgnoreCase(EMAIL)).thenReturn(true);
+
+            assertThatThrownBy(() -> prestataireService.designateExternalPrestataire("DJ Max", EMAIL))
+                    .isInstanceOf(GuestEmailUnavailableException.class);
+            verify(prestataireRepository, never()).save(any());
+        }
+
+        @Test
+        void givenUnknownEmail_whenDesignateExternalPrestataire_thenCreatesTheUtilisateurAndAGuestOfHis() {
+            Utilisateur guestUtilisateur = Utilisateur.builder().id(UUID.randomUUID()).email(EMAIL).build();
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
+            when(utilisateurService.createUtilisateur("", "", EMAIL, null)).thenReturn(guestUtilisateur);
+            givenSaveReturnsItsArgument();
+            when(actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", EMAIL))).thenReturn(ACTION_URL);
+
+            Prestataire guest = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+
+            assertThat(guest.getStatus()).isEqualTo(PrestataireStatus.GUEST);
+            assertThat(guest.getName()).isEqualTo("DJ Max");
+            assertThat(guest.getUtilisateur()).isSameAs(guestUtilisateur);
+            verify(prestataireMailerService).sendPrestataireOnboardingEmail(EMAIL, "DJ Max", ACTION_URL);
+        }
     }
 }

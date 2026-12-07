@@ -3,6 +3,8 @@ package net.franzka.sgilt.core.evenement.api;
 import net.franzka.sgilt.core.evenement.dto.EventHorairesDto;
 import org.springframework.web.bind.annotation.PutMapping;
 import jakarta.validation.Valid;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationResponse;
 import net.franzka.sgilt.core.evenement.dto.AddReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.CoverSelectDto;
 import net.franzka.sgilt.core.evenement.dto.CoverUrlDto;
@@ -69,5 +71,11 @@ public interface EvenementApi {
     ResponseEntity<Void> addReservation(
             @PathVariable UUID eventId,
             @RequestBody AddReservationRequest body
+    );
+
+    @PostMapping("/{eventId}/reservations/externe")
+    ResponseEntity<AddExternalReservationResponse> addExternalReservation(
+            @PathVariable UUID eventId,
+            @RequestBody @Valid AddExternalReservationRequest body
     );
 }

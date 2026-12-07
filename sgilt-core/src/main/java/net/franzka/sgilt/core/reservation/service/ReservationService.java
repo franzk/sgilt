@@ -185,6 +185,54 @@ public class ReservationService {
         return reservation;
     }
 
+    /**
+     * Crée et persiste la réservation d'un prestataire trouvé hors Sgilt par l'organisateur, dans le
+     * statut de départ qu'il a choisi (la réservation lui est utile dès la saisie, qu'il pilote
+     * seul tant que le prestataire n'est pas sur Sgilt). Pas de demande initiale : le fil s'ouvre sur
+     * une note système de création (« X a ajouté Y à son événement : statut »), visible des deux
+     * côtés, qui garde le nom du prestataire tel qu'à l'ajout. Aucune notification pour l'instant (la
+     * notification dédiée au prestataire déjà sur Sgilt viendra dans une brique suivante).
+     *
+     * @param evenement   l'événement associé
+     * @param prestataire le prestataire, externe ou déjà sur Sgilt
+     * @param utilisateur l'organisateur
+     * @param date        la date de la prestation
+     * @param rubriqueKey la rubrique de l'événement où la réservation est rangée
+     * @param status      le statut de départ (NEW, IN_DISCUSSION ou CONFIRMED)
+     * @return la réservation sauvegardée
+     */
+    public Reservation createExternal(Evenement evenement,
+                                      Prestataire prestataire,
+                                      Utilisateur utilisateur,
+                                      LocalDate date,
+                                      String rubriqueKey,
+                                      ReservationStatus status
+    ) {
+        Reservation reservation = buildAndSave(evenement, prestataire, utilisateur, date, rubriqueKey, status);
+
+        // note système de création : ouvre le fil, à la place de la demande initiale qu'il n'y a pas
+        noteRepository.save(Note.builder()
+                .reservation(reservation)
+                .utilisateur(utilisateur)
+                .generatedKey(externalCreationKey(status))
+                .title(prestataire.getName())
+                .isPersonal(false)
+                .build());
+
+        return reservation;
+    }
+
+    // Clé du texte de la note de création d'une réservation externe, selon son statut de départ.
+    private String externalCreationKey(ReservationStatus status) {
+        return switch (status) {
+            case NEW           -> "feed.system.added.nouvelle";
+            case IN_DISCUSSION -> "feed.system.added.en_discussion";
+            case CONFIRMED     -> "feed.system.added.confirmee";
+            default -> throw new IllegalArgumentException(
+                    "Statut de départ invalide pour une réservation externe : " + status);
+        };
+    }
+
     // Construit et persiste une réservation dans le statut initial donné.
     private Reservation buildAndSave(Evenement evenement, Prestataire prestataire, Utilisateur utilisateur,
                                      LocalDate date, String rubriqueKey, ReservationStatus status) {
@@ -315,7 +363,9 @@ public class ReservationService {
     public void verifyProOwnershipByReservationId(UUID reservationId, UUID utilisateurId) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(ReservationNotFoundException::new);
-        if (!reservation.getPrestataire().getUtilisateur().getId().equals(utilisateurId)) {
+        // un prestataire externe pas encore rejoint n'a pas d'utilisateur : aucun pro n'y a accès
+        Utilisateur proUtilisateur = reservation.getPrestataire().getUtilisateur();
+        if (proUtilisateur == null || !proUtilisateur.getId().equals(utilisateurId)) {
             throw new ReservationNotAllowedException();
         }
     }

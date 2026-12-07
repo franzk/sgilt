@@ -18,7 +18,7 @@ export function mapReservationMeta(dto: ReservationMetaDto): ReservationMeta {
     id: dto.id,
     prestataireId: dto.prestataireId,
     prestataireName: dto.prestataireName,
-    prestataireSlug: dto.prestataireSlug,
+    prestataireSlug: dto.prestataireSlug ?? undefined,
     prestatairePhoto: dto.prestatairePhoto ?? undefined,
     category: dto.category,
     status: dto.status as ReservationMeta['status'],

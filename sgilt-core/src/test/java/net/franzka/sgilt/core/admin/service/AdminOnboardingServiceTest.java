@@ -2,7 +2,6 @@ package net.franzka.sgilt.core.admin.service;
 
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
-import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.onboarding.domain.Onboarding;
 import net.franzka.sgilt.core.onboarding.domain.OnboardingState;
@@ -39,9 +38,6 @@ class AdminOnboardingServiceTest {
 
     @Mock
     private ActionTokenService actionTokenService;
-
-    @Mock
-    private ActionLinkService actionLinkService;
 
     @Mock
     private PrestataireService prestataireService;
@@ -120,13 +116,9 @@ class AdminOnboardingServiceTest {
     class ResendOnboardingEmail {
 
         @Test
-        void givenPendingOnboarding_whenResendOnboardingEmail_thenRebuildsLinkAndDelegatesToPrestataireService() {
-            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
+        void givenPendingOnboarding_whenResendOnboardingEmail_thenDelegatesTheRelaunchToPrestataireService() {
             when(prestataireService.getById(prestataire.getId())).thenReturn(prestataire);
-            when(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(token);
-            when(actionLinkService.rebuildLink(token)).thenReturn("https://sgilt.fr/onboarding/verify?token=abc");
-            when(prestataireService.resendOnboardingEmail(prestataire, "https://sgilt.fr/onboarding/verify?token=abc"))
-                    .thenReturn(true);
+            when(prestataireService.relaunchOnboarding(prestataire)).thenReturn(true);
 
             boolean result = adminOnboardingService.resendOnboardingEmail(prestataire.getId());
 
@@ -135,12 +127,8 @@ class AdminOnboardingServiceTest {
 
         @Test
         void givenDelegateFailure_whenResendOnboardingEmail_thenReturnsFalse() {
-            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
             when(prestataireService.getById(prestataire.getId())).thenReturn(prestataire);
-            when(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(token);
-            when(actionLinkService.rebuildLink(token)).thenReturn("https://sgilt.fr/onboarding/verify?token=abc");
-            when(prestataireService.resendOnboardingEmail(prestataire, "https://sgilt.fr/onboarding/verify?token=abc"))
-                    .thenReturn(false);
+            when(prestataireService.relaunchOnboarding(prestataire)).thenReturn(false);
 
             assertThat(adminOnboardingService.resendOnboardingEmail(prestataire.getId())).isFalse();
         }

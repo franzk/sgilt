@@ -152,4 +152,13 @@ public interface PrestataireRepository extends JpaRepository<Prestataire, UUID> 
      * @return le prestataire correspondant, ou vide si aucun n'est lié
      */
     Optional<Prestataire> findByUtilisateur_EmailAndDeletedAtIsNull(String email);
+
+    /**
+     * Recherche le prestataire actif dont l'utilisateur lié a l'email donné, sans tenir compte de
+     * la casse.
+     *
+     * @param email l'email de l'utilisateur propriétaire de la fiche
+     * @return le prestataire correspondant, ou vide si aucun n'est lié
+     */
+    Optional<Prestataire> findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(String email);
 }

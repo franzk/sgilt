@@ -424,7 +424,7 @@
       "name-placeholder": "Ex. : Traiteur Dupont, DJ Max…",
       "email-label": "E-mail du prestataire",
       "optional": "(facultatif)",
-      "email-hint": "Nous l'inviterons à suivre la réservation avec vous sur Sgilt.",
+      "email-hint": "Avec son e-mail, nous l'inviterons à collaborer avec vous sur Sgilt : il pourra suivre la réservation, échanger avec vous et partager ses documents, gratuitement.",
       "status-label": "Où en êtes-vous avec lui ?",
       "statuses": {
         "confirmee": {
@@ -444,6 +444,7 @@
       "submit": "Ajouter à mon événement",
       "error-choice": "Choisissez une option",
       "error-submit": "Une erreur est survenue. Veuillez réessayer.",
+      "error-email-unavailable": "Cet e-mail est déjà utilisé sur Sgilt par un compte qui n'est pas un prestataire. Vérifiez-le, ou ajoutez votre prestataire sans e-mail.",
       "public-not-ready": "L'ajout de votre propre prestataire arrive très bientôt ici."
     },
     "banner": {
@@ -1456,7 +1457,15 @@
       "contacted": "Le premier contact est lancé !",
       "confirmed": "C'est confirmé !",
       "cancelled": "La réservation est annulée.",
-      "refused": "{name} a décliné la demande de réservation"
+      "refused": "{name} a décliné la demande de réservation",
+      "added": {
+        "title": "Réservation ajoutée",
+        "content": {
+          "nouvelle": "{name} a ajouté {prestataire} à son événement : à contacter",
+          "en_discussion": "{name} a ajouté {prestataire} à son événement : en discussion",
+          "confirmee": "{name} a ajouté {prestataire} à son événement : réservé"
+        }
+      }
     },
     "title": "Notes & suivi",
     "subtitle": "Ajoutez des notes, documents ou informations utiles pour le suivi de votre réservation.",

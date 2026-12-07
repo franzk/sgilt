@@ -2,6 +2,7 @@
   Fiche d'une réservation, la même pour le client et le prestataire. Affiche l'en-tête, la barre
   d'onglets et l'onglet ouvert — Suivi (actions de statut, frise, lien vers les actions spéciales),
   Détails, Documents, Prestataire — ou, sur le segment /actions, la page des actions spéciales.
+  Pas d'onglet Prestataire pour un prestataire externe (sans fiche publique, donc sans slug).
   Prestataire, desktop : sous l'en-tête, une sidebar à gauche — prochaine étape, client, et une
   carte Événement avec tout le contenu de l'onglet Détails (qui disparaît alors des onglets) ; la
   barre d'onglets et l'onglet ouvert à droite.
@@ -355,14 +356,19 @@ const prestataireSlug = computed(() => reservation.value?.prestataireSlug)
 // ── Contact du client (prestataire) ───────────────────────────────────────────
 // Prestataire, desktop : sidebar (contact + détails) ; l'onglet Détails n'est plus proposé.
 const hasSidebar = computed(() => isPro && isDesktop.value)
-// Onglets proposés : le prestataire n'a pas Prestataire (sa propre fiche), ni Détails en desktop.
+// Prestataire externe : pas de fiche publique (pas de slug), une fois la réservation chargée.
+const withoutPublicPage = computed(() => isClient && !!reservation.value && !prestataireSlug.value)
+// Onglets proposés : le prestataire n'a pas Prestataire (sa propre fiche), ni Détails en desktop ;
+// le client n'a pas Prestataire pour un prestataire externe.
 const visibleTabs = computed(() =>
   RESERVATION_TABS.filter(
-    (t) => !(isPro && t === 'prestataire') && !(hasSidebar.value && t === 'details'),
+    (t) =>
+      !((isPro || withoutPublicPage.value) && t === 'prestataire') &&
+      !(hasSidebar.value && t === 'details'),
   ),
 )
-// Segment inconnu (URL tapée à la main) ou onglet non proposé (/prestataire côté prestataire,
-// /details en desktop) : retour au Suivi. /actions n'est pas un onglet mais reste servi.
+// Segment inconnu (URL tapée à la main) ou onglet non proposé (/prestataire côté prestataire ou
+// pour un prestataire externe, /details en desktop) : retour au Suivi. /actions n'est pas un onglet mais reste servi.
 watch(
   [() => props.segment, tab, visibleTabs],
   () => {

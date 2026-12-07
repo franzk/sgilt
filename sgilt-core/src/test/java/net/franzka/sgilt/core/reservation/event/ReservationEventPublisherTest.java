@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.reservation.event;
 
+import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.FeedCaller;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
@@ -38,12 +39,23 @@ class ReservationEventPublisherTest {
     @InjectMocks
     private ReservationEventPublisher reservationEventPublisher;
 
-    // réservation dont le client est dans le statut donné, au statut CONFIRMED
+    // réservation dont le client est dans le statut donné, au statut CONFIRMED, chez un prestataire sur Sgilt
     private Reservation reservationWithClient(UtilisateurStatus clientStatus) {
         return Reservation.builder()
                 .id(UUID.randomUUID())
                 .status(ReservationStatus.CONFIRMED)
                 .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(clientStatus).build())
+                .prestataire(Prestataire.builder().utilisateur(Utilisateur.builder().id(UUID.randomUUID()).build()).build())
+                .build();
+    }
+
+    // réservation d'un client actif chez un prestataire externe pas encore sur Sgilt (sans utilisateur)
+    private Reservation reservationWithGuestNotJoined() {
+        return Reservation.builder()
+                .id(UUID.randomUUID())
+                .status(ReservationStatus.CONFIRMED)
+                .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build())
+                .prestataire(Prestataire.builder().build())
                 .build();
     }
 
@@ -63,6 +75,13 @@ class ReservationEventPublisherTest {
             reservationEventPublisher.publishCreated(reservation);
 
             verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenGuestNotJoined_whenPublishCreated_thenPublishesNothing() {
+            reservationEventPublisher.publishCreated(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }
     }
 
@@ -93,6 +112,13 @@ class ReservationEventPublisherTest {
             reservationEventPublisher.publishStatusChangedToPro(reservation);
 
             verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenGuestNotJoined_whenPublishStatusChangedToPro_thenPublishesNothing() {
+            reservationEventPublisher.publishStatusChangedToPro(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }
     }
 

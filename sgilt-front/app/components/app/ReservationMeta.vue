@@ -1,12 +1,13 @@
+<!--
+  En-tête de la fiche d'une réservation côté client : couverture (photo du prestataire, ou image
+  « prestataire invité » pour un prestataire externe, sans fiche publique donc sans slug), retour,
+  catégorie, nom et statut.
+-->
 <template>
   <div
     ref="bannerRef"
     class="cover-banner"
-    :style="
-      !loading && reservation?.prestatairePhoto
-        ? { backgroundImage: `url(${toUrl(reservation.prestatairePhoto)})` }
-        : {}
-    "
+    :style="coverImage ? { backgroundImage: `url(${coverImage})` } : {}"
   >
     <div class="cover-banner__overlay" />
 
@@ -43,7 +44,7 @@ import type { ReservationMeta } from '~/data/reservation/domain/ReservationMeta'
 import Sk from '~/components/basics/Sk.vue'
 import { useImageUrl } from '~/composables/useImageUrl'
 
-defineProps<{
+const props = defineProps<{
   reservation: ReservationMeta | null
   loading: boolean
 }>()
@@ -51,6 +52,15 @@ defineProps<{
 defineEmits<{ back: [] }>()
 
 const { toUrl } = useImageUrl()
+
+// Couverture d'un prestataire externe (image servie par le front, pas par le bucket).
+const EXTERNAL_PRESTATAIRE_COVER = '/images/prestataire-invite.jpg'
+
+const coverImage = computed(() => {
+  if (props.loading || !props.reservation) return null
+  if (props.reservation.prestatairePhoto) return toUrl(props.reservation.prestatairePhoto)
+  return props.reservation.prestataireSlug ? null : EXTERNAL_PRESTATAIRE_COVER
+})
 
 const bannerRef = ref<HTMLElement | null>(null)
 let rafId: number | null = null

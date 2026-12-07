@@ -20,7 +20,10 @@
 import Sk from '~/components/basics/Sk.vue'
 import ExternalPrestataireForm from '~/components/evenement/ExternalPrestataireForm.vue'
 import type { ExternalPrestataireDraft } from '~/data/evenement/domain/ExternalPrestataireDraft'
-import { addExternalReservation } from '~/data/evenement/service/evenementService'
+import {
+  addExternalReservation,
+  toExternalReservationFailure,
+} from '~/data/evenement/service/evenementService'
 import { useEventContext } from '~/data/evenement/useEventContext'
 
 definePageMeta({ layout: 'app' })
@@ -65,7 +68,10 @@ async function onSubmit(draft: ExternalPrestataireDraft) {
     })
   } catch (e) {
     console.error(e)
-    submitError.value = t('evenement.external-form.error-submit')
+    submitError.value =
+      toExternalReservationFailure(e) === 'EMAIL_UNAVAILABLE'
+        ? t('evenement.external-form.error-email-unavailable')
+        : t('evenement.external-form.error-submit')
   } finally {
     submitting.value = false
   }

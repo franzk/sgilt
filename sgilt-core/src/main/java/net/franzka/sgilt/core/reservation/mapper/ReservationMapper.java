@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.reservation.mapper;
 import java.time.Instant;
 import net.franzka.sgilt.core.prestataire.domain.MediaUtils;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationItemDto;
@@ -42,7 +43,7 @@ public interface ReservationMapper {
     @Mapping(source = "id",                      target = "reservationId")
     @Mapping(source = "evenement.id",            target = "evenementId")
     @Mapping(source = "evenement.title",         target = "evenementTitle")
-    @Mapping(source = "prestataire.slug",        target = "prestataireSlug")
+    @Mapping(source = "prestataire",             target = "prestataireSlug", qualifiedByName = "publicSlug")
     @Mapping(source = "prestataire.name",        target = "prestataireName")
     @Mapping(source = "prestataire",             target = "prestataireAvatar", qualifiedByName = "resolveAvatar")
     @Mapping(source = "status",                  target = "status")
@@ -83,7 +84,7 @@ public interface ReservationMapper {
 
     @Mapping(source = "prestataire.id",          target = "prestataireId")
     @Mapping(source = "prestataire.name",        target = "prestataireName")
-    @Mapping(source = "prestataire.slug",        target = "prestataireSlug")
+    @Mapping(source = "prestataire",             target = "prestataireSlug", qualifiedByName = "publicSlug")
     @Mapping(source = "prestataire",             target = "prestatairePhoto", qualifiedByName = "resolveAvatar")
     @Mapping(source = "prestataire.categoryKey", target = "category")
     @Mapping(source = "status",                  target = "status")
@@ -96,6 +97,16 @@ public interface ReservationMapper {
     @Mapping(source = "prestataire.slug",        target = "providerSlug")
     @Mapping(source = "status",                  target = "status")
     AdminReservationListItemDto toAdminListItemDto(Reservation reservation);
+
+    /**
+     * Retourne le slug de la fiche publique du prestataire, ou {@code null} pour un prestataire
+     * externe ({@link PrestataireStatus#GUEST}) : il n'a pas de fiche publique, et son slug technique
+     * n'est jamais exposé.
+     */
+    @Named("publicSlug")
+    default String publicSlug(Prestataire prestataire) {
+        return prestataire.getStatus() == PrestataireStatus.GUEST ? null : prestataire.getSlug();
+    }
 
     /**
      * Retourne l'avatar du prestataire, ou l'image hero (fallback).

@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.reservation.mapper;
 
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationItemDto;
@@ -187,6 +188,15 @@ class ReservationMapperTest {
             assertThat(dto).isEqualTo(new ReservationMetaDto(
                     reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo",
                     "confirmee", 0));
+        }
+
+        @Test
+        void givenGuestPrestataire_whenToReservationMetaDto_thenHidesItsTechnicalSlug() {
+            prestataire.setStatus(PrestataireStatus.GUEST);
+
+            ReservationMetaDto dto = mapper.toReservationMetaDto(reservation);
+
+            assertThat(dto.prestataireSlug()).isNull();
         }
     }
 

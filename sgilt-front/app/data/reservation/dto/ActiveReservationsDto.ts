@@ -3,7 +3,8 @@ export interface ActiveReservationItemDto {
   status: string
   evenementId: string
   evenementTitle: string
-  prestataireSlug: string
+  // null : prestataire externe, sans fiche publique
+  prestataireSlug: string | null
   prestataireName: string
   prestataireAvatar: string | null
 }

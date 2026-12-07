@@ -43,7 +43,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -232,6 +234,51 @@ class ReservationServiceTest {
             assertThat(reservationCaptor.getValue().getUtilisateur()).isEqualTo(client);
             assertThat(reservationCaptor.getValue().getEvenement()).isEqualTo(evenement);
             assertThat(reservationCaptor.getValue().getRubriqueKey()).isEqualTo("musique-animation");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // createExternal
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class CreateExternal {
+
+        @Test
+        void givenStartStatus_whenCreateExternal_thenSavesReservationAndOpensFeedWithCreationNote() {
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).name("DJ Toto").build();
+            Utilisateur organisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Reservation reservation = reservationService.createExternal(Evenement.builder().build(), prestataire,
+                    organisateur, LocalDate.now(), "autre", ReservationStatus.CONFIRMED);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            Note note = noteCaptor.getValue();
+            assertThat(note.getGeneratedKey()).isEqualTo("feed.system.added.confirmee");
+            assertThat(note.getTitle()).isEqualTo("DJ Toto");
+            assertThat(note.getUtilisateur()).isEqualTo(organisateur);
+            assertThat(note.getReservation()).isEqualTo(reservation);
+            assertThat(note.getIsPersonal()).isFalse();
+            verifyNoInteractions(reservationEventPublisher);
+        }
+
+        @Test
+        void givenEachStartStatus_whenCreateExternal_thenCreationNoteKeyFollowsTheStatus() {
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            Prestataire prestataire = Prestataire.builder().name("DJ Toto").build();
+
+            reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
+                    LocalDate.now(), "autre", ReservationStatus.NEW);
+            reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
+                    LocalDate.now(), "autre", ReservationStatus.IN_DISCUSSION);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository, times(2)).save(noteCaptor.capture());
+            assertThat(noteCaptor.getAllValues()).extracting(Note::getGeneratedKey)
+                    .containsExactly("feed.system.added.nouvelle", "feed.system.added.en_discussion");
         }
     }
 

@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
-import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.onboarding.mapper.OnboardingMapper;
 import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
@@ -29,7 +28,6 @@ import java.util.UUID;
 public class AdminOnboardingService {
 
     private final ActionTokenService actionTokenService;
-    private final ActionLinkService actionLinkService;
     private final PrestataireService prestataireService;
     private final PrestataireMapper prestataireMapper;
     private final OnboardingSessionService onboardingSessionService;
@@ -60,14 +58,8 @@ public class AdminOnboardingService {
      */
     public boolean resendOnboardingEmail(UUID prestataireId) {
         Prestataire prestataire = prestataireService.getById(prestataireId);
-        Utilisateur utilisateur = prestataire.getUtilisateur();
-
-        ActionToken actionToken =
-                actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail());
-        String actionUrl = actionLinkService.rebuildLink(actionToken);
-
-        log.info("resendOnboardingEmail — relance de l'onboarding prestataire pour {}", utilisateur.getEmail());
-        return prestataireService.resendOnboardingEmail(prestataire, actionUrl);
+        log.info("resendOnboardingEmail — relance de l'onboarding prestataire pour {}", prestataire.getUtilisateur().getEmail());
+        return prestataireService.relaunchOnboarding(prestataire);
     }
 
     /**

@@ -1,0 +1,555 @@
+Feature: Parcours prestataire externe — un organisateur ajoute à son événement un prestataire trouvé hors Sgilt
+
+  L'organisateur ajoute un prestataire avec son nom, un email facultatif, la rubrique et le statut de
+  départ de la réservation. Selon l'email : sans email, un prestataire « libre » sans compte ; email
+  inconnu, un prestataire externe dont l'onboarding démarre (compte, lien d'activation, mail) ;
+  email d'un prestataire activé, la réservation va directement chez lui ; pas encore activé, son
+  onboarding est relancé (même lien) ; clé-en-main pas encore publié, rien ; email d'un compte qui
+  n'est pas un prestataire (client, admin, ou compte Keycloak sans pendant en base), refus (409).
+  On vérifie à chaque fois les vraies conséquences : réservation rangée, mails, liens d'activation,
+  accès du prestataire une fois activé.
+
+  Background:
+    * url baseUrl
+    * configure retry = { count: 10, interval: 500 }
+
+    # L'organisateur (tokenUser) a un événement de mariage, sans réservation
+    Given path '/api/v1/user/events'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { eventType: 'mariage', date: '2027-06-12', ville: 'Lyon', nbInvites: '100' }
+    When method POST
+    Then status 201
+    * def eventId = response.eventId
+
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def rubriqueKey = response.rubriques[0].key
+    * def externeUrl = '/api/v1/user/events/' + eventId + '/reservations/externe'
+
+  Scenario: Prestataire libre (sans email) — réservation pilotée par l'organisateur seul
+
+    # ── 1. Ajout sans email, au statut « C'est réservé », dans une rubrique de l'événement ───────
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Tonton Jo', prestataireEmail: null, status: 'confirmee' }
+    When method POST
+    Then status 201
+    * def libreId = response.reservationId
+
+    # Conséquence : la réservation est rangée dans la rubrique choisie, au statut choisi
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def rubrique = response.rubriques.find(r => r.key == rubriqueKey)
+    And match rubrique.reservations == '#[1]'
+    And match rubrique.reservations[0] contains { id: '#(libreId)', prestataireName: 'Tonton Jo', status: 'confirmee' }
+
+    # L'organisateur ouvre la réservation
+    Given path '/api/v1/user/reservations/' + libreId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response.prestataireName == 'Tonton Jo'
+    # Pas de fiche publique : son slug technique n'est pas exposé
+    And match response.prestataireSlug == null
+
+    # Aucun pro n'a accès à la réservation d'un prestataire libre
+    Given path '/api/v1/pro/reservations/' + libreId
+    And header Authorization = 'Bearer ' + tokenPro
+    When method GET
+    Then status 403
+
+    # ── 2. Ajout dans « Autre », absente de l'événement : elle y est ajoutée, en dernier ─────────
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: 'autre', prestataireName: 'Cousin photographe', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def autreId = response.reservationId
+
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def lastRubrique = response.rubriques[response.rubriques.length - 1]
+    And match lastRubrique.key == 'autre'
+    And match lastRubrique.reservations[0] contains { id: '#(autreId)', status: 'nouvelle' }
+
+    # ── 3. L'organisateur fait avancer le statut : rien n'est notifié à un prestataire sans compte ─
+    Given path '/api/v1/user/reservations/' + autreId + '/mark-contacted'
+    And header Authorization = 'Bearer ' + tokenUser
+    When method POST
+    Then status 204
+
+    Given path '/api/v1/user/reservations/' + autreId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response.status == 'en_discussion'
+
+    # ── 4. Un email vide vaut « sans email » ──────────────────────────────────────────────────────
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Voisin DJ', prestataireEmail: '', status: 'en_discussion' }
+    When method POST
+    Then status 201
+
+  Scenario: Requêtes invalides et accès refusés
+
+    # Rubrique ni dans l'événement, ni « autre »
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: 'rubrique-inexistante', prestataireName: 'Traiteur Dupont', status: 'nouvelle' }
+    When method POST
+    Then status 400
+
+    # Statut de départ hors des trois proposés
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', status: 'realisee' }
+    When method POST
+    Then status 400
+
+    # Nom vide
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: '  ', status: 'nouvelle' }
+    When method POST
+    Then status 400
+
+    # Email malformé
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', prestataireEmail: 'pas-un-email', status: 'nouvelle' }
+    When method POST
+    Then status 400
+
+    # Email non nettoyé (le front l'envoie sans espaces autour)
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', prestataireEmail: ' traiteur@exemple.fr ', status: 'nouvelle' }
+    When method POST
+    Then status 400
+
+    # L'événement d'un autre organisateur
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser2
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', status: 'nouvelle' }
+    When method POST
+    Then status 403
+
+    # Événement inconnu
+    Given path '/api/v1/user/events/00000000-0000-0000-0000-000000000000/reservations/externe'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', status: 'nouvelle' }
+    When method POST
+    Then status 404
+
+    # Sans authentification
+    Given path externeUrl
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Dupont', status: 'nouvelle' }
+    When method POST
+    Then status 401
+
+    # Conséquence : rien n'a été ajouté à l'événement
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def allReservations = karate.jsonPath(response, '$.rubriques[*].reservations[*]')
+    And match allReservations == '#[0]'
+
+  Scenario: Email d'un compte qui n'est pas un prestataire — refus (409), rien n'est créé
+
+    # Un autre client
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Faux pro', prestataireEmail: 'user2-test@sgilt.test', status: 'nouvelle' }
+    When method POST
+    Then status 409
+
+    # L'organisateur lui-même, sans tenir compte de la casse
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Moi-même', prestataireEmail: 'User-Test@SGILT.test', status: 'nouvelle' }
+    When method POST
+    Then status 409
+
+    # Un admin
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Admin', prestataireEmail: 'admin-test@sgilt.test', status: 'nouvelle' }
+    When method POST
+    Then status 409
+
+    # Un compte Keycloak sans pendant en base (incohérence) : refusé aussi, sans rien créer
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Orphelin', prestataireEmail: 'orphan-test@sgilt.test', status: 'nouvelle' }
+    When method POST
+    Then status 409
+
+    # Conséquence : aucune réservation, aucun lien d'activation
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def allReservations = karate.jsonPath(response, '$.rubriques[*].reservations[*]')
+    And match allReservations == '#[0]'
+
+    Given path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains 'orphan-test@sgilt.test'
+    And match response[*].email !contains 'user2-test@sgilt.test'
+
+  Scenario: Email inconnu — onboarding du prestataire externe, ajout par un 2e organisateur, activation
+
+    * def guestEmail = 'mathis.guest@sgilt.test'
+
+    # File des mails vidée : on ne cherchera que ce que ce scénario produit
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    # ── 1. L'organisateur ajoute le prestataire avec son email (casse normalisée) ───────────────
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Mathis Traiteur', prestataireEmail: 'Mathis.Guest@SGILT.test', status: 'en_discussion' }
+    When method POST
+    Then status 201
+    * def firstReservationId = response.reservationId
+
+    # Conséquence : le mail d'onboarding part vers le prestataire
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def onboardingMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
+    And match onboardingMail != null
+
+    # Conséquence : un lien d'activation est en attente pour lui
+    Given url baseUrl
+    And path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pendingLinks = karate.filter(response, p => p.email == guestEmail)
+    And match pendingLinks == '#[1]'
+
+    # La réservation est chez l'organisateur, au statut choisi, au nom saisi
+    Given path '/api/v1/user/reservations/' + firstReservationId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response contains { prestataireName: 'Mathis Traiteur', status: 'en_discussion' }
+
+    # ── 2. Un 2e organisateur ajoute le même prestataire : même prestataire, onboarding relancé ───
+    Given path '/api/v1/user/events'
+    And header Authorization = 'Bearer ' + tokenUser2
+    And request { eventType: 'anniversaire', date: '2027-09-20', ville: 'Nantes', nbInvites: '30' }
+    When method POST
+    Then status 201
+    * def eventId2 = response.eventId
+
+    Given path '/api/v1/user/events/' + eventId2 + '/reservations/externe'
+    And header Authorization = 'Bearer ' + tokenUser2
+    And request { rubriqueKey: 'autre', prestataireName: 'Traiteur Mathis', prestataireEmail: '#(guestEmail)', status: 'confirmee' }
+    When method POST
+    Then status 201
+    * def secondReservationId = response.reservationId
+
+    # Conséquence : le mail d'onboarding est relancé…
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def relaunchMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
+    And match relaunchMail != null
+
+    # … avec le même lien : toujours un seul lien d'activation en attente
+    Given url baseUrl
+    And path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pendingLinks = karate.filter(response, p => p.email == guestEmail)
+    And match pendingLinks == '#[1]'
+
+    # ── 3. Le prestataire active son compte ──────────────────────────────────────────────────────
+    * def actionToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').buildActionTokenForEmail(guestEmail)
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 200
+    And match response.email == guestEmail
+    * def setPasswordToken = response.setPasswordToken
+
+    Given path '/api/v1/onboarding/confirm-account'
+    And request { setPasswordToken: '#(setPasswordToken)', password: 'Test1234!', acceptedTerms: true }
+    When method POST
+    Then status 200
+
+    # Conséquence : il se connecte en pro et retrouve les réservations des deux organisateurs
+    * def guestToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(guestEmail, 'Test1234!')
+    Given path '/api/v1/pro/reservations'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response[*].id contains firstReservationId
+    And match response[*].id contains secondReservationId
+
+    Given path '/api/v1/pro/reservations/' + firstReservationId
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+
+    # Sa fiche n'est pas publiée : invisible du public
+    Given path '/api/v1/pro/me'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    * def guestSlug = response.slug
+    And match guestSlug == '#regex guest-.+'
+
+    Given path '/api/v1/prestataires/' + guestSlug
+    When method GET
+    Then status 404
+
+    # ── 4. Une fois activé, un nouvel ajout lui arrive directement, sans mail d'onboarding ───────
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: 'autre', prestataireName: 'Mathis (dessert)', prestataireEmail: '#(guestEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def thirdReservationId = response.reservationId
+
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def unexpectedMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
+    And match unexpectedMail == null
+
+    Given url baseUrl
+    And path '/api/v1/pro/reservations'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response[*].id contains thirdReservationId
+
+  Scenario: Prestataire provisionné mais pas encore activé — réservation rattachée et onboarding relancé
+
+    * def proEmail = 'lea.nonactivee@sgilt.test'
+
+    Given path '/api/v1/admin/prestataires'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: '#(proEmail)', firstName: 'Léa', lastName: 'Nonactivée',
+        slug: 'lea-nonactivee-fleurs', prestataireName: 'Léa Fleurs',
+        category: 'services', subcat: 'photographe', cleEnMain: false
+      }
+      """
+    When method POST
+    Then status 201
+
+    # File des mails vidée (dont son mail d'onboarding initial)
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Fleuriste Léa', prestataireEmail: '#(proEmail)', status: 'confirmee' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Conséquence : son onboarding est relancé…
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def relaunchMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(proEmail))
+    And match relaunchMail != null
+
+    # … avec le même lien
+    Given url baseUrl
+    And path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pendingLinks = karate.filter(response, p => p.email == proEmail)
+    And match pendingLinks == '#[1]'
+
+    # Conséquence : la réservation est chez lui (sa fiche, son nom)
+    Given path '/api/v1/user/reservations/' + reservationId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response.prestataireName == 'Léa Fleurs'
+
+    # Il active son compte et la retrouve
+    * def actionToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').buildActionTokenForEmail(proEmail)
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 200
+    * def setPasswordToken = response.setPasswordToken
+
+    Given path '/api/v1/onboarding/confirm-account'
+    And request { setPasswordToken: '#(setPasswordToken)', password: 'Test1234!', acceptedTerms: true }
+    When method POST
+    Then status 200
+
+    * def proToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(proEmail, 'Test1234!')
+    Given path '/api/v1/pro/reservations'
+    And header Authorization = 'Bearer ' + proToken
+    When method GET
+    Then status 200
+    And match response[*].id contains reservationId
+
+  Scenario: Prestataire activé — la réservation lui arrive directement, sans mail d'onboarding
+
+    * def proEmail = 'remi.active@sgilt.test'
+
+    Given path '/api/v1/admin/prestataires'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: '#(proEmail)', firstName: 'Rémi', lastName: 'Activé',
+        slug: 'remi-active-dj', prestataireName: 'Rémi DJ',
+        category: 'musique', subcat: 'dj', cleEnMain: false
+      }
+      """
+    When method POST
+    Then status 201
+    * def proPrestataireId = response.prestataireId
+
+    * def actionToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').buildActionTokenForEmail(proEmail)
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 200
+    * def setPasswordToken = response.setPasswordToken
+
+    Given path '/api/v1/onboarding/confirm-account'
+    And request { setPasswordToken: '#(setPasswordToken)', password: 'Test1234!', acceptedTerms: true }
+    When method POST
+    Then status 200
+
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    # Email saisi avec une autre casse : c'est bien lui
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Le DJ de Rémi', prestataireEmail: 'Remi.Active@sgilt.test', status: 'en_discussion' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Conséquence : aucun mail d'onboarding
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def unexpectedMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(proEmail))
+    And match unexpectedMail == null
+
+    # Conséquence : la réservation est chez lui, il la voit dans son espace
+    Given url baseUrl
+    And path '/api/v1/user/reservations/' + reservationId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response contains { prestataireId: '#(proPrestataireId)', prestataireName: 'Rémi DJ', status: 'en_discussion' }
+
+    * def proToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(proEmail, 'Test1234!')
+    Given path '/api/v1/pro/reservations/' + reservationId
+    And header Authorization = 'Bearer ' + proToken
+    When method GET
+    Then status 200
+
+  Scenario: Prestataire clé-en-main pas encore publié — réservation rattachée, aucun mail
+
+    * def proEmail = 'hugo.cleenmain@sgilt.test'
+
+    Given path '/api/v1/admin/prestataires'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: '#(proEmail)', firstName: 'Hugo', lastName: 'Cléenmain',
+        slug: 'hugo-cle-en-main-traiteur', prestataireName: 'Hugo Traiteur',
+        category: 'services', subcat: 'photographe', cleEnMain: true
+      }
+      """
+    When method POST
+    Then status 201
+
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Traiteur Hugo', prestataireEmail: '#(proEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Conséquence : aucun mail (son lien d'activation naîtra à la publication de sa fiche)
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def unexpectedMail = response.find(m => m.payload.includes(proEmail))
+    And match unexpectedMail == null
+
+    Given url baseUrl
+    And path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains proEmail
+
+    # Conséquence : la réservation est quand même chez lui
+    Given path '/api/v1/user/reservations/' + reservationId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response.prestataireName == 'Hugo Traiteur'

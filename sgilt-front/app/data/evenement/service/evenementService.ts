@@ -25,6 +25,7 @@ import type { EventMetaPatch } from '../domain/EventMetaPatch'
 import type { JournalEntry } from '../domain/JournalEntry'
 import type { ExternalPrestataireDraft } from '../domain/ExternalPrestataireDraft'
 import type { ClientContactInfo } from '~/data/reservation/domain/ClientContactInfo'
+import { FetchError } from 'ofetch'
 
 export async function getEvenements(): Promise<EventSummary[]> {
   const dtos = await getEvenementsApi()
@@ -98,4 +99,12 @@ export async function addExternalReservation(
     status: draft.status,
   })
   return reservationId
+}
+
+/**
+ * Traduit l'échec de l'ajout d'un prestataire trouvé hors Sgilt : un email qui ne peut pas le
+ * désigner (compte Sgilt qui n'est pas un prestataire) est refusé (409) ; tout le reste est technique.
+ */
+export function toExternalReservationFailure(error: unknown): 'EMAIL_UNAVAILABLE' | 'TECHNICAL' {
+  return error instanceof FetchError && error.statusCode === 409 ? 'EMAIL_UNAVAILABLE' : 'TECHNICAL'
 }

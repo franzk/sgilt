@@ -6,13 +6,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
+import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.prestataire.domain.MediaType;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.prestataire.domain.PrestataireFlow;
 import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.prestataire.dto.*;
+import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
 import net.franzka.sgilt.core.prestataire.exception.MediasInvalidException;
 import net.franzka.sgilt.core.prestataire.exception.PrestataireForbiddenException;
 import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
@@ -25,6 +28,7 @@ import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.storage.FileStorageException;
 import net.franzka.sgilt.core.storage.FileStorageService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +51,9 @@ public class PrestataireService {
     private final FileStorageService fileStorageService;
     private final ReservationService reservationService;
     private final ActionLinkService actionLinkService;
+    private final ActionTokenService actionTokenService;
     private final PrestataireMailerService prestataireMailerService;
+    private final UtilisateurService utilisateurService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -225,17 +231,37 @@ public class PrestataireService {
     }
 
     /**
-     * Relance la notification d'onboarding d'une fiche dont le lien d'activation est en attente
-     * (déjà reconstruit par l'appelant, période de validité déjà réinitialisée). Le mail envoyé
-     * dépend du {@link PrestataireFlow flow} d'origine de la fiche : clé-en-main (voir
-     * {@link #publish}) inclut le lien vers la page déjà en ligne ; sinon c'est le simple mail
-     * d'activation.
+     * Relance l'onboarding d'une fiche dont le lien d'activation est en attente : le même lien,
+     * reconstruit, avec une période de validité réinitialisée.
      *
      * @param prestataire la fiche dont l'onboarding doit être relancé
-     * @param actionUrl   le lien d'action reconstruit à inclure dans le mail
      * @return {@code true} si le mail a bien été délivré
+     * @throws EntityNotFoundException si aucun lien d'activation n'est en attente
      */
-    public boolean resendOnboardingEmail(Prestataire prestataire, String actionUrl) {
+    public boolean relaunchOnboarding(Prestataire prestataire) {
+        return relaunchOnboarding(prestataire, actionTokenService.findPendingByEmail(
+                ActionType.PRESTATAIRE_ONBOARDING, prestataire.getUtilisateur().getEmail()));
+    }
+
+    // Relance l'onboarding si un lien d'activation est en attente (prestataire pas encore activé) ;
+    // rien sinon (déjà activé, ou clé-en-main pas encore publié : son lien naîtra à la publication).
+    private void relaunchOnboardingIfPending(Prestataire prestataire) {
+        actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, prestataire.getUtilisateur().getEmail())
+                .ifPresent(token -> {
+                    if (!relaunchOnboarding(prestataire, token)) {
+                        log.warn("Relance de l'onboarding non délivrée pour le prestataire {}", prestataire.getId());
+                    }
+                });
+    }
+
+    private boolean relaunchOnboarding(Prestataire prestataire, ActionToken token) {
+        return resendOnboardingEmail(prestataire, actionLinkService.rebuildLink(token));
+    }
+
+    // Relance la notification d'onboarding avec le lien reconstruit. Le mail dépend du
+    // flow d'origine de la fiche : clé-en-main (voir publish) inclut le lien vers la page déjà en
+    // ligne ; sinon c'est le simple mail d'activation.
+    private boolean resendOnboardingEmail(Prestataire prestataire, String actionUrl) {
         Utilisateur utilisateur = prestataire.getUtilisateur();
         if (PrestataireFlow.CREATION_CLE_EN_MAIN.equals(prestataire.getFlow())) {
             return prestataireMailerService.sendPrestatairePageReadyEmail(
@@ -365,11 +391,84 @@ public class PrestataireService {
         Prestataire prestataire = buildAndSave(
                 utilisateur, slug, name, categoryKey, subcatKey,
                 PrestataireStatus.DRAFT, PrestataireFlow.CREATION_AUTONOME);
-        String actionUrl = actionLinkService.createLink(
-                ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", utilisateur.getEmail()));
-        boolean delivered = prestataireMailerService.sendPrestataireOnboardingEmail(
-                utilisateur.getEmail(), utilisateur.getFirstName(), actionUrl);
-        return new CreationResult(prestataire, delivered);
+        return new CreationResult(prestataire, startOnboarding(utilisateur.getEmail(), utilisateur.getFirstName()));
+    }
+
+    // Crée le lien d'activation et envoie le mail d'onboarding ; true si le mail a été délivré.
+    private boolean startOnboarding(String email, String greetingName) {
+        String actionUrl = actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", email));
+        return prestataireMailerService.sendPrestataireOnboardingEmail(email, greetingName, actionUrl);
+    }
+
+    /**
+     * Indique si l'email saisi par un organisateur, pour un prestataire trouvé hors Sgilt, demande
+     * d'ouvrir un compte (aucun prestataire ne le porte encore). À appeler avant
+     * {@link #designateExternalPrestataire}, qui suppose le compte Keycloak déjà créé dans ce cas.
+     *
+     * @param email l'email saisi, normalisé (minuscules, sans espaces)
+     * @return {@code true} si aucun compte Sgilt ne porte cet email
+     * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
+     *         prestataire (client, admin)
+     */
+    public boolean requiresExternalOnboarding(String email) {
+        if (prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(email).isPresent()) {
+            return false;
+        }
+        ensureNotANonProAccount(email);
+        return true;
+    }
+
+    /**
+     * Désigne le prestataire d'une réservation ajoutée par un organisateur pour un prestataire
+     * trouvé hors Sgilt, d'après l'email saisi :
+     * <ul>
+     *   <li>sans email : un nouveau prestataire externe libre, sans utilisateur (chaque
+     *       organisateur a le sien) ;</li>
+     *   <li>email d'un prestataire : ce prestataire ; s'il n'a pas encore activé son compte, son
+     *       onboarding est relancé ;</li>
+     *   <li>sinon : un nouveau prestataire externe avec son utilisateur, dont le compte Keycloak a
+     *       été créé par l'appelant (voir {@link #requiresExternalOnboarding}), et son onboarding
+     *       démarre.</li>
+     * </ul>
+     * Un mail d'onboarding non délivré n'empêche pas l'ajout (la réservation est utile à
+     * l'organisateur dès la saisie) : il est seulement journalisé.
+     *
+     * @param name  le nom saisi par l'organisateur (nom d'un nouveau prestataire externe)
+     * @param email l'email saisi, normalisé (minuscules, sans espaces), ou {@code null}
+     * @return le prestataire de la réservation
+     * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
+     *         prestataire (client, admin)
+     */
+    public Prestataire designateExternalPrestataire(String name, String email) {
+        if (email == null) {
+            return createGuest(name, null);
+        }
+        Optional<Prestataire> pro = prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(email);
+        if (pro.isPresent()) {
+            relaunchOnboardingIfPending(pro.get());
+            return pro.get();
+        }
+        ensureNotANonProAccount(email);
+        // le compte Keycloak vient d'être créé par l'appelant ; prénom et nom viendront à l'activation
+        Utilisateur utilisateur = utilisateurService.createUtilisateur("", "", email, null);
+        Prestataire guest = createGuest(name, utilisateur);
+        if (!startOnboarding(email, name)) {
+            log.warn("Mail d'onboarding non délivré pour le prestataire externe {}", guest.getId());
+        }
+        return guest;
+    }
+
+    // Un compte Sgilt sans prestataire (client, admin) ne peut pas devenir un prestataire externe.
+    private void ensureNotANonProAccount(String email) {
+        if (utilisateurService.existsByEmailIgnoreCase(email)) {
+            throw new GuestEmailUnavailableException(email, "compte Sgilt qui n'est pas un prestataire");
+        }
+    }
+
+    // Crée un prestataire externe, sans catégorie ni sous-catégorie ; slug technique, jamais exposé.
+    private Prestataire createGuest(String name, Utilisateur utilisateur) {
+        return buildAndSave(utilisateur, "guest-" + UUID.randomUUID(), name, null, null,
+                PrestataireStatus.GUEST, PrestataireFlow.AJOUT_ORGANISATEUR);
     }
 
     private Prestataire buildAndSave(

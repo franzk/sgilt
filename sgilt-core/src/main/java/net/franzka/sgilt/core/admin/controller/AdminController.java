@@ -18,6 +18,7 @@ import net.franzka.sgilt.core.evenement.exception.EvenementNotFoundException;
 import net.franzka.sgilt.core.evenement.page.exception.BilletterieWithoutPageException;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
 import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
+import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
 import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireAdminListItemDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireOnboardingPendingDto;
@@ -30,8 +31,6 @@ import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -42,7 +41,7 @@ import java.util.UUID;
  * Provisionne un prestataire de bout en bout : Keycloak + DB + notification.
  * L'adaptation de la mire front {@code /verify} au parcours prestataire reste à faire (étape 4).
  * Orchestre lui-même Keycloak (hors transaction) puis la création DB (transaction courte via
- * {@link TransactionTemplate}) ; la fiche prestataire et sa notification associée sont
+ * {@link KeycloakProvisioningTransaction}) ; la fiche prestataire et sa notification associée sont
  * entièrement déléguées à {@link PrestataireService} — ce controller ignore quand et quel mail part.
  */
 @RestController
@@ -57,7 +56,7 @@ public class AdminController implements AdminApi {
     private final AdminInvitationService adminInvitationService;
     private final ReservationService reservationService;
     private final EvenementService evenementService;
-    private final TransactionTemplate transactionTemplate;
+    private final KeycloakProvisioningTransaction keycloakProvisioningTransaction;
 
     /**
      * Construit le controller avec ses dépendances.
@@ -69,7 +68,7 @@ public class AdminController implements AdminApi {
      * @param adminInvitationService le service des invitations client
      * @param reservationService  le service métier des réservations
      * @param evenementService    le service métier des événements
-     * @param transactionManager   le gestionnaire de transaction Spring, utilisé pour construire le {@link TransactionTemplate}
+     * @param keycloakProvisioningTransaction la création en base qui suit la création d'un compte Keycloak, avec compensation
      */
     public AdminController(
             PrestataireService prestataireService,
@@ -79,7 +78,7 @@ public class AdminController implements AdminApi {
             AdminInvitationService adminInvitationService,
             ReservationService reservationService,
             EvenementService evenementService,
-            PlatformTransactionManager transactionManager) {
+            KeycloakProvisioningTransaction keycloakProvisioningTransaction) {
         this.prestataireService = prestataireService;
         this.utilisateurService = utilisateurService;
         this.keycloakAdminService = keycloakAdminService;
@@ -87,7 +86,7 @@ public class AdminController implements AdminApi {
         this.adminInvitationService = adminInvitationService;
         this.reservationService = reservationService;
         this.evenementService = evenementService;
-        this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.keycloakProvisioningTransaction = keycloakProvisioningTransaction;
     }
 
     /**
@@ -98,8 +97,6 @@ public class AdminController implements AdminApi {
      * {@link PrestataireService#createPrestataireAutonome})
      * Si la création DB échoue, le compte KC est supprimé (compensation). Si seule la notification
      * échoue, rien n'est compensé — l'endpoint renvoie juste une erreur.
-     * {@link TransactionTemplate} plutôt que {@code @Transactional} : la frontière transactionnelle
-     * doit démarrer précisément après l'appel Keycloak, dans la même méthode.
      *
      * @param request la requête de provisionnement
      * @return 201 Created avec les identifiants créés, ou 500 si la notification n'a pas pu être envoyée
@@ -119,38 +116,30 @@ public class AdminController implements AdminApi {
         String kcUserId = keycloakAdminService.createProUserWithoutPassword(
                 request.email(), request.firstName(), request.lastName());
 
-        // 3. On ouvre une courte transaction pour créer les entités en BDD
-        try {
-            PrestataireService.CreationResult result =
-                    transactionTemplate.execute(_ -> {
+        // 3. On ouvre une courte transaction pour créer les entités en BDD (compensation KC en cas d'échec)
+        PrestataireService.CreationResult result = keycloakProvisioningTransaction.createEntities(kcUserId, () -> {
 
-                        Utilisateur utilisateur = utilisateurService.createUtilisateur(
-                                request.firstName(), request.lastName(), request.email(), null
-                        );
+            Utilisateur utilisateur = utilisateurService.createUtilisateur(
+                    request.firstName(), request.lastName(), request.email(), null
+            );
 
-                        return request.cleEnMain()
-                                ? prestataireService.createPrestataireCleEnMain(
-                                        utilisateur, request.slug(), request.prestataireName(), request.category(), request.subcat())
-                                : prestataireService.createPrestataireAutonome(
-                                        utilisateur, request.slug(), request.prestataireName(), request.category(), request.subcat());
-                    });
+            return request.cleEnMain()
+                    ? prestataireService.createPrestataireCleEnMain(
+                            utilisateur, request.slug(), request.prestataireName(), request.category(), request.subcat())
+                    : prestataireService.createPrestataireAutonome(
+                            utilisateur, request.slug(), request.prestataireName(), request.category(), request.subcat());
+        });
 
-            ProvisionPrestataireResponse response = new ProvisionPrestataireResponse(
-                    result.prestataire().getId(), result.prestataire().getUtilisateur().getId(), result.prestataire().getSlug());
-            log.info("Provisionnement prestataire réussi — identifiants créés : {}", response);
+        ProvisionPrestataireResponse response = new ProvisionPrestataireResponse(
+                result.prestataire().getId(), result.prestataire().getUtilisateur().getId(), result.prestataire().getSlug());
+        log.info("Provisionnement prestataire réussi — identifiants créés : {}", response);
 
-            if (!result.notificationDelivered()) {
-                return ResponseEntity.internalServerError().build();
-            }
-
-            // l'endpoint retourne les identifiants créés, mais pas le token (transmis uniquement par email)
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (RuntimeException e) {
-            log.error("Échec de la création DB après création du compte KC {} — compensation (deleteUser)", kcUserId, e);
-            // en cas d'erreur, suppression du compte KC
-            keycloakAdminService.deleteUser(kcUserId);
-            throw e;
+        if (!result.notificationDelivered()) {
+            return ResponseEntity.internalServerError().build();
         }
+
+        // l'endpoint retourne les identifiants créés, mais pas le token (transmis uniquement par email)
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
@@ -179,16 +168,10 @@ public class AdminController implements AdminApi {
         String kcUserId = keycloakAdminService.createClientUserWithoutPassword(
                 request.email(), request.firstName(), request.lastName());
 
-        // 3. On ouvre une courte transaction pour créer les entités en BDD
-        try {
-            ClientInvitationDto response = transactionTemplate.execute(_ -> adminInvitationService.createInvitation(request));
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (RuntimeException e) {
-            log.error("Échec de la création DB après création du compte KC {} — compensation (deleteUser)", kcUserId, e);
-            // en cas d'erreur, suppression du compte KC
-            keycloakAdminService.deleteUser(kcUserId);
-            throw e;
-        }
+        // 3. On ouvre une courte transaction pour créer les entités en BDD (compensation KC en cas d'échec)
+        ClientInvitationDto response = keycloakProvisioningTransaction.createEntities(
+                kcUserId, () -> adminInvitationService.createInvitation(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**

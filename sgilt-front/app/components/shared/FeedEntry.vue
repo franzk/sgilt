@@ -1,8 +1,8 @@
 <!--
   Carte d'un élément du fil d'une réservation (frise « Notes & suivi »), commune au client et au
   prestataire. Trois blocs distincts dans le template, chacun dans la coquille FeedEntryCard
-  (pastille, titre, date, auteur) : une note (de l'organisateur, du prestataire ou d'un changement de
-  statut), la demande initiale, un envoi de documents (ses fichiers, chacun avec son menu : télécharger,
+  (pastille, titre, date, auteur) : une note (de l'organisateur, du prestataire, d'un changement de
+  statut ou de la création d'une réservation sans demande), la demande initiale, un envoi de documents (ses fichiers, chacun avec son menu : télécharger,
   supprimer le sien).
 -->
 <template>
@@ -17,7 +17,7 @@
     :author="item.author"
     :is-own="isOwn"
   >
-    <p v-if="item.content" class="content">{{ item.content }}</p>
+    <p v-if="noteContent" class="content">{{ noteContent }}</p>
     <template #foot>
       <span class="visibility" :class="{ private: item.isPersonal }">
         <LockIcon v-if="item.isPersonal" class="icon" aria-hidden="true" />
@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import {
+  AddCircleIcon,
   AttachmentIcon,
   ArrowRightCircleIcon,
   CheckboxCircleIcon,
@@ -102,14 +103,19 @@ const kind = computed<EntryKind>(() => {
   return props.item.author.role === 'prestataire' ? 'note-prestataire' : 'note-client'
 })
 
-// Changement de statut : la note système et le statut qu'elle annonce (couleur, icône).
+// Note système (changement de statut, création d'une réservation externe) et le statut qu'elle
+// annonce (couleur, icône).
 const STATUS_OF_SYSTEM_NOTE: Record<string, ReservationStatus> = {
+  'feed.system.added.nouvelle': 'nouvelle',
+  'feed.system.added.en_discussion': 'en_discussion',
+  'feed.system.added.confirmee': 'confirmee',
   'feed.system.contacted': 'en_discussion',
   'feed.system.confirmed': 'confirmee',
   'feed.system.cancelled': 'annulee',
   'feed.system.refused': 'refusee',
 }
 const STATUS_ICONS: Partial<Record<ReservationStatus, Component>> = {
+  nouvelle: AddCircleIcon,
   en_discussion: ArrowRightCircleIcon,
   confirmee: CheckboxCircleIcon,
   annulee: CloseCircleIcon,
@@ -140,11 +146,28 @@ const pastilleStyle = computed(() =>
 )
 
 // ── Contenu ───────────────────────────────────────────────────────────────────
-// Note : le titre saisi par l'auteur, ou celui du changement de statut.
-const noteTitle = computed(() =>
-  props.item.generatedKey
+// Création d'une réservation externe : note système dont le titre (côté back) porte le nom du
+// prestataire tel qu'à l'ajout ; la carte a un titre fixe et une phrase en contenu.
+const ADDED_KEY_PREFIX = 'feed.system.added.'
+const isCreationNote = computed(() => !!props.item.generatedKey?.startsWith(ADDED_KEY_PREFIX))
+
+// Note : le titre saisi par l'auteur, ou celui de la note système.
+const noteTitle = computed(() => {
+  if (isCreationNote.value) return t('feed.system.added.title')
+  return props.item.generatedKey
     ? t(props.item.generatedKey, { name: props.item.author.name })
-    : props.item.title,
+    : props.item.title
+})
+
+// Note : le texte saisi, ou, pour la création d'une réservation externe, la phrase de l'ajout
+// (« X a ajouté Y à son événement : statut »).
+const noteContent = computed(() =>
+  isCreationNote.value && status.value
+    ? t(`feed.system.added.content.${status.value}`, {
+        name: props.item.author.name,
+        prestataire: props.item.title,
+      })
+    : props.item.content,
 )
 
 // Envoi de documents : ses fichiers.

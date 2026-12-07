@@ -16,7 +16,9 @@ import java.util.function.Supplier;
  * l'évènement via {@link ReservationEventMapper} et le publie (republié sur RabbitMQ après commit
  * par le listener dédié). Porte la règle commune aux évènements destinés au client : rien n'est
  * publié tant que son compte n'est pas {@link UtilisateurStatus#ACTIVE} — un client invité depuis
- * le BO ne reçoit rien avant l'envoi de son invitation.
+ * le BO ne reçoit rien avant l'envoi de son invitation. Et celle des évènements destinés au
+ * prestataire : rien n'est publié vers un prestataire externe qui n'a pas encore rejoint Sgilt
+ * (sans utilisateur).
  */
 @Component
 @RequiredArgsConstructor
@@ -32,7 +34,7 @@ public class ReservationEventPublisher {
      * @param reservation la réservation qui vient d'être créée
      */
     public void publishCreated(Reservation reservation) {
-        applicationEventPublisher.publishEvent(reservationEventMapper.toReservationCreatedEvent(reservation));
+        publishToPro(reservation, () -> reservationEventMapper.toReservationCreatedEvent(reservation));
     }
 
     /**
@@ -41,7 +43,7 @@ public class ReservationEventPublisher {
      * @param reservation la réservation confirmée qui vient d'être créée depuis le BO
      */
     public void publishAddedBySgilt(Reservation reservation) {
-        applicationEventPublisher.publishEvent(reservationEventMapper.toReservationAddedBySgiltEvent(reservation));
+        publishToPro(reservation, () -> reservationEventMapper.toReservationAddedBySgiltEvent(reservation));
     }
 
     /**
@@ -50,8 +52,8 @@ public class ReservationEventPublisher {
      * @param reservation la réservation dont le statut vient de changer (nouveau statut déjà affecté)
      */
     public void publishStatusChangedToPro(Reservation reservation) {
-        applicationEventPublisher.publishEvent(
-                reservationEventMapper.toStatusChangedEventForPro(reservation, reservation.getStatus()));
+        publishToPro(reservation,
+                () -> reservationEventMapper.toStatusChangedEventForPro(reservation, reservation.getStatus()));
     }
 
     /**
@@ -83,7 +85,7 @@ public class ReservationEventPublisher {
         if (caller == FeedCaller.PRESTATAIRE) {
             publishToClient(reservation, () -> reservationEventMapper.toFeedItemAddedEventForClient(reservation, itemType, itemCount));
         } else {
-            applicationEventPublisher.publishEvent(reservationEventMapper.toFeedItemAddedEventForPro(reservation, itemType, itemCount));
+            publishToPro(reservation, () -> reservationEventMapper.toFeedItemAddedEventForPro(reservation, itemType, itemCount));
         }
     }
 
@@ -102,6 +104,16 @@ public class ReservationEventPublisher {
         if (reservation.getUtilisateur().getStatus() != UtilisateurStatus.ACTIVE) {
             log.info("Évènement client non publié pour la réservation {} : client en statut {}",
                     reservation.getId(), reservation.getUtilisateur().getStatus());
+            return;
+        }
+        applicationEventPublisher.publishEvent(event.get());
+    }
+
+    // règle unique des évènements destinés au prestataire : rien vers un prestataire externe pas encore rejoint
+    private void publishToPro(Reservation reservation, Supplier<?> event) {
+        if (reservation.getPrestataire().getUtilisateur() == null) {
+            log.info("Évènement prestataire non publié pour la réservation {} : prestataire externe pas encore sur Sgilt",
+                    reservation.getId());
             return;
         }
         applicationEventPublisher.publishEvent(event.get());

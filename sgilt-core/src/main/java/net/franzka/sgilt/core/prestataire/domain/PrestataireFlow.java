@@ -11,6 +11,11 @@ public enum PrestataireFlow {
     CREATION_CLE_EN_MAIN,
     CREATION_AUTONOME,
     /**
+     * Prestataire externe ajouté par un organisateur à son événement (voir
+     * {@link PrestataireStatus#GUEST}).
+     */
+    AJOUT_ORGANISATEUR,
+    /**
      * Fiche créée avant l'introduction de ce champ — flow d'origine non tracé.
      */
     AUCUN

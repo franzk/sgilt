@@ -25,8 +25,9 @@ public class Prestataire {
     @Column(updatable = false, nullable = false)
     private UUID id;
 
+    /** Nul pour un prestataire externe ({@link PrestataireStatus#GUEST}) ajouté sans email (prestataire libre). */
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "utilisateur_id", nullable = false, unique = true)
+    @JoinColumn(name = "utilisateur_id", unique = true)
     private Utilisateur utilisateur;
 
     @Column(nullable = false)
@@ -35,11 +36,15 @@ public class Prestataire {
     @Column(nullable = false, unique = true)
     private String slug;
 
-    @Column(name = "category_key", nullable = false)
+    /** Nulle pour un prestataire externe ({@link PrestataireStatus#GUEST}). */
+    @Column(name = "category_key")
     private String categoryKey;
 
-    /** Clé de la sous-catégorie, qui appartient toujours à {@link #categoryKey} (FK composite). */
-    @Column(name = "subcat_key", nullable = false)
+    /**
+     * Clé de la sous-catégorie, qui appartient toujours à {@link #categoryKey} (FK composite).
+     * Nulle pour un prestataire externe ({@link PrestataireStatus#GUEST}).
+     */
+    @Column(name = "subcat_key")
     private String subcatKey;
 
     private String baseline;

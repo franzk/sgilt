@@ -26,21 +26,22 @@ import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -72,10 +73,16 @@ class AdminControllerTest {
     private EvenementService evenementService;
 
     @Mock
-    private PlatformTransactionManager transactionManager;
+    private KeycloakProvisioningTransaction keycloakProvisioningTransaction;
 
     @InjectMocks
     private AdminController controller;
+
+    // la création en base s'exécute (transaction et compensation : voir KeycloakProvisioningTransactionTest)
+    private void stubTransactionExecution() {
+        when(keycloakProvisioningTransaction.createEntities(any(), any()))
+                .thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(1).get());
+    }
 
     // -------------------------------------------------------------------------
     // provisionPrestataire
@@ -153,7 +160,7 @@ class AdminControllerTest {
         }
 
         @Test
-        void givenDbCreationFails_whenProvisionPrestataire_thenCompensatesByDeletingKeycloakUserAndRethrows() {
+        void givenDbCreationFails_whenProvisionPrestataire_thenCreatesEntitiesUnderCompensationOfTheKeycloakUserAndRethrows() {
             stubTransactionExecution();
             when(keycloakAdminService.createProUserWithoutPassword(any(), any(), any())).thenReturn("kc-user-id");
             when(utilisateurService.createUtilisateur(any(), any(), any(), any()))
@@ -161,12 +168,9 @@ class AdminControllerTest {
 
             assertThatThrownBy(() -> controller.provisionPrestataire(request))
                     .isInstanceOf(RuntimeException.class);
-            verify(keycloakAdminService).deleteUser("kc-user-id");
+            verify(keycloakProvisioningTransaction).createEntities(eq("kc-user-id"), any());
         }
 
-        private void stubTransactionExecution() {
-            when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        }
     }
 
     // -------------------------------------------------------------------------
@@ -200,23 +204,19 @@ class AdminControllerTest {
 
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
             assertThat(response.getBody()).isSameAs(invitation);
-            verify(keycloakAdminService, never()).deleteUser(any());
+            verify(keycloakProvisioningTransaction).createEntities(eq("kc-user-id"), any());
         }
 
         @Test
-        void givenDbCreationFails_whenCreateClientInvitation_thenCompensatesByDeletingKeycloakUserAndRethrows() {
+        void givenDbCreationFails_whenCreateClientInvitation_thenRethrows() {
             stubTransactionExecution();
             when(keycloakAdminService.createClientUserWithoutPassword(any(), any(), any())).thenReturn("kc-user-id");
             when(adminInvitationService.createInvitation(request)).thenThrow(new RuntimeException("erreur DB"));
 
             assertThatThrownBy(() -> controller.createClientInvitation(request))
                     .isInstanceOf(RuntimeException.class);
-            verify(keycloakAdminService).deleteUser("kc-user-id");
         }
 
-        private void stubTransactionExecution() {
-            when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        }
     }
 
     // -------------------------------------------------------------------------
