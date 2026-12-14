@@ -1,8 +1,20 @@
+<!--
+  Réservation d'un événement, en ligne : vignette du prestataire (sa photo, ou l'image « prestataire
+  invité » pour un prestataire externe sans photo), nom, statut.
+-->
 <template>
   <button class="reservation-card" type="button">
     <!-- La pastille compte les notes non lues : seul signal qu'un prestataire a écrit. -->
     <BadgeableComponent class="thumb" :count="reservation.unreadNotesCount">
+      <!-- Image servie par le front (pas par le bucket) : simple <img>. -->
+      <img
+        v-if="isExternalWithoutPhoto"
+        class="image external"
+        :src="EXTERNAL_PRESTATAIRE_COVER"
+        :alt="reservation.prestataireName"
+      />
       <SgiltImage
+        v-else
         class="image"
         :src="reservation.prestatairePhoto"
         :alt="reservation.prestataireName"
@@ -23,11 +35,17 @@ import { ArrowRightSIcon } from '@remixicons/vue/line'
 import BadgeableComponent from '~/components/basics/BadgeableComponent.vue'
 import SgiltImage from '~/components/basics/media/SgiltImage.vue'
 import StatusBadge from '~/components/basics/StatusBadge.vue'
+import { EXTERNAL_PRESTATAIRE_COVER } from '~/constants/external-prestataire'
 import type { ReservationSummary } from '~/data/reservation/domain/ReservationSummary'
 
-defineProps<{
+const props = defineProps<{
   reservation: ReservationSummary
 }>()
+
+// Prestataire externe (sans fiche publique, donc sans slug) qui n'a pas de photo.
+const isExternalWithoutPhoto = computed(
+  () => !props.reservation.prestataireSlug && !props.reservation.prestatairePhoto,
+)
 </script>
 
 <style scoped lang="scss">
@@ -61,6 +79,13 @@ defineProps<{
 
     .image {
       border-radius: $radius-md;
+
+      &.external {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
     }
   }
 

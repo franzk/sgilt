@@ -78,6 +78,7 @@ export function mapEventReservation(dto: EventReservationSummaryDto): Reservatio
     id: dto.id,
     prestataireId: dto.prestataireId,
     prestataireName: dto.prestataireName,
+    prestataireSlug: dto.prestataireSlug ?? undefined,
     prestatairePhoto: dto.prestatairePhoto ?? undefined,
     category: dto.category,
     status: dto.status as ReservationStatus,

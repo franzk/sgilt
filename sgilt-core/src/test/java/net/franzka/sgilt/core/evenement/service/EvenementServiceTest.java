@@ -211,7 +211,7 @@ class EvenementServiceTest {
         // Résumé d'une réservation dont le prestataire a la sous-catégorie donnée, rangée dans la rubrique donnée.
         private ReservationSummaryDto summary(String subcatKey, String rubriqueKey) {
             return new ReservationSummaryDto(UUID.randomUUID(), UUID.randomUUID(), "Presta " + subcatKey,
-                    null, "categorie", subcatKey, rubriqueKey, "nouvelle", 0);
+                    "presta", null, "categorie", subcatKey, rubriqueKey, "nouvelle", 0);
         }
     }
 

@@ -7,6 +7,8 @@ export interface ReservationSummary {
   id: string
   prestataireId: string
   prestataireName: string
+  // Absent pour un prestataire externe (sans fiche publique) ; côté prestataire, non renseigné
+  prestataireSlug?: string
   prestatairePhoto?: string
   category: string
   status: ReservationStatus

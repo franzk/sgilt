@@ -34,6 +34,7 @@ public interface ReservationMapper {
 
     @Mapping(source = "prestataire.id",          target = "prestataireId")
     @Mapping(source = "prestataire.name",        target = "prestataireName")
+    @Mapping(source = "prestataire",             target = "prestataireSlug", qualifiedByName = "publicSlug")
     @Mapping(source = "prestataire",             target = "prestatairePhoto", qualifiedByName = "resolveAvatar")
     @Mapping(source = "prestataire.categoryKey", target = "category")
     @Mapping(source = "prestataire.subcatKey",   target = "subcatKey")

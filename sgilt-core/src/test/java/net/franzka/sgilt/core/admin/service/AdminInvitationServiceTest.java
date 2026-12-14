@@ -75,7 +75,7 @@ class AdminInvitationServiceTest {
         when(evenementService.getUserEvents(utilisateur.getId())).thenReturn(List.of(
                 new EvenementSummaryDto(eventId, "Mon événement", EVENT_DATE, null, null, "mariage", 1, 0)));
         when(reservationService.getReservationSummaries(eventId)).thenReturn(List.of(
-                new ReservationSummaryDto(UUID.randomUUID(), UUID.randomUUID(), "Le Taennel", null,
+                new ReservationSummaryDto(UUID.randomUUID(), UUID.randomUUID(), "Le Taennel", "le-taennel", null,
                         "lieu", "salle", "lieu", "CONFIRMED", 0)));
     }
 

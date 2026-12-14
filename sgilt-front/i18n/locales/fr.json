@@ -424,6 +424,7 @@
       "name-placeholder": "Ex. : Traiteur Dupont, DJ Max…",
       "email-label": "E-mail du prestataire",
       "optional": "(facultatif)",
+      "email-placeholder": "{'contact@prestataire.fr'}",
       "email-hint": "Avec son e-mail, nous l'inviterons à collaborer avec vous sur Sgilt : il pourra suivre la réservation, échanger avec vous et partager ses documents, gratuitement.",
       "status-label": "Où en êtes-vous avec lui ?",
       "statuses": {
@@ -1090,6 +1091,15 @@
       "cancel": "Pas encore"
     },
     "mark-contacted-btn": "Le prestataire m'a contacté·e",
+    "external": {
+      "mark-contacted-dialog": {
+        "title": "Marquer comme contacté",
+        "body": "Confirmez-vous que le premier contact avec ce prestataire a eu lieu ?",
+        "confirm": "Oui, c'est fait",
+        "cancel": "Pas encore"
+      },
+      "mark-contacted-btn": "Le prestataire a été contacté"
+    },
     "status-step-error": {
       "ALREADY_ADVANCED": {
         "title": "Statut déjà mis à jour",

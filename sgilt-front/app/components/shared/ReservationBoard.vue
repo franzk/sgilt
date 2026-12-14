@@ -153,13 +153,13 @@
     />
   </div>
 
-  <!-- ── Contact déclaré : « le prestataire m'a contacté·e » / « j'ai contacté le client » ── -->
+  <!-- ── Contact déclaré : « le prestataire m'a contacté·e » (« a été contacté » s'il est externe) / « j'ai contacté le client » ── -->
   <SgiltConfirmDialog
     v-model:open="contactedOpen"
-    :title="t(`${dialogPrefix}.mark-contacted-dialog.title`)"
-    :message="t(`${dialogPrefix}.mark-contacted-dialog.body`)"
-    :confirm-label="t(`${dialogPrefix}.mark-contacted-dialog.confirm`)"
-    :cancel-label="t(`${dialogPrefix}.mark-contacted-dialog.cancel`)"
+    :title="t(`${contactedPrefix}.mark-contacted-dialog.title`)"
+    :message="t(`${contactedPrefix}.mark-contacted-dialog.body`)"
+    :confirm-label="t(`${contactedPrefix}.mark-contacted-dialog.confirm`)"
+    :cancel-label="t(`${contactedPrefix}.mark-contacted-dialog.cancel`)"
     :confirm-loading="roleData?.declaringContacted.value"
     max-width="400px"
     @confirm="onDeclareContacted"
@@ -416,6 +416,11 @@ const exitDialogOpen = ref(false)
 
 // Textes des boutons et fenêtres de l'étape suivante, propres à chaque rôle.
 const dialogPrefix = isClient ? 'reservation' : 'pro.reservation-detail'
+// Prise de contact avec un prestataire externe : c'est l'organisateur qui l'a contacté, pas
+// l'inverse — textes neutres à part.
+const contactedPrefix = computed(() =>
+  withoutPublicPage.value ? 'reservation.external' : dialogPrefix,
+)
 
 const statusActions = computed<StatusAction[]>(() => {
   const beforeConfirmation = ['nouvelle', 'en_discussion'].includes(status.value)
@@ -424,7 +429,7 @@ const statusActions = computed<StatusAction[]>(() => {
       ? [
           {
             key: 'contacted',
-            label: t(`${dialogPrefix}.mark-contacted-btn`),
+            label: t(`${contactedPrefix.value}.mark-contacted-btn`),
             icon: UserVoiceIcon,
             kind: 'main' as const,
           },

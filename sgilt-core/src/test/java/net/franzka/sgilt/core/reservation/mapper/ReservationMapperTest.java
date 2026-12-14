@@ -113,8 +113,17 @@ class ReservationMapperTest {
             ReservationSummaryDto dto = mapper.toSummaryDto(reservation);
 
             assertThat(dto).isEqualTo(new ReservationSummaryDto(
-                    reservationId, prestataire.getId(), "Studio Fleur", "avatar.jpg", "photo", "photographe", "photo-video",
-                    "confirmee", 0));
+                    reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo", "photographe",
+                    "photo-video", "confirmee", 0));
+        }
+
+        @Test
+        void givenGuestPrestataire_whenToSummaryDto_thenHidesItsTechnicalSlug() {
+            prestataire.setStatus(PrestataireStatus.GUEST);
+
+            ReservationSummaryDto dto = mapper.toSummaryDto(reservation);
+
+            assertThat(dto.prestataireSlug()).isNull();
         }
     }
 

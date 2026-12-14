@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { EXTERNAL_PRESTATAIRE_COVER } from '~/constants/external-prestataire'
 import { getStatusOverlayStyle } from '~/constants/reservation-status'
 import type { ReservationMeta } from '~/data/reservation/domain/ReservationMeta'
 import Sk from '~/components/basics/Sk.vue'
@@ -52,9 +53,6 @@ const props = defineProps<{
 defineEmits<{ back: [] }>()
 
 const { toUrl } = useImageUrl()
-
-// Couverture d'un prestataire externe (image servie par le front, pas par le bucket).
-const EXTERNAL_PRESTATAIRE_COVER = '/images/prestataire-invite.jpg'
 
 const coverImage = computed(() => {
   if (props.loading || !props.reservation) return null

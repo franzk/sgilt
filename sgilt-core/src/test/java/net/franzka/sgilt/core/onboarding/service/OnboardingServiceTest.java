@@ -370,7 +370,7 @@ class OnboardingServiceTest {
             when(evenementService.getUserEvents(invited.getId())).thenReturn(List.of(
                     new EvenementSummaryDto(eventId, "Mon événement", DATE, null, null, "mariage", 1, 0)));
             when(reservationService.getReservationSummaries(eventId)).thenReturn(List.of(
-                    new ReservationSummaryDto(reservationId, UUID.randomUUID(), "Le Taennel", null,
+                    new ReservationSummaryDto(reservationId, UUID.randomUUID(), "Le Taennel", "le-taennel", null,
                             "lieu", "salle", "lieu", "CONFIRMED", 0)));
         }
     }

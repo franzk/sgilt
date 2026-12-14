@@ -61,7 +61,7 @@
               class="input"
               type="email"
               autocomplete="off"
-              :placeholder="$t('tunnel.coordonnees.email-placeholder')"
+              :placeholder="$t('evenement.external-form.email-placeholder')"
             />
           </span>
           <span v-if="errors.email" class="error">{{ errors.email }}</span>
