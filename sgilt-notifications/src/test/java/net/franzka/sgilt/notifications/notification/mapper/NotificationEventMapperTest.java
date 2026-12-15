@@ -2,6 +2,7 @@ package net.franzka.sgilt.notifications.notification.mapper;
 
 import net.franzka.sgilt.notifications.notification.domain.Notification;
 import net.franzka.sgilt.notifications.notification.domain.NotificationType;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
@@ -66,6 +67,41 @@ class NotificationEventMapperTest {
                     .containsEntry("eventDate", "12 juin 2027");
             assertThat(notification.getHref()).isEqualTo("/pro/reservations/" + reservationId);
             assertThat(notification.isRead()).isFalse();
+        }
+    }
+
+    @Nested
+    class ToNotificationFromReservationAddedByOrganizer {
+
+        @Test
+        void givenEvent_whenToNotification_thenBuildsNotificationForProWithDateLabel() {
+            UUID reservationId = UUID.randomUUID();
+            UUID recipientUserId = UUID.randomUUID();
+            ReservationAddedByOrganizerEvent event = new ReservationAddedByOrganizerEvent(
+                    reservationId, recipientUserId, "presta@example.com",
+                    "Camille", "Martin", LocalDate.of(2027, 1, 3));
+
+            Notification notification = mapper.toNotification(event);
+
+            assertThat(notification.getRecipientEmail()).isEqualTo("presta@example.com");
+            assertThat(notification.getRecipientUserId()).isEqualTo(recipientUserId);
+            assertThat(notification.getType()).isEqualTo(NotificationType.STATE_CHANGE);
+            assertThat(notification.getMessageKey()).isEqualTo("notification.reservation.added_by_organizer");
+            assertThat(notification.getParams()).containsEntry("organizerFirstName", "Camille")
+                    .containsEntry("organizerFullName", "Camille Martin")
+                    .containsEntry("eventDateLabel", " du 3 janvier 2027");
+            assertThat(notification.getHref()).isEqualTo("/pro/reservations/" + reservationId);
+            assertThat(notification.isRead()).isFalse();
+        }
+
+        @Test
+        void givenEventWithoutDate_whenToNotification_thenDateLabelIsEmpty() {
+            ReservationAddedByOrganizerEvent event = new ReservationAddedByOrganizerEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), "presta@example.com", "Camille", "Martin", null);
+
+            Notification notification = mapper.toNotification(event);
+
+            assertThat(notification.getParams()).containsEntry("eventDateLabel", "");
         }
     }
 

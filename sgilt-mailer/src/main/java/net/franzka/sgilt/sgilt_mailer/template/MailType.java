@@ -64,6 +64,13 @@ public enum MailType {
      */
     RESERVATION_ADDED_BY_SGILT_EMAIL,
 
+    /**
+     * Mail envoyé au prestataire déjà activé quand un organisateur l'ajoute à son événement (un
+     * prestataire pas encore activé reçoit à la place {@link #PRESTATAIRE_INVITATION_EMAIL}).
+     * Producteur : {@code sgilt-notifications}.
+     */
+    RESERVATION_ADDED_BY_ORGANIZER_EMAIL,
+
     /** Mail envoyé au prestataire quand le client déclare avoir été contacté (NEW → IN_DISCUSSION). */
     RESERVATION_STATUS_IN_DISCUSSION_EMAIL,
 

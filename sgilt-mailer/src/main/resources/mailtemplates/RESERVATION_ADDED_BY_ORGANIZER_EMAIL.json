@@ -1,0 +1,11 @@
+{
+  "subjectTemplate": "{organizerFirstName} vous a ajouté à son événement sur Sgilt",
+  "htmlTemplate": "<p>Bonjour,</p>\n<p>{organizerFullName} organise son événement{eventDateLabel} avec Sgilt et vous a ajouté en tant que prestataire.</p>\n<p>Retrouvez dès maintenant cette réservation dans votre espace professionnel. Vous pourrez y échanger avec {organizerFirstName} et partager vos documents (devis, contrats, factures…).</p>\n<p><a href=\"{actionUrl}\">Accéder à la réservation</a></p>\n<p>Vous ne connaissez pas {organizerFullName} ? Vous pouvez ignorer ce message ou nous le signaler en y répondant.</p>\n<p>À bientôt,</p>\n<p>L’équipe Sgilt</p>\n",
+  "requiredVariables": [
+    "organizerFirstName",
+    "organizerFullName",
+    "eventDateLabel",
+    "actionUrl"
+  ],
+  "htmlSafeVariables": []
+}

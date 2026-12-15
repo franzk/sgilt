@@ -190,15 +190,17 @@ public class ReservationService {
      * statut de départ qu'il a choisi (la réservation lui est utile dès la saisie, qu'il pilote
      * seul tant que le prestataire n'est pas sur Sgilt). Pas de demande initiale : le fil s'ouvre sur
      * une note système de création (« X a ajouté Y à son événement : statut »), visible des deux
-     * côtés, qui garde le nom du prestataire tel qu'à l'ajout. Aucune notification pour l'instant (la
-     * notification dédiée au prestataire déjà sur Sgilt viendra dans une brique suivante).
+     * côtés, qui garde le nom du prestataire tel qu'à l'ajout. Un prestataire déjà activé sur Sgilt
+     * est notifié de l'ajout ; les autres ne le sont pas (un prestataire pas encore activé reçoit
+     * son invitation à la place, un prestataire libre n'a pas de compte).
      *
-     * @param evenement   l'événement associé
-     * @param prestataire le prestataire, externe ou déjà sur Sgilt
-     * @param utilisateur l'organisateur
-     * @param date        la date de la prestation
-     * @param rubriqueKey la rubrique de l'événement où la réservation est rangée
-     * @param status      le statut de départ (NEW, IN_DISCUSSION ou CONFIRMED)
+     * @param evenement            l'événement associé
+     * @param prestataire          le prestataire, externe ou déjà sur Sgilt
+     * @param utilisateur          l'organisateur
+     * @param date                 la date de la prestation
+     * @param rubriqueKey          la rubrique de l'événement où la réservation est rangée
+     * @param status               le statut de départ (NEW, IN_DISCUSSION ou CONFIRMED)
+     * @param prestataireActivated si le prestataire a déjà activé son compte Sgilt (il est alors notifié)
      * @return la réservation sauvegardée
      */
     public Reservation createExternal(Evenement evenement,
@@ -206,7 +208,8 @@ public class ReservationService {
                                       Utilisateur utilisateur,
                                       LocalDate date,
                                       String rubriqueKey,
-                                      ReservationStatus status
+                                      ReservationStatus status,
+                                      boolean prestataireActivated
     ) {
         Reservation reservation = buildAndSave(evenement, prestataire, utilisateur, date, rubriqueKey, status);
 
@@ -218,6 +221,10 @@ public class ReservationService {
                 .title(prestataire.getName())
                 .isPersonal(false)
                 .build());
+
+        if (prestataireActivated) {
+            reservationEventPublisher.publishAddedByOrganizer(reservation);
+        }
 
         return reservation;
     }

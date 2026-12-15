@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.reservation.event.mapper;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.event.FeedItemType;
+import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
@@ -42,6 +43,21 @@ public interface ReservationEventMapper {
     @Mapping(source = "utilisateur.lastName",           target = "clientLastName")
     @Mapping(source = "date",                           target = "eventDate")
     ReservationAddedBySgiltEvent toReservationAddedBySgiltEvent(Reservation reservation);
+
+    /**
+     * Construit l'évènement « réservation ajoutée par l'organisateur » à destination du prestataire :
+     * une réservation créée par l'organisateur pour un prestataire déjà activé sur Sgilt.
+     *
+     * @param reservation la réservation qui vient d'être créée
+     * @return l'évènement à publier
+     */
+    @Mapping(source = "id",                            target = "reservationId")
+    @Mapping(source = "prestataire.utilisateur.id",    target = "recipientUserId")
+    @Mapping(source = "prestataire.utilisateur.email", target = "recipientEmail")
+    @Mapping(source = "utilisateur.firstName",          target = "organizerFirstName")
+    @Mapping(source = "utilisateur.lastName",           target = "organizerLastName")
+    @Mapping(source = "date",                           target = "eventDate")
+    ReservationAddedByOrganizerEvent toReservationAddedByOrganizerEvent(Reservation reservation);
 
     /**
      * Construit l'évènement générique de changement de statut à destination du client, pour toute

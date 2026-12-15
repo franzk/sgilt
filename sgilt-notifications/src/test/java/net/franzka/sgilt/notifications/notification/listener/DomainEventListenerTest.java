@@ -1,6 +1,7 @@
 package net.franzka.sgilt.notifications.notification.listener;
 
 import net.franzka.sgilt.notifications.config.RabbitConfig;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
@@ -64,6 +65,19 @@ class DomainEventListenerTest {
             when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_ADDED_BY_SGILT_RK);
+
+            verify(notificationService).createFromEvent(event);
+        }
+
+        @Test
+        void givenReservationAddedByOrganizerRoutingKey_whenOnMessage_thenDelegatesToNotificationService() {
+            ReservationAddedByOrganizerEvent event = new ReservationAddedByOrganizerEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
+                    "Camille", "Martin", LocalDate.of(2027, 1, 3));
+            Message message = mock(Message.class);
+            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+
+            listener.onMessage(message, RabbitConfig.RESERVATION_ADDED_BY_ORGANIZER_RK);
 
             verify(notificationService).createFromEvent(event);
         }

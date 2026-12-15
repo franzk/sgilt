@@ -37,7 +37,8 @@ public class NotificationMailerService {
             Map.entry("notification.reservation.document_added", MailType.RESERVATION_DOCUMENT_ADDED_EMAIL),
             Map.entry("notification.reservation.documents_added", MailType.RESERVATION_DOCUMENTS_ADDED_EMAIL),
             Map.entry("notification.reservation.contact_reminder", MailType.RESERVATION_CONTACT_REMINDER_EMAIL),
-            Map.entry("notification.reservation.added_by_sgilt", MailType.RESERVATION_ADDED_BY_SGILT_EMAIL)
+            Map.entry("notification.reservation.added_by_sgilt", MailType.RESERVATION_ADDED_BY_SGILT_EMAIL),
+            Map.entry("notification.reservation.added_by_organizer", MailType.RESERVATION_ADDED_BY_ORGANIZER_EMAIL)
     );
 
     private final MailerClient mailerClient;

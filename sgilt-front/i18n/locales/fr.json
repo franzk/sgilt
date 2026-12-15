@@ -73,13 +73,41 @@
       "cancel": "Garder mon événement"
     },
     "types": {
-      "mariage": { "label": "Mariage", "tagline": "Le grand oui", "default-title": "Votre mariage" },
-      "anniversaire": { "label": "Anniversaire", "tagline": "Un an de plus à célébrer", "default-title": "Votre anniversaire" },
-      "soiree_privee": { "label": "Soirée privée", "tagline": "Entre amis ou en famille", "default-title": "Votre soirée privée" },
-      "fete_entreprise": { "label": "Fête d'entreprise", "tagline": "Vos équipes à l'honneur", "default-title": "Votre fête d'entreprise" },
-      "seminaire": { "label": "Séminaire", "tagline": "Une journée d'équipe", "default-title": "Votre séminaire" },
-      "evenement_public": { "label": "Événement public", "tagline": "Ouvert à tous", "default-title": "Votre événement public" },
-      "autre": { "label": "Autre", "tagline": "Dites-nous en plus", "default-title": "Votre événement" }
+      "mariage": {
+        "label": "Mariage",
+        "tagline": "Le grand oui",
+        "default-title": "Votre mariage"
+      },
+      "anniversaire": {
+        "label": "Anniversaire",
+        "tagline": "Un an de plus à célébrer",
+        "default-title": "Votre anniversaire"
+      },
+      "soiree_privee": {
+        "label": "Soirée privée",
+        "tagline": "Entre amis ou en famille",
+        "default-title": "Votre soirée privée"
+      },
+      "fete_entreprise": {
+        "label": "Fête d'entreprise",
+        "tagline": "Vos équipes à l'honneur",
+        "default-title": "Votre fête d'entreprise"
+      },
+      "seminaire": {
+        "label": "Séminaire",
+        "tagline": "Une journée d'équipe",
+        "default-title": "Votre séminaire"
+      },
+      "evenement_public": {
+        "label": "Événement public",
+        "tagline": "Ouvert à tous",
+        "default-title": "Votre événement public"
+      },
+      "autre": {
+        "label": "Autre",
+        "tagline": "Dites-nous en plus",
+        "default-title": "Votre événement"
+      }
     }
   },
   "commencer-picker": {
@@ -1204,6 +1232,10 @@
       "added_by_sgilt": {
         "title": "Une réservation confirmée vous attend",
         "body": "Sgilt a ajouté la réservation de {clientFirstName} {clientLastName} pour le {eventDate}. Déposez-y vos documents."
+      },
+      "added_by_organizer": {
+        "title": "{organizerFirstName} vous a ajouté à son événement",
+        "body": "{organizerFullName} organise son événement{eventDateLabel} avec Sgilt et vous a ajouté en tant que prestataire. Retrouvez cette réservation dans votre espace professionnel."
       },
       "status": {
         "in_discussion": {

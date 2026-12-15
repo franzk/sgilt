@@ -251,7 +251,7 @@ class ReservationServiceTest {
             when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
             Reservation reservation = reservationService.createExternal(Evenement.builder().build(), prestataire,
-                    organisateur, LocalDate.now(), "autre", ReservationStatus.CONFIRMED);
+                    organisateur, LocalDate.now(), "autre", ReservationStatus.CONFIRMED, false);
 
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
             ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
@@ -271,14 +271,26 @@ class ReservationServiceTest {
             Prestataire prestataire = Prestataire.builder().name("DJ Toto").build();
 
             reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
-                    LocalDate.now(), "autre", ReservationStatus.NEW);
+                    LocalDate.now(), "autre", ReservationStatus.NEW, false);
             reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
-                    LocalDate.now(), "autre", ReservationStatus.IN_DISCUSSION);
+                    LocalDate.now(), "autre", ReservationStatus.IN_DISCUSSION, false);
 
             ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
             verify(noteRepository, times(2)).save(noteCaptor.capture());
             assertThat(noteCaptor.getAllValues()).extracting(Note::getGeneratedKey)
                     .containsExactly("feed.system.added.nouvelle", "feed.system.added.en_discussion");
+            verify(reservationEventPublisher, never()).publishAddedByOrganizer(any());
+        }
+
+        @Test
+        void givenActivatedPrestataire_whenCreateExternal_thenNotifiesThePrestataire() {
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            Prestataire prestataire = Prestataire.builder().name("DJ Max").build();
+
+            Reservation reservation = reservationService.createExternal(Evenement.builder().build(), prestataire,
+                    Utilisateur.builder().build(), LocalDate.now(), "autre", ReservationStatus.CONFIRMED, true);
+
+            verify(reservationEventPublisher).publishAddedByOrganizer(reservation);
         }
     }
 

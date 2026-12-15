@@ -6,6 +6,7 @@ import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.event.ActorRole;
 import net.franzka.sgilt.core.reservation.event.FeedItemType;
+import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
@@ -92,6 +93,46 @@ class ReservationEventMapperTest {
 
             assertThat(event).isEqualTo(new ReservationAddedBySgiltEvent(
                     reservationId, prestataireUserId, "presta@example.com", "Julie", "Martin", date));
+        }
+    }
+
+    @Nested
+    class ToReservationAddedByOrganizerEvent {
+
+        // réservation ajoutée par l'organisateur Camille Martin, pour un événement à la date donnée
+        private Reservation reservationOn(UUID reservationId, UUID prestataireUserId, LocalDate date) {
+            Prestataire prestataire = Prestataire.builder()
+                    .utilisateur(Utilisateur.builder().id(prestataireUserId).email("presta@example.com").build())
+                    .build();
+            Utilisateur organizer = Utilisateur.builder().firstName("Camille").lastName("Martin").build();
+            return Reservation.builder()
+                    .id(reservationId)
+                    .prestataire(prestataire)
+                    .utilisateur(organizer)
+                    .date(date)
+                    .status(ReservationStatus.CONFIRMED)
+                    .build();
+        }
+
+        @Test
+        void givenReservation_whenToReservationAddedByOrganizerEvent_thenMapsAllFields() {
+            UUID reservationId = UUID.randomUUID();
+            UUID prestataireUserId = UUID.randomUUID();
+            LocalDate date = LocalDate.of(2027, 1, 3);
+
+            ReservationAddedByOrganizerEvent event =
+                    mapper.toReservationAddedByOrganizerEvent(reservationOn(reservationId, prestataireUserId, date));
+
+            assertThat(event).isEqualTo(new ReservationAddedByOrganizerEvent(
+                    reservationId, prestataireUserId, "presta@example.com", "Camille", "Martin", date));
+        }
+
+        @Test
+        void givenEventWithoutDate_whenToReservationAddedByOrganizerEvent_thenEventDateIsNull() {
+            ReservationAddedByOrganizerEvent event = mapper.toReservationAddedByOrganizerEvent(
+                    reservationOn(UUID.randomUUID(), UUID.randomUUID(), null));
+
+            assertThat(event.eventDate()).isNull();
         }
     }
 

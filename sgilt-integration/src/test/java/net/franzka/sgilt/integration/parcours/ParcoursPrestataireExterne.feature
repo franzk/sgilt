@@ -3,7 +3,8 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
   L'organisateur ajoute un prestataire avec son nom, un email facultatif, la rubrique et le statut de
   départ de la réservation. Selon l'email : sans email, un prestataire « libre » sans compte ; email
   inconnu, un prestataire externe invité (compte, lien d'activation, mail d'invitation) ; email
-  d'un prestataire activé, la réservation va directement chez lui ; pas encore activé, il reçoit
+  d'un prestataire activé, la réservation va directement chez lui (notification et mail « X vous a
+  ajouté à son événement ») ; pas encore activé, il reçoit
   un rappel d'invitation (même lien) ; clé-en-main pas encore publié, rien ; le lien des
   invitations mène à la réservation ; email d'un compte qui
   n'est pas un prestataire (client, admin, ou compte Keycloak sans pendant en base), refus (409).
@@ -353,13 +354,38 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 201
     * def thirdReservationId = response.reservationId
 
+    # Conséquence côté sgilt-notifications : il est prévenu par une notification dédiée, qui mène
+    # à la réservation
+    Given url notificationsBaseUrl
+    And path '/api/v1/notifications'
+    And header Authorization = 'Bearer ' + guestToken
+    And retry until response.items[0].messageKey == 'notification.reservation.added_by_organizer'
+    When method GET
+    Then status 200
+    And match response.items[0].href == '/pro/reservations/' + thirdReservationId
+    And match response.items[0].params.eventDateLabel == ' du 12 juin 2027'
+
+    # … et par le mail « X vous a ajouté à son événement », sans invitation ni onboarding. Le mail
+    # part de sgilt-notifications, après la réponse : la file est lue sans être vidée (requeue)
+    # jusqu'à ce qu'il y arrive, puis vidée.
+    * def addedMailOf = mails => mails.find(m => m.payload.includes(guestEmail) && m.payload.includes('"RESERVATION_ADDED_BY_ORGANIZER_EMAIL"'))
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_true', encoding: 'auto' }
+    And retry until addedMailOf(response) != null
+    When method POST
+    Then status 200
+    * def addedMail = addedMailOf(response)
+    And match addedMail.payload contains '/pro/reservations/' + thirdReservationId
+    And match addedMail.payload contains 'du 12 juin 2027'
+    * def unexpectedMail = response.find(m => m.payload.includes(guestEmail) && (m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') || m.payload.includes('PRESTATAIRE_INVITATION')))
+    And match unexpectedMail == null
+
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def unexpectedMail = response.find(m => m.payload.includes(guestEmail) && (m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') || m.payload.includes('PRESTATAIRE_INVITATION')))
-    And match unexpectedMail == null
 
     Given url baseUrl
     And path '/api/v1/pro/reservations'

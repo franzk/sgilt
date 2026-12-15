@@ -1046,6 +1046,7 @@ class PrestataireServiceTest {
             assertThat(guest.getCategoryKey()).isNull();
             assertThat(guest.getSubcatKey()).isNull();
             assertThat(designation.invitation()).isNull();
+            assertThat(designation.activated()).isFalse();
             verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
         }
 
@@ -1053,7 +1054,7 @@ class PrestataireServiceTest {
                 .flow(PrestataireFlow.CREATION_AUTONOME).utilisateur(utilisateur).build();
 
         @Test
-        void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireWithoutInvitation() {
+        void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireActivatedWithoutInvitation() {
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
             when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.empty());
 
@@ -1061,6 +1062,7 @@ class PrestataireServiceTest {
 
             assertThat(designation.prestataire()).isSameAs(pro);
             assertThat(designation.invitation()).isNull();
+            assertThat(designation.activated()).isTrue();
             verify(prestataireRepository, never()).save(any());
             verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
             verifyNoInteractions(prestataireMailerService);
@@ -1077,8 +1079,23 @@ class PrestataireServiceTest {
 
             assertThat(designation.prestataire()).isSameAs(pro);
             assertThat(designation.invitation()).isEqualTo(new PrestataireService.PendingInvitation(ACTION_URL, true));
+            assertThat(designation.activated()).isFalse();
             verify(actionLinkService, never()).createLink(any(), any());
             verifyNoInteractions(prestataireMailerService);
+        }
+
+        @Test
+        void givenEmailOfACleEnMainPrestataireNotYetPublished_whenDesignateExternalPrestataire_thenReturnsItNotActivatedWithoutInvitation() {
+            Prestataire cleEnMain = Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.WAITING_FOR_CREATION_SERVICE)
+                    .flow(PrestataireFlow.CREATION_CLE_EN_MAIN).utilisateur(utilisateur).build();
+            when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(cleEnMain));
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.empty());
+
+            PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+
+            assertThat(designation.prestataire()).isSameAs(cleEnMain);
+            assertThat(designation.invitation()).isNull();
+            assertThat(designation.activated()).isFalse();
         }
 
         @Test
@@ -1106,6 +1123,7 @@ class PrestataireServiceTest {
             assertThat(guest.getName()).isEqualTo("DJ Max");
             assertThat(guest.getUtilisateur()).isSameAs(guestUtilisateur);
             assertThat(designation.invitation()).isEqualTo(new PrestataireService.PendingInvitation(ACTION_URL, false));
+            assertThat(designation.activated()).isFalse();
             verifyNoInteractions(prestataireMailerService);
         }
     }
@@ -1125,7 +1143,7 @@ class PrestataireServiceTest {
         @Test
         void givenNoInvitation_whenSendExternalInvitation_thenSendsNothing() {
             prestataireService.sendExternalInvitation(
-                    new PrestataireService.ExternalDesignation(guest, null), organizer, eventDate, reservationId);
+                    new PrestataireService.ExternalDesignation(guest, null, false), organizer, eventDate, reservationId);
 
             verifyNoInteractions(prestataireMailerService);
         }
@@ -1136,7 +1154,7 @@ class PrestataireServiceTest {
                     .thenReturn(true);
 
             prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
-                    guest, new PrestataireService.PendingInvitation(ACTION_URL, true)), organizer, eventDate, reservationId);
+                    guest, new PrestataireService.PendingInvitation(ACTION_URL, true), false), organizer, eventDate, reservationId);
 
             verify(prestataireMailerService).sendPrestataireInvitationEmail(
                     "pro@sgilt.fr", true, "Camille", "Camille Martin", eventDate,
@@ -1149,7 +1167,7 @@ class PrestataireServiceTest {
                     .thenReturn(false);
 
             prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
-                    guest, new PrestataireService.PendingInvitation(ACTION_URL, false)), organizer, null, reservationId);
+                    guest, new PrestataireService.PendingInvitation(ACTION_URL, false), false), organizer, null, reservationId);
 
             verify(prestataireMailerService).sendPrestataireInvitationEmail(
                     "pro@sgilt.fr", false, "Camille", "Camille Martin", null,

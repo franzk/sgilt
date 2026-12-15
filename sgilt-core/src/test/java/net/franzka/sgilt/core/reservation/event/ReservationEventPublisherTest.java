@@ -5,6 +5,7 @@ import net.franzka.sgilt.core.reservation.domain.FeedCaller;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.event.mapper.ReservationEventMapper;
+import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
@@ -97,6 +98,28 @@ class ReservationEventPublisherTest {
             reservationEventPublisher.publishAddedBySgilt(reservation);
 
             verify(applicationEventPublisher).publishEvent(event);
+        }
+    }
+
+    @Nested
+    class PublishAddedByOrganizer {
+
+        @Test
+        void givenPrestataireOnSgilt_whenPublishAddedByOrganizer_thenPublishesMappedEventToPro() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.ACTIVE);
+            ReservationAddedByOrganizerEvent event = mock(ReservationAddedByOrganizerEvent.class);
+            when(reservationEventMapper.toReservationAddedByOrganizerEvent(reservation)).thenReturn(event);
+
+            reservationEventPublisher.publishAddedByOrganizer(reservation);
+
+            verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenGuestNotJoined_whenPublishAddedByOrganizer_thenPublishesNothing() {
+            reservationEventPublisher.publishAddedByOrganizer(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }
     }
 

@@ -603,7 +603,7 @@ class EvenementServiceTest {
 
         private final Prestataire guest = Prestataire.builder().id(UUID.randomUUID()).build();
         private final PrestataireService.ExternalDesignation designation = new PrestataireService.ExternalDesignation(
-                guest, new PrestataireService.PendingInvitation("https://sgilt.fr/onboarding/verify?token=abc", false));
+                guest, new PrestataireService.PendingInvitation("https://sgilt.fr/onboarding/verify?token=abc", false), false);
         private final Reservation created = Reservation.builder().id(UUID.randomUUID()).build();
 
         // L'organisateur propriétaire de l'événement.
@@ -621,7 +621,7 @@ class EvenementServiceTest {
             Utilisateur utilisateur = givenOwnerOf(event);
             when(prestataireService.designateExternalPrestataire("DJ Max", "dj@exemple.fr")).thenReturn(designation);
             when(reservationService.createExternal(
-                    event, guest, utilisateur, event.getDate(), "musique-animation", ReservationStatus.IN_DISCUSSION))
+                    event, guest, utilisateur, event.getDate(), "musique-animation", ReservationStatus.IN_DISCUSSION, false))
                     .thenReturn(created);
 
             Reservation reservation = evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
@@ -636,14 +636,29 @@ class EvenementServiceTest {
             Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(new EvenementRubrique("lieu"))));
             Utilisateur utilisateur = givenOwnerOf(event);
             when(prestataireService.designateExternalPrestataire("DJ Max", "dj@exemple.fr")).thenReturn(designation);
-            when(reservationService.createExternal(any(), any(), any(), any(), any(), any())).thenReturn(created);
+            when(reservationService.createExternal(any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(created);
 
             evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
                     "lieu", "DJ Max", "dj@exemple.fr", ExternalReservationStartStatus.NOUVELLE));
 
             InOrder inOrder = inOrder(reservationService, prestataireService);
-            inOrder.verify(reservationService).createExternal(any(), any(), any(), any(), any(), any());
+            inOrder.verify(reservationService).createExternal(any(), any(), any(), any(), any(), any(), anyBoolean());
             inOrder.verify(prestataireService).sendExternalInvitation(designation, utilisateur, event.getDate(), created.getId());
+        }
+
+        @Test
+        void givenActivatedPrestataire_whenAddExternalReservation_thenCreatesTheReservationSoThatItIsNotified() {
+            Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(new EvenementRubrique("lieu"))));
+            Utilisateur utilisateur = givenOwnerOf(event);
+            when(prestataireService.designateExternalPrestataire("DJ Max", "dj@exemple.fr"))
+                    .thenReturn(new PrestataireService.ExternalDesignation(guest, null, true));
+            when(reservationService.createExternal(any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(created);
+
+            evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
+                    "lieu", "DJ Max", "dj@exemple.fr", ExternalReservationStartStatus.CONFIRMEE));
+
+            verify(reservationService).createExternal(
+                    event, guest, utilisateur, event.getDate(), "lieu", ReservationStatus.CONFIRMED, true);
         }
 
         @Test
@@ -652,9 +667,9 @@ class EvenementServiceTest {
             Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(lieu)));
             Utilisateur utilisateur = givenOwnerOf(event);
             when(prestataireService.designateExternalPrestataire("Tonton Jo", null))
-                    .thenReturn(new PrestataireService.ExternalDesignation(guest, null));
+                    .thenReturn(new PrestataireService.ExternalDesignation(guest, null, false));
             when(templateService.insertionPosition("mariage", List.of("lieu"), TemplateService.RUBRIQUE_AUTRE)).thenReturn(1);
-            when(reservationService.createExternal(any(), any(), any(), any(), any(), any())).thenReturn(created);
+            when(reservationService.createExternal(any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(created);
 
             evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
                     TemplateService.RUBRIQUE_AUTRE, "Tonton Jo", " ", ExternalReservationStartStatus.CONFIRMEE));
@@ -662,7 +677,7 @@ class EvenementServiceTest {
             assertThat(event.getRubriques()).containsExactly(lieu, new EvenementRubrique(TemplateService.RUBRIQUE_AUTRE));
             verify(evenementRepository).save(event);
             verify(reservationService).createExternal(
-                    event, guest, utilisateur, event.getDate(), TemplateService.RUBRIQUE_AUTRE, ReservationStatus.CONFIRMED);
+                    event, guest, utilisateur, event.getDate(), TemplateService.RUBRIQUE_AUTRE, ReservationStatus.CONFIRMED, false);
         }
 
         @Test
@@ -674,7 +689,7 @@ class EvenementServiceTest {
                     "traiteur", "Traiteur Dupont", null, ExternalReservationStartStatus.NOUVELLE)))
                     .isInstanceOf(RubriqueNotInEventException.class);
             verify(prestataireService, never()).designateExternalPrestataire(any(), any());
-            verify(reservationService, never()).createExternal(any(), any(), any(), any(), any(), any());
+            verify(reservationService, never()).createExternal(any(), any(), any(), any(), any(), any(), anyBoolean());
         }
 
         @Test
@@ -687,7 +702,7 @@ class EvenementServiceTest {
             assertThatThrownBy(() -> evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
                     TemplateService.RUBRIQUE_AUTRE, "Tonton Jo", null, ExternalReservationStartStatus.NOUVELLE)))
                     .isInstanceOf(EvenementNotAllowedException.class);
-            verify(reservationService, never()).createExternal(any(), any(), any(), any(), any(), any());
+            verify(reservationService, never()).createExternal(any(), any(), any(), any(), any(), any(), anyBoolean());
         }
     }
 

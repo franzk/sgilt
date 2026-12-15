@@ -47,6 +47,16 @@ public class ReservationEventPublisher {
     }
 
     /**
+     * Publie l'évènement « réservation ajoutée par l'organisateur » à destination du prestataire.
+     *
+     * @param reservation la réservation qui vient d'être créée par l'organisateur, chez un
+     *                    prestataire déjà activé sur Sgilt
+     */
+    public void publishAddedByOrganizer(Reservation reservation) {
+        publishToPro(reservation, () -> reservationEventMapper.toReservationAddedByOrganizerEvent(reservation));
+    }
+
+    /**
      * Publie le changement de statut, à l'initiative du client, à destination du prestataire.
      *
      * @param reservation la réservation dont le statut vient de changer (nouveau statut déjà affecté)

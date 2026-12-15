@@ -225,7 +225,7 @@ public class EvenementService {
                 request.prestataireName().trim(), request.normalizedPrestataireEmail());
         addRubrique(event, rubriqueKey);
         Reservation reservation = reservationService.createExternal(event, designation.prestataire(), utilisateur,
-                event.getDate(), rubriqueKey, request.status().getReservationStatus());
+                event.getDate(), rubriqueKey, request.status().getReservationStatus(), designation.activated());
         // une fois la réservation créée : le lien de l'invitation y mène
         prestataireService.sendExternalInvitation(designation, utilisateur, event.getDate(), reservation.getId());
         return reservation;

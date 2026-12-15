@@ -2,6 +2,7 @@ package net.franzka.sgilt.notifications.notification.mapper;
 
 import net.franzka.sgilt.notifications.notification.domain.Notification;
 import net.franzka.sgilt.notifications.notification.domain.NotificationType;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
@@ -32,6 +33,7 @@ public class NotificationEventMapper {
     private static final String MESSAGE_KEY_DOCUMENTS_ADDED = "notification.reservation.documents_added";
     private static final String MESSAGE_KEY_CONTACT_REMINDER = "notification.reservation.contact_reminder";
     private static final String MESSAGE_KEY_ADDED_BY_SGILT = "notification.reservation.added_by_sgilt";
+    private static final String MESSAGE_KEY_ADDED_BY_ORGANIZER = "notification.reservation.added_by_organizer";
 
     // Date de prestation telle qu'affichée au prestataire, in-app comme dans le mail (« 12 juin 2027 »).
     private static final DateTimeFormatter EVENT_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
@@ -156,6 +158,31 @@ public class NotificationEventMapper {
                         "clientFirstName", event.clientFirstName(),
                         "clientLastName", event.clientLastName(),
                         "eventDate", event.eventDate().format(EVENT_DATE_FORMATTER)))
+                .href("/pro/reservations/" + event.reservationId())
+                .read(false)
+                .build();
+    }
+
+    /**
+     * Construit la notification « réservation ajoutée par l'organisateur » pour le prestataire : une
+     * réservation qu'un organisateur a créée pour lui, prestataire déjà activé sur Sgilt. Toujours
+     * destinée au prestataire — lien vers sa fiche de réservation. {@code eventDateLabel} porte son
+     * espace initial (« du 3 janvier 2027 »), vide si la date de l'événement n'est pas fixée, pour
+     * s'accoler au texte (« son événement{eventDateLabel}. »).
+     *
+     * @param event les faits bruts de la réservation ajoutée
+     * @return la notification à persister
+     */
+    public Notification toNotification(ReservationAddedByOrganizerEvent event) {
+        return Notification.builder()
+                .recipientEmail(event.recipientEmail())
+                .recipientUserId(event.recipientUserId())
+                .type(NotificationType.STATE_CHANGE)
+                .messageKey(MESSAGE_KEY_ADDED_BY_ORGANIZER)
+                .params(Map.of(
+                        "organizerFirstName", event.organizerFirstName(),
+                        "organizerFullName", (event.organizerFirstName() + " " + event.organizerLastName()).trim(),
+                        "eventDateLabel", event.eventDate() == null ? "" : " du " + event.eventDate().format(EVENT_DATE_FORMATTER)))
                 .href("/pro/reservations/" + event.reservationId())
                 .read(false)
                 .build();

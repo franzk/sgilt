@@ -416,8 +416,11 @@ public class PrestataireService {
      * @param prestataire le prestataire de la réservation
      * @param invitation  l'invitation à envoyer, ou {@code null} s'il n'y en a pas (pas d'email,
      *                    prestataire déjà activé, clé-en-main pas encore publié)
+     * @param activated   {@code true} si le prestataire a déjà activé son compte Sgilt : il est
+     *                    notifié de l'ajout (ni invité, ni clé-en-main pas encore publié)
      */
-    public record ExternalDesignation(Prestataire prestataire, @Nullable PendingInvitation invitation) {}
+    public record ExternalDesignation(Prestataire prestataire, @Nullable PendingInvitation invitation,
+                                      boolean activated) {}
 
     /**
      * Invitation d'un prestataire externe, prête à partir.
@@ -449,7 +452,7 @@ public class PrestataireService {
      */
     public ExternalDesignation designateExternalPrestataire(String name, @Nullable String email) {
         if (email == null) {
-            return new ExternalDesignation(createGuest(name, null), null);
+            return new ExternalDesignation(createGuest(name, null), null, false);
         }
         Optional<Prestataire> pro = prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(email);
         if (pro.isPresent()) {
@@ -459,13 +462,15 @@ public class PrestataireService {
                     .findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, email)
                     .map(token -> new PendingInvitation(actionLinkService.rebuildLink(token), true))
                     .orElse(null);
-            return new ExternalDesignation(pro.get(), reminder);
+            boolean activated = reminder == null
+                    && pro.get().getStatus() != PrestataireStatus.WAITING_FOR_CREATION_SERVICE;
+            return new ExternalDesignation(pro.get(), reminder, activated);
         }
         ensureNotANonProAccount(email);
         // le compte Keycloak vient d'être créé par l'appelant ; prénom et nom viendront à l'activation
         Utilisateur utilisateur = utilisateurService.createUtilisateur("", "", email, null);
         String activationUrl = actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", email));
-        return new ExternalDesignation(createGuest(name, utilisateur), new PendingInvitation(activationUrl, false));
+        return new ExternalDesignation(createGuest(name, utilisateur), new PendingInvitation(activationUrl, false), false);
     }
 
     /**
