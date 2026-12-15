@@ -156,22 +156,22 @@
   <!-- ── Contact déclaré : « le prestataire m'a contacté·e » (« a été contacté » s'il est externe) / « j'ai contacté le client » ── -->
   <SgiltConfirmDialog
     v-model:open="contactedOpen"
-    :title="t(`${contactedPrefix}.mark-contacted-dialog.title`)"
-    :message="t(`${contactedPrefix}.mark-contacted-dialog.body`)"
-    :confirm-label="t(`${contactedPrefix}.mark-contacted-dialog.confirm`)"
-    :cancel-label="t(`${contactedPrefix}.mark-contacted-dialog.cancel`)"
+    :title="t(`${statusStepPrefix}.mark-contacted-dialog.title`)"
+    :message="t(`${statusStepPrefix}.mark-contacted-dialog.body`)"
+    :confirm-label="t(`${statusStepPrefix}.mark-contacted-dialog.confirm`)"
+    :cancel-label="t(`${statusStepPrefix}.mark-contacted-dialog.cancel`)"
     :confirm-loading="roleData?.declaringContacted.value"
     max-width="400px"
     @confirm="onDeclareContacted"
   />
 
-  <!-- ── Confirmation déclarée, par le client ou par le prestataire ─────────────── -->
+  <!-- ── Confirmation déclarée, par le client (textes neutres s'il est externe) ou par le prestataire ── -->
   <SgiltConfirmDialog
     v-model:open="confirmDialogOpen"
-    :title="t(`${dialogPrefix}.confirm-dialog.title`)"
-    :message="t(`${dialogPrefix}.confirm-dialog.body`)"
-    :confirm-label="t(`${dialogPrefix}.confirm-dialog.confirm`)"
-    :cancel-label="t(`${dialogPrefix}.confirm-dialog.cancel`)"
+    :title="t(`${statusStepPrefix}.confirm-dialog.title`)"
+    :message="t(`${statusStepPrefix}.confirm-dialog.body`)"
+    :confirm-label="t(`${statusStepPrefix}.confirm-dialog.confirm`)"
+    :cancel-label="t(`${statusStepPrefix}.confirm-dialog.cancel`)"
     :confirm-loading="roleData?.confirming.value"
     max-width="400px"
     @confirm="onConfirm"
@@ -416,9 +416,9 @@ const exitDialogOpen = ref(false)
 
 // Textes des boutons et fenêtres de l'étape suivante, propres à chaque rôle.
 const dialogPrefix = isClient ? 'reservation' : 'pro.reservation-detail'
-// Prise de contact avec un prestataire externe : c'est l'organisateur qui l'a contacté, pas
-// l'inverse — textes neutres à part.
-const contactedPrefix = computed(() =>
+// Étapes avec un prestataire externe (prise de contact, confirmation) : c'est l'organisateur qui
+// les déclare seul (il a contacté le prestataire, il a conclu la réservation) — textes neutres à part.
+const statusStepPrefix = computed(() =>
   withoutPublicPage.value ? 'reservation.external' : dialogPrefix,
 )
 
@@ -429,7 +429,7 @@ const statusActions = computed<StatusAction[]>(() => {
       ? [
           {
             key: 'contacted',
-            label: t(`${contactedPrefix.value}.mark-contacted-btn`),
+            label: t(`${statusStepPrefix.value}.mark-contacted-btn`),
             icon: UserVoiceIcon,
             kind: 'main' as const,
           },
@@ -439,7 +439,7 @@ const statusActions = computed<StatusAction[]>(() => {
       ? [
           {
             key: 'confirm',
-            label: t(`${dialogPrefix}.confirm-btn`),
+            label: t(`${statusStepPrefix.value}.confirm-btn`),
             icon: ShakeHandsIcon,
             kind: 'main' as const,
           },

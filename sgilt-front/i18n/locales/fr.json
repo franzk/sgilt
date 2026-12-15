@@ -1126,7 +1126,14 @@
         "confirm": "Oui, c'est fait",
         "cancel": "Pas encore"
       },
-      "mark-contacted-btn": "Le prestataire a été contacté"
+      "mark-contacted-btn": "Le prestataire a été contacté",
+      "confirm-dialog": {
+        "title": "Marquer comme confirmée",
+        "body": "Confirmez-vous que la réservation avec ce prestataire est conclue ?",
+        "confirm": "Oui, c'est confirmé",
+        "cancel": "Pas encore"
+      },
+      "confirm-btn": "La réservation est confirmée"
     },
     "status-step-error": {
       "ALREADY_ADVANCED": {
