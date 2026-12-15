@@ -2,9 +2,10 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
 
   L'organisateur ajoute un prestataire avec son nom, un email facultatif, la rubrique et le statut de
   départ de la réservation. Selon l'email : sans email, un prestataire « libre » sans compte ; email
-  inconnu, un prestataire externe dont l'onboarding démarre (compte, lien d'activation, mail) ;
-  email d'un prestataire activé, la réservation va directement chez lui ; pas encore activé, son
-  onboarding est relancé (même lien) ; clé-en-main pas encore publié, rien ; email d'un compte qui
+  inconnu, un prestataire externe invité (compte, lien d'activation, mail d'invitation) ; email
+  d'un prestataire activé, la réservation va directement chez lui ; pas encore activé, il reçoit
+  un rappel d'invitation (même lien) ; clé-en-main pas encore publié, rien ; le lien des
+  invitations mène à la réservation ; email d'un compte qui
   n'est pas un prestataire (client, admin, ou compte Keycloak sans pendant en base), refus (409).
   On vérifie à chaque fois les vraies conséquences : réservation rangée, mails, liens d'activation,
   accès du prestataire une fois activé.
@@ -227,14 +228,19 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 201
     * def firstReservationId = response.reservationId
 
-    # Conséquence : le mail d'onboarding part vers le prestataire
+    # Conséquence : l'invitation part vers le prestataire, datée, son lien mène à la réservation
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def onboardingMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
-    And match onboardingMail != null
+    * def guestMails = karate.filter(response, m => m.payload.includes(guestEmail))
+    * def invitationMail = guestMails.find(m => m.payload.includes('"PRESTATAIRE_INVITATION_EMAIL"'))
+    And match invitationMail != null
+    And match invitationMail.payload contains '&reservation=' + firstReservationId
+    And match invitationMail.payload contains 'du 12 juin 2027'
+    * def onboardingMail = guestMails.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL'))
+    And match onboardingMail == null
 
     # Conséquence : un lien d'activation est en attente pour lui
     Given url baseUrl
@@ -251,8 +257,10 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method GET
     Then status 200
     And match response contains { prestataireName: 'Mathis Traiteur', status: 'en_discussion' }
+    # Pas de fiche publique : son slug technique n'est pas exposé
+    And match response.prestataireSlug == null
 
-    # ── 2. Un 2e organisateur ajoute le même prestataire : même prestataire, onboarding relancé ───
+    # ── 2. Un 2e organisateur ajoute le même prestataire : même prestataire, rappel d'invitation ──
     Given path '/api/v1/user/events'
     And header Authorization = 'Bearer ' + tokenUser2
     And request { eventType: 'anniversaire', date: '2027-09-20', ville: 'Nantes', nbInvites: '30' }
@@ -267,14 +275,19 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 201
     * def secondReservationId = response.reservationId
 
-    # Conséquence : le mail d'onboarding est relancé…
+    # Conséquence : il reçoit un rappel d'invitation, dont le lien mène à cette nouvelle réservation…
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def relaunchMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
-    And match relaunchMail != null
+    * def guestMails = karate.filter(response, m => m.payload.includes(guestEmail))
+    * def reminderMail = guestMails.find(m => m.payload.includes('"PRESTATAIRE_INVITATION_REMINDER_EMAIL"'))
+    And match reminderMail != null
+    And match reminderMail.payload contains '&reservation=' + secondReservationId
+    And match reminderMail.payload contains 'du 20 septembre 2027'
+    * def onboardingMail = guestMails.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL'))
+    And match onboardingMail == null
 
     # … avec le même lien : toujours un seul lien d'activation en attente
     Given url baseUrl
@@ -325,7 +338,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method GET
     Then status 404
 
-    # ── 4. Une fois activé, un nouvel ajout lui arrive directement, sans mail d'onboarding ───────
+    # ── 4. Une fois activé, un nouvel ajout lui arrive directement, sans invitation ───────────────
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
@@ -345,7 +358,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def unexpectedMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(guestEmail))
+    * def unexpectedMail = response.find(m => m.payload.includes(guestEmail) && (m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') || m.payload.includes('PRESTATAIRE_INVITATION')))
     And match unexpectedMail == null
 
     Given url baseUrl
@@ -355,7 +368,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     And match response[*].id contains thirdReservationId
 
-  Scenario: Prestataire provisionné mais pas encore activé — réservation rattachée et onboarding relancé
+  Scenario: Prestataire provisionné mais pas encore activé — réservation rattachée et rappel d'invitation
 
     * def proEmail = 'lea.nonactivee@sgilt.test'
 
@@ -387,14 +400,18 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 201
     * def reservationId = response.reservationId
 
-    # Conséquence : son onboarding est relancé…
+    # Conséquence : il reçoit un rappel d'invitation, dont le lien mène à la réservation…
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def relaunchMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(proEmail))
-    And match relaunchMail != null
+    * def proMails = karate.filter(response, m => m.payload.includes(proEmail))
+    * def reminderMail = proMails.find(m => m.payload.includes('"PRESTATAIRE_INVITATION_REMINDER_EMAIL"'))
+    And match reminderMail != null
+    And match reminderMail.payload contains '&reservation=' + reservationId
+    * def onboardingMail = proMails.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL'))
+    And match onboardingMail == null
 
     # … avec le même lien
     Given url baseUrl
@@ -432,7 +449,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     And match response[*].id contains reservationId
 
-  Scenario: Prestataire activé — la réservation lui arrive directement, sans mail d'onboarding
+  Scenario: Prestataire activé — la réservation lui arrive directement, sans invitation
 
     * def proEmail = 'remi.active@sgilt.test'
 
@@ -477,13 +494,13 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 201
     * def reservationId = response.reservationId
 
-    # Conséquence : aucun mail d'onboarding
+    # Conséquence : ni mail d'onboarding ni invitation
     Given url mailSendQueueUrl
     And header Authorization = mailQueueAuth
     And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
     When method POST
     Then status 200
-    * def unexpectedMail = response.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') && m.payload.includes(proEmail))
+    * def unexpectedMail = response.find(m => m.payload.includes(proEmail) && (m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL') || m.payload.includes('PRESTATAIRE_INVITATION')))
     And match unexpectedMail == null
 
     # Conséquence : la réservation est chez lui, il la voit dans son espace

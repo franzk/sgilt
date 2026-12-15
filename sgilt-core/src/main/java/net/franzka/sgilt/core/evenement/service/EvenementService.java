@@ -200,7 +200,8 @@ public class EvenementService {
      * réservation naît au statut qu'il a choisi, rangée dans la rubrique choisie (une de
      * l'événement, ou « autre », ajoutée en dernier si besoin). Le prestataire est désigné par son
      * email (voir {@link PrestataireService#designateExternalPrestataire}) : pour un email inconnu,
-     * le compte Keycloak a été créé par l'appelant.
+     * le compte Keycloak a été créé par l'appelant. S'il n'a pas encore activé de compte, il reçoit
+     * une invitation dont le lien mène à la réservation.
      *
      * @param eventId     l'identifiant de l'événement
      * @param utilisateur l'organisateur connecté
@@ -220,11 +221,14 @@ public class EvenementService {
             throw new RubriqueNotInEventException(rubriqueKey);
         }
 
-        Prestataire prestataire = prestataireService.designateExternalPrestataire(
+        PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire(
                 request.prestataireName().trim(), request.normalizedPrestataireEmail());
         addRubrique(event, rubriqueKey);
-        return reservationService.createExternal(
-                event, prestataire, utilisateur, event.getDate(), rubriqueKey, request.status().getReservationStatus());
+        Reservation reservation = reservationService.createExternal(event, designation.prestataire(), utilisateur,
+                event.getDate(), rubriqueKey, request.status().getReservationStatus());
+        // une fois la réservation créée : le lien de l'invitation y mène
+        prestataireService.sendExternalInvitation(designation, utilisateur, event.getDate(), reservation.getId());
+        return reservation;
     }
 
     // Ajoute à l'événement la rubrique où entre une réservation, si elle n'y est pas encore, à la

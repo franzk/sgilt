@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.prestataire.mailer;
 
+import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.mailer.MailRequest;
 import net.franzka.sgilt.core.mailer.MailType;
@@ -8,17 +9,22 @@ import org.springframework.amqp.AmqpException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Service d'envoi d'emails liés au cycle de vie d'un prestataire et de sa fiche
- * (onboarding, publication).
+ * (onboarding, publication, invitation par un organisateur).
  * Délègue l'envoi effectif à {@link MailerClient}, qui compose le HTML
  * à partir du {@link MailType} et des variables fournies.
  */
 @Service
 @Slf4j
 public class PrestataireMailerService {
+
+    private static final DateTimeFormatter EVENT_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
 
     private final MailerClient mailerClient;
     private final String frontendUrl;
@@ -106,6 +112,40 @@ public class PrestataireMailerService {
             return true;
         } catch (AmqpException e) {
             log.error("Échec de l'envoi du mail de bienvenue clé-en-main pour {} — actionUrl={}", prestataireEmail, actionUrl, e);
+            return false;
+        }
+    }
+
+    /**
+     * Envoie l'invitation d'un prestataire qu'un organisateur vient d'ajouter à son événement :
+     * première invitation, ou rappel s'il a déjà été invité sans activer son compte. Le lien
+     * d'activation mène à la réservation. Ne relance pas l'exception en cas d'échec — l'appelant
+     * décide de la suite.
+     *
+     * @param prestataireEmail   l'adresse email du prestataire destinataire
+     * @param reminder           {@code true} s'il a déjà été invité (lien d'activation en attente)
+     * @param organizerFirstName le prénom de l'organisateur
+     * @param organizerFullName  le prénom et le nom de l'organisateur
+     * @param eventDate          la date de l'événement, ou {@code null} si elle n'est pas fixée
+     * @param actionUrl          l'URL d'activation, qui mène à la réservation
+     * @return {@code true} si l'envoi a réussi, {@code false} si l'appel au mailer a échoué
+     */
+    public boolean sendPrestataireInvitationEmail(String prestataireEmail, boolean reminder, String organizerFirstName,
+                                                  String organizerFullName, @Nullable LocalDate eventDate, String actionUrl) {
+        try {
+            log.info("sendPrestataireInvitationEmail (reminder={}) → {}", reminder, prestataireEmail);
+            mailerClient.sendMail(new MailRequest(
+                    prestataireEmail,
+                    reminder ? MailType.PRESTATAIRE_INVITATION_REMINDER_EMAIL : MailType.PRESTATAIRE_INVITATION_EMAIL,
+                    Map.of("organizerFirstName", organizerFirstName,
+                            "organizerFullName", organizerFullName,
+                            // « … à son événement du 3 janvier 2027 sur Sgilt », ou sans date
+                            "eventDateLabel", eventDate == null ? "" : " du " + eventDate.format(EVENT_DATE_FORMATTER),
+                            "actionUrl", actionUrl),
+                    null));
+            return true;
+        } catch (AmqpException e) {
+            log.error("Échec de l'envoi de l'invitation pour {} — actionUrl={}", prestataireEmail, actionUrl, e);
             return false;
         }
     }

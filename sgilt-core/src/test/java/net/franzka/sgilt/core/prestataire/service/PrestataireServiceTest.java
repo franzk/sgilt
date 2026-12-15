@@ -1,6 +1,7 @@
 package net.franzka.sgilt.core.prestataire.service;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
@@ -52,10 +53,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -1029,11 +1032,12 @@ class PrestataireServiceTest {
         }
 
         @Test
-        void givenNoEmail_whenDesignateExternalPrestataire_thenCreatesAGuestWithoutUtilisateur() {
+        void givenNoEmail_whenDesignateExternalPrestataire_thenCreatesAGuestWithoutUtilisateurNorInvitation() {
             givenSaveReturnsItsArgument();
 
-            Prestataire guest = prestataireService.designateExternalPrestataire("DJ beau-frère", null);
+            PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ beau-frère", null);
 
+            Prestataire guest = designation.prestataire();
             assertThat(guest.getStatus()).isEqualTo(PrestataireStatus.GUEST);
             assertThat(guest.getFlow()).isEqualTo(PrestataireFlow.AJOUT_ORGANISATEUR);
             assertThat(guest.getName()).isEqualTo("DJ beau-frère");
@@ -1041,6 +1045,7 @@ class PrestataireServiceTest {
             assertThat(guest.getSlug()).startsWith("guest-");
             assertThat(guest.getCategoryKey()).isNull();
             assertThat(guest.getSubcatKey()).isNull();
+            assertThat(designation.invitation()).isNull();
             verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
         }
 
@@ -1048,33 +1053,32 @@ class PrestataireServiceTest {
                 .flow(PrestataireFlow.CREATION_AUTONOME).utilisateur(utilisateur).build();
 
         @Test
-        void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireWithoutAnyMail() {
+        void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireWithoutInvitation() {
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
-            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail()))
-                    .thenReturn(Optional.empty());
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.empty());
 
-            Prestataire designated = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+            PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
 
-            assertThat(designated).isSameAs(pro);
+            assertThat(designation.prestataire()).isSameAs(pro);
+            assertThat(designation.invitation()).isNull();
             verify(prestataireRepository, never()).save(any());
             verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
-            verify(prestataireMailerService, never()).sendPrestataireOnboardingEmail(any(), any(), any());
+            verifyNoInteractions(prestataireMailerService);
         }
 
         @Test
-        void givenEmailOfANonActivatedPrestataire_whenDesignateExternalPrestataire_thenRelaunchesItsOnboardingWithTheSameLink() {
+        void givenEmailOfANonActivatedPrestataire_whenDesignateExternalPrestataire_thenPreparesAReminderWithTheSameLinkRenewed() {
             ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
-            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, utilisateur.getEmail()))
-                    .thenReturn(Optional.of(token));
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.of(token));
             when(actionLinkService.rebuildLink(token)).thenReturn(ACTION_URL);
-            when(prestataireMailerService.sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL)).thenReturn(true);
 
-            Prestataire designated = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+            PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
 
-            assertThat(designated).isSameAs(pro);
-            verify(prestataireMailerService).sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL);
+            assertThat(designation.prestataire()).isSameAs(pro);
+            assertThat(designation.invitation()).isEqualTo(new PrestataireService.PendingInvitation(ACTION_URL, true));
             verify(actionLinkService, never()).createLink(any(), any());
+            verifyNoInteractions(prestataireMailerService);
         }
 
         @Test
@@ -1088,19 +1092,68 @@ class PrestataireServiceTest {
         }
 
         @Test
-        void givenUnknownEmail_whenDesignateExternalPrestataire_thenCreatesTheUtilisateurAndAGuestOfHis() {
+        void givenUnknownEmail_whenDesignateExternalPrestataire_thenCreatesAGuestAndPreparesAFirstInvitation() {
             Utilisateur guestUtilisateur = Utilisateur.builder().id(UUID.randomUUID()).email(EMAIL).build();
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
             when(utilisateurService.createUtilisateur("", "", EMAIL, null)).thenReturn(guestUtilisateur);
             givenSaveReturnsItsArgument();
             when(actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", EMAIL))).thenReturn(ACTION_URL);
 
-            Prestataire guest = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
+            PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
 
+            Prestataire guest = designation.prestataire();
             assertThat(guest.getStatus()).isEqualTo(PrestataireStatus.GUEST);
             assertThat(guest.getName()).isEqualTo("DJ Max");
             assertThat(guest.getUtilisateur()).isSameAs(guestUtilisateur);
-            verify(prestataireMailerService).sendPrestataireOnboardingEmail(EMAIL, "DJ Max", ACTION_URL);
+            assertThat(designation.invitation()).isEqualTo(new PrestataireService.PendingInvitation(ACTION_URL, false));
+            verifyNoInteractions(prestataireMailerService);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // sendExternalInvitation
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class SendExternalInvitation {
+
+        private final UUID reservationId = UUID.randomUUID();
+        private final Utilisateur organizer = Utilisateur.builder().firstName("Camille").lastName("Martin").build();
+        private final Prestataire guest = Prestataire.builder().id(UUID.randomUUID()).utilisateur(utilisateur).build();
+        private final LocalDate eventDate = LocalDate.of(2027, 1, 3);
+
+        @Test
+        void givenNoInvitation_whenSendExternalInvitation_thenSendsNothing() {
+            prestataireService.sendExternalInvitation(
+                    new PrestataireService.ExternalDesignation(guest, null), organizer, eventDate, reservationId);
+
+            verifyNoInteractions(prestataireMailerService);
+        }
+
+        @Test
+        void givenInvitation_whenSendExternalInvitation_thenSendsItWithALinkToTheReservation() {
+            when(prestataireMailerService.sendPrestataireInvitationEmail(any(), anyBoolean(), any(), any(), any(), any()))
+                    .thenReturn(true);
+
+            prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
+                    guest, new PrestataireService.PendingInvitation(ACTION_URL, true)), organizer, eventDate, reservationId);
+
+            verify(prestataireMailerService).sendPrestataireInvitationEmail(
+                    "pro@sgilt.fr", true, "Camille", "Camille Martin", eventDate,
+                    ACTION_URL + "&reservation=" + reservationId);
+        }
+
+        @Test
+        void givenUndeliveredInvitation_whenSendExternalInvitation_thenDoesNotThrow() {
+            when(prestataireMailerService.sendPrestataireInvitationEmail(any(), anyBoolean(), any(), any(), any(), any()))
+                    .thenReturn(false);
+
+            prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
+                    guest, new PrestataireService.PendingInvitation(ACTION_URL, false)), organizer, null, reservationId);
+
+            verify(prestataireMailerService).sendPrestataireInvitationEmail(
+                    "pro@sgilt.fr", false, "Camille", "Camille Martin", null,
+                    ACTION_URL + "&reservation=" + reservationId);
         }
     }
 }

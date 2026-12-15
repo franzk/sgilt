@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.prestataire.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.Nullable;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -243,17 +245,6 @@ public class PrestataireService {
                 ActionType.PRESTATAIRE_ONBOARDING, prestataire.getUtilisateur().getEmail()));
     }
 
-    // Relance l'onboarding si un lien d'activation est en attente (prestataire pas encore activé) ;
-    // rien sinon (déjà activé, ou clé-en-main pas encore publié : son lien naîtra à la publication).
-    private void relaunchOnboardingIfPending(Prestataire prestataire) {
-        actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, prestataire.getUtilisateur().getEmail())
-                .ifPresent(token -> {
-                    if (!relaunchOnboarding(prestataire, token)) {
-                        log.warn("Relance de l'onboarding non délivrée pour le prestataire {}", prestataire.getId());
-                    }
-                });
-    }
-
     private boolean relaunchOnboarding(Prestataire prestataire, ActionToken token) {
         return resendOnboardingEmail(prestataire, actionLinkService.rebuildLink(token));
     }
@@ -419,43 +410,87 @@ public class PrestataireService {
     }
 
     /**
+     * Prestataire désigné pour une réservation ajoutée par un organisateur, et l'invitation à lui
+     * envoyer une fois la réservation créée (voir {@link #sendExternalInvitation}).
+     *
+     * @param prestataire le prestataire de la réservation
+     * @param invitation  l'invitation à envoyer, ou {@code null} s'il n'y en a pas (pas d'email,
+     *                    prestataire déjà activé, clé-en-main pas encore publié)
+     */
+    public record ExternalDesignation(Prestataire prestataire, @Nullable PendingInvitation invitation) {}
+
+    /**
+     * Invitation d'un prestataire externe, prête à partir.
+     *
+     * @param activationUrl le lien d'activation de son compte
+     * @param reminder      {@code true} s'il avait déjà été invité (lien en attente, renouvelé)
+     */
+    public record PendingInvitation(String activationUrl, boolean reminder) {}
+
+    /**
      * Désigne le prestataire d'une réservation ajoutée par un organisateur pour un prestataire
-     * trouvé hors Sgilt, d'après l'email saisi :
+     * trouvé hors Sgilt, d'après l'email saisi, et prépare son invitation (envoyée une fois la
+     * réservation créée, pour que le lien y mène) :
      * <ul>
      *   <li>sans email : un nouveau prestataire externe libre, sans utilisateur (chaque
-     *       organisateur a le sien) ;</li>
-     *   <li>email d'un prestataire : ce prestataire ; s'il n'a pas encore activé son compte, son
-     *       onboarding est relancé ;</li>
+     *       organisateur a le sien) ; pas d'invitation ;</li>
+     *   <li>email d'un prestataire : ce prestataire ; s'il n'a pas encore activé son compte (lien
+     *       d'activation en attente), ce lien, renouvelé, pour un rappel d'invitation ;</li>
      *   <li>sinon : un nouveau prestataire externe avec son utilisateur, dont le compte Keycloak a
-     *       été créé par l'appelant (voir {@link #requiresExternalOnboarding}), et son onboarding
-     *       démarre.</li>
+     *       été créé par l'appelant (voir {@link #requiresExternalOnboarding}), et son lien
+     *       d'activation, pour une première invitation.</li>
      * </ul>
-     * Un mail d'onboarding non délivré n'empêche pas l'ajout (la réservation est utile à
-     * l'organisateur dès la saisie) : il est seulement journalisé.
      *
      * @param name  le nom saisi par l'organisateur (nom d'un nouveau prestataire externe)
      * @param email l'email saisi, normalisé (minuscules, sans espaces), ou {@code null}
-     * @return le prestataire de la réservation
+     * @return le prestataire de la réservation et son invitation éventuelle
      * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
      *         prestataire (client, admin)
      */
-    public Prestataire designateExternalPrestataire(String name, String email) {
+    public ExternalDesignation designateExternalPrestataire(String name, @Nullable String email) {
         if (email == null) {
-            return createGuest(name, null);
+            return new ExternalDesignation(createGuest(name, null), null);
         }
         Optional<Prestataire> pro = prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(email);
         if (pro.isPresent()) {
-            relaunchOnboardingIfPending(pro.get());
-            return pro.get();
+            // lien en attente : pas encore activé ; aucun : déjà activé, ou clé-en-main pas encore
+            // publié (son lien naîtra à la publication)
+            PendingInvitation reminder = actionTokenService
+                    .findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, email)
+                    .map(token -> new PendingInvitation(actionLinkService.rebuildLink(token), true))
+                    .orElse(null);
+            return new ExternalDesignation(pro.get(), reminder);
         }
         ensureNotANonProAccount(email);
         // le compte Keycloak vient d'être créé par l'appelant ; prénom et nom viendront à l'activation
         Utilisateur utilisateur = utilisateurService.createUtilisateur("", "", email, null);
-        Prestataire guest = createGuest(name, utilisateur);
-        if (!startOnboarding(email, name)) {
-            log.warn("Mail d'onboarding non délivré pour le prestataire externe {}", guest.getId());
+        String activationUrl = actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", email));
+        return new ExternalDesignation(createGuest(name, utilisateur), new PendingInvitation(activationUrl, false));
+    }
+
+    /**
+     * Envoie au prestataire d'une réservation externe l'invitation préparée par
+     * {@link #designateExternalPrestataire}, s'il y en a une : son lien d'activation mène à la
+     * réservation. Un mail non délivré n'empêche pas l'ajout (la réservation est utile à
+     * l'organisateur dès la saisie) : il est seulement journalisé.
+     *
+     * @param designation   le prestataire désigné et son invitation éventuelle
+     * @param organizer     l'organisateur qui l'a ajouté
+     * @param eventDate     la date de l'événement, ou {@code null} si elle n'est pas fixée
+     * @param reservationId la réservation créée, où mène le lien
+     */
+    public void sendExternalInvitation(ExternalDesignation designation, Utilisateur organizer,
+                                       @Nullable LocalDate eventDate, UUID reservationId) {
+        PendingInvitation invitation = designation.invitation();
+        if (invitation == null) return;
+        Prestataire prestataire = designation.prestataire();
+        String fullName = (organizer.getFirstName() + " " + organizer.getLastName()).trim();
+        boolean delivered = prestataireMailerService.sendPrestataireInvitationEmail(
+                prestataire.getUtilisateur().getEmail(), invitation.reminder(), organizer.getFirstName(), fullName,
+                eventDate, invitation.activationUrl() + "&reservation=" + reservationId);
+        if (!delivered) {
+            log.warn("Invitation non délivrée pour le prestataire {}", prestataire.getId());
         }
-        return guest;
     }
 
     // Un compte Sgilt sans prestataire (client, admin) ne peut pas devenir un prestataire externe.
