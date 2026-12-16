@@ -359,6 +359,20 @@ public class ReservationService {
     }
 
     /**
+     * Indique si une réservation est celle d'un prestataire donné, sans rien lever : une réservation
+     * inexistante ou d'un autre prestataire donne {@code false}.
+     *
+     * @param reservationId l'identifiant de la réservation
+     * @param prestataireId l'identifiant du prestataire
+     * @return {@code true} si la réservation existe et appartient à ce prestataire
+     */
+    public boolean isReservationOfPrestataire(UUID reservationId, UUID prestataireId) {
+        return reservationRepository.findById(reservationId)
+                .map(reservation -> reservation.getPrestataire().getId().equals(prestataireId))
+                .orElse(false);
+    }
+
+    /**
      * Vérifie que l'utilisateur est le prestataire lié à la réservation.
      * Appelée par le controller avant toute opération métier sur une réservation pro.
      *

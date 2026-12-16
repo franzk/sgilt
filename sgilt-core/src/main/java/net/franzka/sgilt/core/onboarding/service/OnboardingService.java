@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.onboarding.service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import jakarta.annotation.Nullable;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.evenement.dto.CreateEventRequest;
@@ -21,6 +22,8 @@ import net.franzka.sgilt.core.onboarding.dto.InitOnboardingResponse;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.mailer.OnboardingMailerService;
+import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
@@ -127,7 +130,8 @@ public class OnboardingService {
         // 3. est-on dans un flow à jeton d'action (onboarding prestataire, invitation client) ?
         String actionTokenId = claims.get("actionTokenId", String.class);
         if (actionTokenId != null) {
-            return confirmActionTokenOnboarding(UUID.fromString(actionTokenId), request.password());
+            return confirmActionTokenOnboarding(UUID.fromString(actionTokenId), request.password(),
+                    request.reservationId());
         }
 
         // 4. sinon, onboarding d'un client
@@ -170,14 +174,17 @@ public class OnboardingService {
      * - termine le flow propre au type du token : activation du compte (INVITED → ACTIVE) pour un
      *   prestataire ; activation du compte et acceptation des CGU pour un client invité depuis le BO,
      * - consomme le token d'action seulement une fois tout cela fait avec succès,
-     * - puis ouvre une session SSO vers la page d'arrivée du flow (fiche éditable pour un
-     *   prestataire, sa réservation pour un client invité).
+     * - puis ouvre une session SSO vers la page d'arrivée du flow (pour un prestataire : la
+     *   réservation de son lien si elle est bien la sienne, sinon son accueil pro s'il est externe,
+     *   sa fiche éditable sinon ; pour un client invité : sa réservation).
      *
      * @param actionTokenId l'identifiant du token d'action extrait du JWT set-password
      * @param password      le mot de passe choisi
+     * @param reservationId la réservation du lien d'invitation d'un prestataire externe, ou {@code null}
      * @return l'URL de connexion SSO vers la page d'arrivée
      */
-    private ConfirmAccountResponse confirmActionTokenOnboarding(UUID actionTokenId, String password) {
+    private ConfirmAccountResponse confirmActionTokenOnboarding(UUID actionTokenId, String password,
+                                                                @Nullable UUID reservationId) {
         ActionToken actionToken = actionTokenService.findById(actionTokenId);
         String email = (String) actionTokenService.readPayload(actionToken).get("email");
 
@@ -186,7 +193,7 @@ public class OnboardingService {
         keycloakAdminService.resetPassword(userId, password);
 
         String landingPath = switch (actionToken.getType()) {
-            case PRESTATAIRE_ONBOARDING -> activatePrestataire(email);
+            case PRESTATAIRE_ONBOARDING -> activatePrestataire(email, reservationId);
             case CLIENT_INVITATION      -> invitedReservationPath(activateClientInvitation(email));
         };
 
@@ -198,11 +205,17 @@ public class OnboardingService {
     }
 
     // Active le compte d'un prestataire à la fin de son onboarding (INVITED → ACTIVE ; sans effet
-    // s'il l'était déjà) ; il arrive sur sa fiche éditable.
-    private String activatePrestataire(String email) {
+    // s'il l'était déjà), et donne sa page d'arrivée : la réservation de son lien d'invitation si
+    // elle est bien la sienne (le paramètre du lien n'est pas signé : une autre est ignorée, sans
+    // rien en révéler) ; sinon son accueil pro s'il est externe (pas de fiche), sa fiche éditable sinon.
+    private String activatePrestataire(String email, @Nullable UUID reservationId) {
         utilisateurService.activateIfInvited(email);
         log.info("confirmAccount — compte du prestataire {} activé", email);
-        return "/pro/page-edition";
+        Prestataire prestataire = prestataireService.getByUtilisateurEmail(email);
+        if (reservationId != null && reservationService.isReservationOfPrestataire(reservationId, prestataire.getId())) {
+            return "/pro/reservations/" + reservationId;
+        }
+        return prestataire.getStatus() == PrestataireStatus.GUEST ? "/pro" : "/pro/page-edition";
     }
 
     // Active le compte d'un client invité depuis le BO : INVITED → ACTIVE, et acceptation des CGU

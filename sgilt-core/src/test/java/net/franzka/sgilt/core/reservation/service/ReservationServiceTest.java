@@ -705,6 +705,38 @@ class ReservationServiceTest {
     // -------------------------------------------------------------------------
 
     @Nested
+    class IsReservationOfPrestataire {
+
+        private final UUID reservationId = UUID.randomUUID();
+        private final UUID prestataireId = UUID.randomUUID();
+
+        @Test
+        void givenReservationOfThePrestataire_whenIsReservationOfPrestataire_thenTrue() {
+            Prestataire prestataire = Prestataire.builder().id(prestataireId).build();
+            when(reservationRepository.findById(reservationId))
+                    .thenReturn(Optional.of(Reservation.builder().id(reservationId).prestataire(prestataire).build()));
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isTrue();
+        }
+
+        @Test
+        void givenReservationOfAnotherPrestataire_whenIsReservationOfPrestataire_thenFalse() {
+            Prestataire other = Prestataire.builder().id(UUID.randomUUID()).build();
+            when(reservationRepository.findById(reservationId))
+                    .thenReturn(Optional.of(Reservation.builder().id(reservationId).prestataire(other).build()));
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isFalse();
+        }
+
+        @Test
+        void givenUnknownReservation_whenIsReservationOfPrestataire_thenFalse() {
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.empty());
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isFalse();
+        }
+    }
+
+    @Nested
     class VerifyProOwnershipByReservationId {
 
         @Test

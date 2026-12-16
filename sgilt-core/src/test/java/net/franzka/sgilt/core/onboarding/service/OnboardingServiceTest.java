@@ -22,6 +22,8 @@ import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.mailer.OnboardingMailerService;
 import net.franzka.sgilt.core.evenement.dto.EvenementSummaryDto;
+import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.dto.ReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.service.ReservationService;
@@ -245,7 +247,7 @@ class OnboardingServiceTest {
         }
 
         private ConfirmAccountRequest buildRequest() {
-            return new ConfirmAccountRequest(SP_TOKEN, "p@ssw0rd!", true);
+            return new ConfirmAccountRequest(SP_TOKEN, "p@ssw0rd!", true, null);
         }
     }
 
@@ -318,6 +320,53 @@ class OnboardingServiceTest {
             inOrder.verify(actionTokenService).consume(actionToken);
             verify(utilisateurService, never()).activateInvitedUtilisateur(any());
             verify(utilisateurService, never()).acceptCgu(any());
+        }
+
+        @Test
+        void givenReservationOfThePrestataire_whenConfirmAccount_thenLandsOnThatReservation() {
+            stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
+            UUID reservationId = UUID.randomUUID();
+            when(reservationService.isReservationOfPrestataire(reservationId, PRESTATAIRE_ID)).thenReturn(true);
+
+            onboardingService.confirmOnboarding(buildRequest(reservationId));
+
+            verify(keycloakAdminService).getMagicLoginUrl(EMAIL, "/pro/reservations/" + reservationId);
+        }
+
+        @Test
+        void givenReservationOfAnotherPrestataire_whenConfirmAccount_thenIgnoresItAndLandsOnTheDefaultPage() {
+            stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
+            UUID reservationId = UUID.randomUUID();
+            when(reservationService.isReservationOfPrestataire(reservationId, PRESTATAIRE_ID)).thenReturn(false);
+
+            onboardingService.confirmOnboarding(buildRequest(reservationId));
+
+            verify(keycloakAdminService).getMagicLoginUrl(EMAIL, "/pro/page-edition");
+        }
+
+        @Test
+        void givenExternalPrestataireWithoutReservation_whenConfirmAccount_thenLandsOnTheProHome() {
+            stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
+            when(prestataireService.getByUtilisateurEmail(EMAIL)).thenReturn(
+                    Prestataire.builder().id(PRESTATAIRE_ID).status(PrestataireStatus.GUEST).build());
+
+            onboardingService.confirmOnboarding(buildRequest());
+
+            verify(keycloakAdminService).getMagicLoginUrl(EMAIL, "/pro");
+            verify(reservationService, never()).isReservationOfPrestataire(any(), any());
+        }
+
+        @Test
+        void givenExternalPrestataireWithTheReservationOfAnother_whenConfirmAccount_thenLandsOnTheProHome() {
+            stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
+            when(prestataireService.getByUtilisateurEmail(EMAIL)).thenReturn(
+                    Prestataire.builder().id(PRESTATAIRE_ID).status(PrestataireStatus.GUEST).build());
+            UUID reservationId = UUID.randomUUID();
+            when(reservationService.isReservationOfPrestataire(reservationId, PRESTATAIRE_ID)).thenReturn(false);
+
+            onboardingService.confirmOnboarding(buildRequest(reservationId));
+
+            verify(keycloakAdminService).getMagicLoginUrl(EMAIL, "/pro");
         }
     }
 
@@ -392,11 +441,20 @@ class OnboardingServiceTest {
         when(actionTokenService.findById(actionTokenId)).thenReturn(actionToken);
         when(actionTokenService.readPayload(actionToken)).thenReturn(Map.of("email", EMAIL));
         when(keycloakAdminService.getUserIdByEmail(EMAIL)).thenReturn(KC_USER_ID);
+        if (type == ActionType.PRESTATAIRE_ONBOARDING) {
+            // par défaut un prestataire provisionné par le BO (pas un prestataire externe)
+            lenient().when(prestataireService.getByUtilisateurEmail(EMAIL)).thenReturn(
+                    Prestataire.builder().id(PRESTATAIRE_ID).status(PrestataireStatus.DRAFT).build());
+        }
 
         return actionToken;
     }
 
     private ConfirmAccountRequest buildRequest() {
-        return new ConfirmAccountRequest(SP_TOKEN, "p@ssw0rd!", true);
+        return buildRequest(null);
+    }
+
+    private ConfirmAccountRequest buildRequest(UUID reservationId) {
+        return new ConfirmAccountRequest(SP_TOKEN, "p@ssw0rd!", true, reservationId);
     }
 }

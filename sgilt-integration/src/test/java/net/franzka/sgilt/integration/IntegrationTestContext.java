@@ -10,10 +10,15 @@ import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -35,6 +40,9 @@ public abstract class IntegrationTestContext {
     private static final String SGILT_CORE_IMAGE = "sgilt-core:integration-test";
     private static final String SGILT_NOTIFICATIONS_IMAGE = "sgilt-notifications:integration-test";
     private static final String SGILT_R2_MOCK_IMAGE = "sgilt-r2-mock:integration-test";
+    private static final String SGILT_KEYCLOAK_IMAGE = "sgilt-keycloak:integration-test";
+    // secret HMAC des magic links, partagé entre sgilt-core (qui les signe) et le SPI Keycloak (qui les valide)
+    private static final String MAGIC_LINK_SECRET = "integration-test-magic-link-secret";
     protected static final String CONFIRMATION_SECRET = "integration-test-confirmation-secret";
     // secret du compte de service sgilt-admin déclaré dans keycloak/realm-test.json
     private static final String KC_ADMIN_CLIENT_SECRET = "dev-admin-secret";
@@ -72,9 +80,18 @@ public abstract class IntegrationTestContext {
         // deux verraient un `iss` différent selon le chemin emprunté, et sgilt-core rejetterait tous
         // les JWT (issuer mismatch). "host.docker.internal" est résolu par les deux (Docker Desktop
         // l'injecte dans tous les conteneurs, et il route vers le port publié sur l'host).
-        keycloak = new KeycloakContainer("quay.io/keycloak/keycloak:26.2.2")
+        //
+        // L'image est celle de la prod (sgilt-keycloak/Dockerfile : même version de Keycloak, SPI
+        // magic-link, thème), seul le realm diffère (realm-test.json : users et clients de test, mêmes
+        // flows que la prod). Seule entorse : base embarquée (dev-file) plutôt que Postgres.
+        buildKeycloakImage();
+        keycloak = new KeycloakContainer(SGILT_KEYCLOAK_IMAGE)
                 .withRealmImportFile("keycloak/realm-test.json")
                 .withEnv("KC_HOSTNAME", "host.docker.internal")
+                .withEnv("KC_DB", "dev-file")
+                .withEnv("MAGIC_LINK_SECRET", MAGIC_LINK_SECRET)
+                // même mitigation Java4Shell qu'en prod (deploy-bundle/docker-compose.keycloak.yml)
+                .withEnv("JAVA_OPTS_APPEND", "-XX:-UseBASE64Intrinsics")
                 .withNetwork(network)
                 .withNetworkAliases("keycloak");
         keycloak.start();
@@ -111,6 +128,7 @@ public abstract class IntegrationTestContext {
                 .withEnv("KEYCLOAK_ISSUER", keycloakExternalUrl + "/realms/" + REALM)
                 .withEnv("KC_ADMIN_URL", keycloakExternalUrl)
                 .withEnv("KC_ADMIN_CLIENT_SECRET", KC_ADMIN_CLIENT_SECRET)
+                .withEnv("MAGIC_LINK_SECRET", MAGIC_LINK_SECRET)
                 .withEnv("CONFIRMATION_TOKEN_SECRET", CONFIRMATION_SECRET)
                 .withEnv("OPENAI_API_KEY", "unused-in-integration-tests")
                 .withEnv("ADMIN_EMAIL", "admin@integration.test")
@@ -144,6 +162,58 @@ public abstract class IntegrationTestContext {
                 .waitingFor(Wait.forLogMessage(".*Started SgiltNotificationsApplication.*\\n", 1))
                 .withStartupTimeout(Duration.ofMinutes(3));
         sgiltNotifications.start();
+    }
+
+    /**
+     * Build l'image Keycloak de la prod depuis {@code sgilt-keycloak/Dockerfile}. Son contexte attend
+     * un realm {@code realm/realm-import.json} généré au déploiement (absent du dépôt) : le build se
+     * fait sur une copie temporaire du contexte, avec le realm de test à cette place — le répertoire
+     * {@code sgilt-keycloak} n'est jamais modifié.
+     */
+    private static void buildKeycloakImage() {
+        Path source = Path.of("../sgilt-keycloak");
+        Path context = null;
+        try {
+            context = Files.createTempDirectory("sgilt-keycloak-it");
+            for (String entry : List.of("Dockerfile", "VERSION", "spi/pom.xml", "spi/src", "theme")) {
+                copyRecursively(source.resolve(entry), context.resolve(entry));
+            }
+            Path realm = context.resolve("realm/realm-import.json");
+            Files.createDirectories(realm.getParent());
+            Files.copy(Path.of("src/test/resources/keycloak/realm-test.json"), realm);
+            buildImage(SGILT_KEYCLOAK_IMAGE, context.toString());
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to prepare the Keycloak build context", e);
+        } finally {
+            deleteRecursively(context);
+        }
+    }
+
+    // Copie un fichier ou un répertoire (récursivement) vers la destination
+    private static void copyRecursively(Path from, Path to) throws IOException {
+        try (Stream<Path> paths = Files.walk(from)) {
+            for (Path path : paths.toList()) {
+                Path target = to.resolve(from.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(target);
+                } else {
+                    Files.createDirectories(target.getParent());
+                    Files.copy(path, target);
+                }
+            }
+        }
+    }
+
+    // Supprime un répertoire temporaire et son contenu, sans échouer s'il reste quelque chose
+    private static void deleteRecursively(Path dir) {
+        if (dir == null) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(dir)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        } catch (IOException ignored) {
+            // répertoire temporaire : nettoyé par le système à défaut
+        }
     }
 
     /**

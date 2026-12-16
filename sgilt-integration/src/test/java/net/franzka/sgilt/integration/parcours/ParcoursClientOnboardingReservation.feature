@@ -217,10 +217,11 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + clientToken
-    And retry until response.items[0].messageKey == 'notification.reservation.note_added'
+    * def noteNotifOf = items => items.find(n => n.messageKey == 'notification.reservation.note_added' && n.href.includes(reservationId))
+    And retry until noteNotifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'new_note'
+    And match noteNotifOf(response.items).type == 'new_note'
 
     # ── 9. Le prestataire annule après confirmation : CONFIRMED -> CANCELED_BY_PRO_POST_CONFIRMATION
     Given url baseUrl
@@ -240,7 +241,8 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + clientToken
-    And retry until response.items[0].messageKey == 'notification.reservation.status.canceled_by_pro_post_confirmation'
+    * def cancelNotifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.canceled_by_pro_post_confirmation' && n.href.includes(reservationId))
+    And retry until cancelNotifOf(response.items) != null
     When method GET
     Then status 200
 

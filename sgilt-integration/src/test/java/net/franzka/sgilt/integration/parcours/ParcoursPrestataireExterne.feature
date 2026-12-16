@@ -425,15 +425,18 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     * def thirdReservationId = response.reservationId
 
     # Conséquence côté sgilt-notifications : il est prévenu par une notification dédiée, qui mène
-    # à la réservation
+    # à la réservation (cherchée par sa clé et sa réservation, pas en tête de liste : elle peut
+    # n'être pas encore arrivée)
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.added_by_organizer' && n.href.includes(thirdReservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + guestToken
-    And retry until response.items[0].messageKey == 'notification.reservation.added_by_organizer'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].href == '/pro/reservations/' + thirdReservationId
-    And match response.items[0].params.eventDateLabel == ' du 12 juin 2027'
+    * def notif = notifOf(response.items)
+    And match notif.href == '/pro/reservations/' + thirdReservationId
+    And match notif.params.eventDateLabel == ' du 12 juin 2027'
     # La note écrite avant son activation (section 1), traitée bien avant, ne lui est jamais parvenue
     * def noteNotifications = karate.filter(response.items, n => n.messageKey == 'notification.reservation.note_added')
     And match noteNotifications == '#[0]'

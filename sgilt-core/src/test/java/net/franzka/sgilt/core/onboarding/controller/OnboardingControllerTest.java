@@ -84,7 +84,7 @@ class OnboardingControllerTest {
 
         @Test
         void givenRequest_whenConfirmAccount_thenReturnsLoginUrl() {
-            ConfirmAccountRequest request = new ConfirmAccountRequest("set-password-jwt", "n3wP4ss!", true);
+            ConfirmAccountRequest request = new ConfirmAccountRequest("set-password-jwt", "n3wP4ss!", true, null);
             ConfirmAccountResponse response = new ConfirmAccountResponse("https://kc.sgilt.fr/auth?...");
             when(onboardingService.confirmOnboarding(request)).thenReturn(response);
 

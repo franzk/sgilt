@@ -151,8 +151,31 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
     When method POST
     Then status 200
     # La session SSO l'emmène directement sur sa réservation, retour vers l'event board
-    * def redirectUri = decodeURIComponent(response.loginUrl.split('redirect_uri=')[1].split('&')[0])
+    * def loginUrl = response.loginUrl
+    * def redirectUri = decodeURIComponent(loginUrl.split('redirect_uri=')[1].split('&')[0])
     And match redirectUri contains '/reservations/' + reservationId + '?from=invitation'
+
+    # La session SSO s'ouvre vraiment : Keycloak (SPI magic-link de la prod) valide le jeton et
+    # renvoie vers la page d'arrivée avec un code d'autorisation
+    * configure followRedirects = false
+    Given url loginUrl
+    When method GET
+    Then status 302
+    * def location = karate.response.header('location')
+    * match location.startsWith(redirectUri) == true
+    * match location contains 'code='
+
+    # Un jeton altéré est refusé : pas de session, pas de redirection vers la page d'arrivée (sans
+    # le cookie de la session qui vient de s'ouvrir, que le flow accepterait avant tout jeton)
+    * configure cookies = null
+    Given url loginUrl.replace('magic_token=', 'magic_token=x')
+    When method GET
+    * def location = karate.response.header('location')
+    * def sessionOpened = location != null && location.includes('code=')
+    * match sessionOpened == false
+    * configure followRedirects = true
+
+    Given url baseUrl
 
     # Le lien est consommé : il ne sert pas deux fois — 403, le front invite à se connecter
     Given path '/api/v1/onboarding/verify'

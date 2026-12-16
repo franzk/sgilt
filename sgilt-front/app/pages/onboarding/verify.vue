@@ -3,6 +3,8 @@
   invitation client depuis le BO, onboarding prestataire. Vérifie le lien puis fait créer le mot de
   passe ; sinon affiche l'erreur adaptée (lien invalide, expiré, déjà utilisé, remplacé) dans
   l'écran d'erreur commun (ErrorScreen).
+  Le lien d'invitation d'un prestataire externe porte aussi &reservation=<id> : transmis à la
+  confirmation, c'est le back qui décide d'y faire atterrir (réservation bien à ce prestataire).
 -->
 <template>
   <div class="verify-page">
@@ -169,6 +171,16 @@ useHead(() => ({ title: t('confirmation.page-title') }))
 
 const token = Array.isArray(route.query.token) ? route.query.token[0] : route.query.token
 
+// Réservation où atterrir après l'activation (lien d'invitation d'un prestataire externe). Simple
+// indication, hors de la signature du lien : seul un UUID est transmis, le back vérifie qu'elle
+// appartient bien au prestataire ; sinon (absente, trafiquée) l'atterrissage par défaut s'applique.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const rawReservation = Array.isArray(route.query.reservation)
+  ? route.query.reservation[0]
+  : route.query.reservation
+const reservationId =
+  typeof rawReservation === 'string' && UUID_PATTERN.test(rawReservation) ? rawReservation : null
+
 const {
   data,
   error: fetchError,
@@ -304,6 +316,7 @@ async function submit(): Promise<void> {
       setPasswordToken: setPasswordToken.value!,
       password: password.value,
       acceptedTerms: acceptedTerms.value,
+      reservationId,
     })
     window.location.href = response.loginUrl
   } catch (e: unknown) {
