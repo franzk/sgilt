@@ -47,13 +47,16 @@ Feature: Parcours réservation — le client annule sa propre demande
     And match response[*].generatedKey contains 'feed.system.cancelled'
 
     # Conséquence côté sgilt-notifications : le prestataire (pas l'auteur, le client) est notifié
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.canceled_by_client_pre_contact' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.status.canceled_by_client_pre_contact'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'state_change'
+    * def notif = notifOf(response.items)
+    And match notif.type == 'state_change'
 
     Given url baseUrl
 

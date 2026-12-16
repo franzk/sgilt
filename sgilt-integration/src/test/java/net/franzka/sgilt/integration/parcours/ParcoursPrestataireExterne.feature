@@ -289,7 +289,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     * def onboardingMail = guestMails.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL'))
     And match onboardingMail == null
 
-    # Conséquence : un lien d'activation est en attente pour lui
+    # Conséquence : un lien d'activation est en attente pour lui, marqué comme prestataire externe
     Given url baseUrl
     And path '/api/v1/admin/prestataires/onboarding-pending'
     And header Authorization = 'Bearer ' + tokenAdmin
@@ -297,6 +297,15 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     * def pendingLinks = karate.filter(response, p => p.email == guestEmail)
     And match pendingLinks == '#[1]'
+    And match pendingLinks[0].guest == true
+    * def guestPrestataireId = pendingLinks[0].prestataireId
+
+    # Sa relance revient à l'organisateur : le back-office ne peut pas la faire
+    Given path '/api/v1/admin/prestataires/' + guestPrestataireId + '/resend-onboarding-email'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request {}
+    When method POST
+    Then status 409
 
     # La réservation est chez l'organisateur, au statut choisi, au nom saisi
     Given path '/api/v1/user/reservations/' + firstReservationId
@@ -503,7 +512,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     * def onboardingMail = proMails.find(m => m.payload.includes('PRESTATAIRE_ONBOARDING_EMAIL'))
     And match onboardingMail == null
 
-    # … avec le même lien
+    # … avec le même lien ; provisionné par le back-office, ce n'est pas un prestataire externe
     Given url baseUrl
     And path '/api/v1/admin/prestataires/onboarding-pending'
     And header Authorization = 'Bearer ' + tokenAdmin
@@ -511,6 +520,14 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     * def pendingLinks = karate.filter(response, p => p.email == proEmail)
     And match pendingLinks == '#[1]'
+    And match pendingLinks[0].guest == false
+
+    # Compte pas encore activé (INVITED), mais pas un client : absent des invitations clients
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains proEmail
 
     # Conséquence : la réservation est chez lui (sa fiche, son nom)
     Given path '/api/v1/user/reservations/' + reservationId

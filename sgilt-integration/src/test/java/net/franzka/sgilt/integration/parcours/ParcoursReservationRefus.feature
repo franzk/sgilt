@@ -49,13 +49,16 @@ Feature: Parcours réservation — le prestataire refuse une demande
     And match response[*].content contains 'Déjà réservé ce jour-là'
 
     # Conséquence côté sgilt-notifications : le client (pas l'auteur, le prestataire) est notifié du refus
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.refused_pre_contact' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenUser
-    And retry until response.items[0].messageKey == 'notification.reservation.status.refused_pre_contact'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'state_change'
+    * def notif = notifOf(response.items)
+    And match notif.type == 'state_change'
 
     Given url baseUrl
 

@@ -69,10 +69,12 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
 
     # Conséquence côté sgilt-notifications : le prestataire est prévenu par une notification dédiée
     # (pas le « X a confirmé la réservation » standard)
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.added_by_sgilt' && n.params.clientLastName == 'Invitée')
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.added_by_sgilt'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 

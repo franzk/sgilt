@@ -72,13 +72,16 @@ Feature: Parcours réservation — le prestataire fait avancer le statut
 
     # Conséquence côté sgilt-notifications : le client (pas le prestataire, auteur de l'action)
     # est notifié du changement de statut
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.in_discussion' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenUser
-    And retry until response.items[0].messageKey == 'notification.reservation.status.in_discussion'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'state_change'
+    * def notif = notifOf(response.items)
+    And match notif.type == 'state_change'
 
     # Conséquence : le mail « premier contact » au client a été mis en file pour sgilt-mailer.
     # La queue est partagée : on vide un lot et on cherche le message attendu, sans supposer sa position
@@ -127,10 +130,12 @@ Feature: Parcours réservation — le prestataire fait avancer le statut
     And match confirmed[0].authorRole == 'prestataire'
 
     # Conséquence côté sgilt-notifications : le client est notifié de la confirmation
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.confirmed' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenUser
-    And retry until response.items[0].messageKey == 'notification.reservation.status.confirmed'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 
@@ -238,10 +243,12 @@ Feature: Parcours réservation — le prestataire fait avancer le statut
     Then status 204
 
     # Le client est notifié (le prestataire est l'auteur de l'action)
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.in_discussion' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenUser
-    And retry until response.items[0].messageKey == 'notification.reservation.status.in_discussion'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 
@@ -275,10 +282,12 @@ Feature: Parcours réservation — le prestataire fait avancer le statut
     And match confirmed[0].authorRole == 'client'
 
     # Conséquence côté sgilt-notifications : cette fois, c'est le prestataire qui est notifié
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.confirmed' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.status.confirmed'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 
