@@ -95,6 +95,7 @@ public class AdminController implements AdminApi {
      * 2. transaction courte : Utilisateur + Prestataire, clé-en-main ou autonome selon
      * {@code request.cleEnMain()} (voir {@link PrestataireService#createPrestataireCleEnMain} et
      * {@link PrestataireService#createPrestataireAutonome})
+     * 3. une fois la transaction commitée : mail d'onboarding en flow autonome
      * Si la création DB échoue, le compte KC est supprimé (compensation). Si seule la notification
      * échoue, rien n'est compensé — l'endpoint renvoie juste une erreur.
      *
@@ -119,7 +120,8 @@ public class AdminController implements AdminApi {
         // 3. On ouvre une courte transaction pour créer les entités en BDD (compensation KC en cas d'échec)
         PrestataireService.CreationResult result = keycloakProvisioningTransaction.createEntities(kcUserId, () -> {
 
-            Utilisateur utilisateur = utilisateurService.createUtilisateur(
+            // compte pas encore activé : il le sera via le lien de son onboarding
+            Utilisateur utilisateur = utilisateurService.createInvitedUtilisateur(
                     request.firstName(), request.lastName(), request.email(), null
             );
 
@@ -134,7 +136,8 @@ public class AdminController implements AdminApi {
                 result.prestataire().getId(), result.prestataire().getUtilisateur().getId(), result.prestataire().getSlug());
         log.info("Provisionnement prestataire réussi — identifiants créés : {}", response);
 
-        if (!result.notificationDelivered()) {
+        // 4. Mail d'onboarding, une fois la transaction commitée : son lien mène à un jeton écrit en base
+        if (!prestataireService.sendOnboardingEmail(result.onboardingEmail())) {
             return ResponseEntity.internalServerError().build();
         }
 
@@ -266,7 +269,8 @@ public class AdminController implements AdminApi {
      * réinitialisant la période de validité du lien.
      *
      * @param id identifiant du prestataire dont l'onboarding doit être relancé
-     * @return 204 No Content, ou 500 si l'email n'a pas pu être envoyé
+     * @return 204 No Content, 409 pour un prestataire externe (invitation pilotée par l'organisateur),
+     *         ou 500 si l'email n'a pas pu être envoyé
      */
     @Override
     @Transactional

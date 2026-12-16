@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.reservation.domain.FeedCaller;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.event.mapper.ReservationEventMapper;
+import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import net.franzka.sgilt.core.utilisateur.domain.UtilisateurStatus;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -17,8 +18,9 @@ import java.util.function.Supplier;
  * par le listener dédié). Porte la règle commune aux évènements destinés au client : rien n'est
  * publié tant que son compte n'est pas {@link UtilisateurStatus#ACTIVE} — un client invité depuis
  * le BO ne reçoit rien avant l'envoi de son invitation. Et celle des évènements destinés au
- * prestataire : rien n'est publié vers un prestataire externe qui n'a pas encore rejoint Sgilt
- * (sans utilisateur).
+ * prestataire, la même : rien n'est publié vers un prestataire sans compte (prestataire libre) ou
+ * dont le compte n'est pas encore {@link UtilisateurStatus#ACTIVE} (prestataire externe invité,
+ * prestataire provisionné depuis le BO, pas encore activés).
  */
 @Component
 @RequiredArgsConstructor
@@ -119,10 +121,12 @@ public class ReservationEventPublisher {
         applicationEventPublisher.publishEvent(event.get());
     }
 
-    // règle unique des évènements destinés au prestataire : rien vers un prestataire externe pas encore rejoint
+    // règle unique des évènements destinés au prestataire : rien vers un prestataire sans compte
+    // (prestataire libre) ou dont le compte n'est pas encore activé
     private void publishToPro(Reservation reservation, Supplier<?> event) {
-        if (reservation.getPrestataire().getUtilisateur() == null) {
-            log.info("Évènement prestataire non publié pour la réservation {} : prestataire externe pas encore sur Sgilt",
+        Utilisateur pro = reservation.getPrestataire().getUtilisateur();
+        if (pro == null || pro.getStatus() != UtilisateurStatus.ACTIVE) {
+            log.info("Évènement prestataire non publié pour la réservation {} : prestataire sans compte actif",
                     reservation.getId());
             return;
         }

@@ -54,13 +54,15 @@ public class UtilisateurService {
     }
 
     /**
-     * Crée et persiste un client invité depuis le BO, en statut INVITED : son compte n'est pas
-     * encore activé (il passera ACTIVE à l'activation, via le lien de l'invitation).
+     * Crée et persiste un utilisateur dont le compte n'est pas encore activé, en statut INVITED :
+     * client invité depuis le BO, prestataire provisionné depuis le BO ou prestataire externe ajouté
+     * par un organisateur. Il passe ACTIVE à l'activation (lien de son invitation ou de son
+     * onboarding) ; d'ici là, aucune notification ne lui est envoyée.
      *
-     * @param firstName le prénom du client
-     * @param lastName  le nom du client
-     * @param email     l'adresse email du client
-     * @param phone     le numéro de téléphone du client (nullable)
+     * @param firstName le prénom
+     * @param lastName  le nom
+     * @param email     l'adresse email
+     * @param phone     le numéro de téléphone (nullable)
      * @return l'entité {@link Utilisateur} créée et persistée
      * @throws UtilisateurAlreadyExistException si un utilisateur avec cet email existe déjà
      */
@@ -69,7 +71,8 @@ public class UtilisateurService {
     }
 
     /**
-     * Liste les clients invités depuis le BO qui n'ont pas encore activé leur compte.
+     * Liste les utilisateurs qui n'ont pas encore activé leur compte (clients invités depuis le BO
+     * et prestataires pas encore activés).
      *
      * @return les utilisateurs en statut INVITED
      */
@@ -107,20 +110,21 @@ public class UtilisateurService {
     }
 
     /**
-     * Active à sa connexion un client invité depuis le BO qui n'est pas passé par le lien de son
-     * invitation (lien expiré, puis « mot de passe oublié » sur Keycloak) : passe de INVITED à ACTIVE,
-     * pour que ses notifications ne restent pas coupées. Ses CGU ne sont pas acceptées — parcours
-     * marginal, assumé. Sans effet pour tout autre utilisateur.
+     * Active le compte d'un utilisateur s'il est encore INVITED : passe de INVITED à ACTIVE, pour
+     * que ses notifications ne restent pas coupées. Appelé à l'activation d'un prestataire (lien
+     * d'onboarding) et à la connexion (client ou prestataire qui n'est pas passé par son lien : lien
+     * expiré, puis « mot de passe oublié » sur Keycloak ; ses CGU ne sont alors pas acceptées —
+     * parcours marginal, assumé). Sans effet pour un utilisateur déjà actif.
      *
-     * @param email l'email de l'utilisateur qui se connecte
+     * @param email l'email de l'utilisateur
      */
-    public void activateInvitedOnLogin(String email) {
+    public void activateIfInvited(String email) {
         utilisateurRepository.findByEmailIgnoreCase(email)
                 .filter(found -> found.getStatus() == UtilisateurStatus.INVITED)
                 .ifPresent(this::activate);
     }
 
-    // Passe un client invité de INVITED à ACTIVE.
+    // Passe un utilisateur de INVITED à ACTIVE.
     private Utilisateur activate(Utilisateur utilisateur) {
         utilisateur.setStatus(UtilisateurStatus.ACTIVE);
         return utilisateurRepository.save(utilisateur);

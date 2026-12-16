@@ -11,6 +11,7 @@ import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
+import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.dto.ReservationSummaryDto;
@@ -63,6 +64,9 @@ class AdminInvitationServiceTest {
     @Mock
     private ClientInvitationMailerService clientInvitationMailerService;
 
+    @Mock
+    private PrestataireService prestataireService;
+
     @InjectMocks
     private AdminInvitationService adminInvitationService;
 
@@ -112,6 +116,18 @@ class AdminInvitationServiceTest {
 
     @Nested
     class ListInvitations {
+
+        @Test
+        void givenInvitedPrestataireNotYetActivated_whenListInvitations_thenLeavesItOut() {
+            Utilisateur pro = Utilisateur.builder().id(UUID.randomUUID()).email("pro@example.com").build();
+            when(actionTokenService.findAllByType(ActionType.CLIENT_INVITATION)).thenReturn(List.of());
+            when(utilisateurService.listInvitedUtilisateurs()).thenReturn(List.of(pro));
+            when(prestataireService.isPrestataire(pro)).thenReturn(true);
+
+            List<ClientInvitationDto> result = adminInvitationService.listInvitations();
+
+            assertThat(result).isEmpty();
+        }
 
         @Test
         void givenInvitedClientWithoutPendingLink_whenListInvitations_thenReturnsNotSentInvitation() {

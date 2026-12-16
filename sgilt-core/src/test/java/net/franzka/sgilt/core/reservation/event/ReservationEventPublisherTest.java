@@ -40,13 +40,25 @@ class ReservationEventPublisherTest {
     @InjectMocks
     private ReservationEventPublisher reservationEventPublisher;
 
-    // réservation dont le client est dans le statut donné, au statut CONFIRMED, chez un prestataire sur Sgilt
+    // réservation dont le client est dans le statut donné, au statut CONFIRMED, chez un prestataire au compte actif
     private Reservation reservationWithClient(UtilisateurStatus clientStatus) {
         return Reservation.builder()
                 .id(UUID.randomUUID())
                 .status(ReservationStatus.CONFIRMED)
                 .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(clientStatus).build())
-                .prestataire(Prestataire.builder().utilisateur(Utilisateur.builder().id(UUID.randomUUID()).build()).build())
+                .prestataire(Prestataire.builder().utilisateur(
+                        Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build()).build())
+                .build();
+    }
+
+    // réservation d'un client actif chez un prestataire dont le compte n'est pas encore activé
+    private Reservation reservationWithProNotActivated() {
+        return Reservation.builder()
+                .id(UUID.randomUUID())
+                .status(ReservationStatus.CONFIRMED)
+                .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build())
+                .prestataire(Prestataire.builder().utilisateur(
+                        Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.INVITED).build()).build())
                 .build();
     }
 
@@ -113,6 +125,13 @@ class ReservationEventPublisherTest {
             reservationEventPublisher.publishAddedByOrganizer(reservation);
 
             verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenProNotActivated_whenPublishAddedByOrganizer_thenPublishesNothing() {
+            reservationEventPublisher.publishAddedByOrganizer(reservationWithProNotActivated());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }
 
         @Test
@@ -192,6 +211,14 @@ class ReservationEventPublisherTest {
             Reservation reservation = reservationWithClient(UtilisateurStatus.INVITED);
 
             reservationEventPublisher.publishFeedItemAdded(reservation, FeedCaller.PRESTATAIRE, FeedItemType.DOCUMENT, false, 3);
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+
+        @Test
+        void givenNonPersonalItemFromClientAndProNotActivated_whenPublishFeedItemAdded_thenPublishesNothing() {
+            reservationEventPublisher.publishFeedItemAdded(
+                    reservationWithProNotActivated(), FeedCaller.CLIENT, FeedItemType.NOTE, false, 1);
 
             verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }

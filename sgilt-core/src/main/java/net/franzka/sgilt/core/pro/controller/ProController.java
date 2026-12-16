@@ -8,6 +8,7 @@ import net.franzka.sgilt.core.pro.dto.ProMeDto;
 import net.franzka.sgilt.core.pro.service.ProProvisioningService;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ public class ProController implements ProApi {
     private final CurrentUserService currentUserService;
     private final ProProvisioningService proProvisioningService;
     private final PrestataireService prestataireService;
+    private final UtilisateurService utilisateurService;
 
     @Override
     @Transactional
@@ -29,7 +31,11 @@ public class ProController implements ProApi {
         // 1 - check du jwt pour voir si on est dans le cas d'une création de prestataire (claim bootstrap_prestataire_slug)
         proProvisioningService.provisionIfNeeded();
 
-        // 2 - récupération de l'utilisateur
+        // 2 - prestataire connecté sans être passé par le lien de son onboarding (lien expiré, puis
+        // « mot de passe oublié » sur Keycloak) : son compte est activé, ses notifications rétablies
+        utilisateurService.activateIfInvited(currentUserService.getEmail());
+
+        // 3 - récupération de l'utilisateur
         Utilisateur utilisateur = currentUserService.get();
         log.info("GET /pro/me — email={}", utilisateur.getEmail());
 

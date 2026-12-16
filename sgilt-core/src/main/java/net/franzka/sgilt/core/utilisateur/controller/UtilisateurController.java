@@ -35,7 +35,7 @@ public class UtilisateurController implements UtilisateurApi {
     public ResponseEntity<UtilisateurProfileDto> getMe() {
         String email = currentUserService.getEmail();
         log.info("GET /users/me — email={}", email);
-        utilisateurService.activateInvitedOnLogin(email);
+        utilisateurService.activateIfInvited(email);
         return ResponseEntity.ok(utilisateurService.getProfile(email));
     }
 

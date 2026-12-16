@@ -14,6 +14,7 @@ import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
+import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
@@ -45,6 +46,7 @@ public class AdminInvitationService {
     private final ActionTokenService actionTokenService;
     private final ActionLinkService actionLinkService;
     private final ClientInvitationMailerService clientInvitationMailerService;
+    private final PrestataireService prestataireService;
 
     /**
      * Crée le client invité (statut INVITED), son événement et sa réservation confirmée chez le
@@ -76,7 +78,9 @@ public class AdminInvitationService {
         Map<String, ActionToken> pendingTokensByEmail = actionTokenService.findAllByType(ActionType.CLIENT_INVITATION).stream()
                 .collect(Collectors.toMap(
                         token -> (String) actionTokenService.readPayload(token).get("email"), Function.identity()));
+        // INVITED couvre aussi les prestataires pas encore activés : seuls les clients sont des invitations
         return utilisateurService.listInvitedUtilisateurs().stream()
+                .filter(utilisateur -> !prestataireService.isPrestataire(utilisateur))
                 .map(utilisateur -> toDto(
                         utilisateur, loadInvitedEvent(utilisateur), pendingTokensByEmail.get(utilisateur.getEmail())))
                 .toList();

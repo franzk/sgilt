@@ -58,7 +58,7 @@ class UtilisateurControllerTest {
 
             controller.getMe();
 
-            verify(utilisateurService).activateInvitedOnLogin("client@sgilt.fr");
+            verify(utilisateurService).activateIfInvited("client@sgilt.fr");
         }
     }
 

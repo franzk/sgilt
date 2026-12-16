@@ -5,7 +5,8 @@
   alors invité), où en est l'organisateur avec lui (statut de départ, obligatoire) et, quand on ne
   vient pas d'une rubrique, la rubrique où le ranger (celles de l'événement, puis « Autre »).
   Les erreurs s'affichent au clic sur le bouton, puis se mettent à jour en direct. La page envoie
-  l'ajout (`submit`) et décide de la navigation.
+  l'ajout (`submit`) et décide de la navigation. En connecté, l'e-mail de l'organisateur lui-même
+  (`organizerEmail`) est refusé sur le champ.
 -->
 <template>
   <div class="external-prestataire-form">
@@ -145,6 +146,8 @@ const props = defineProps<{
   // Envoi en cours (bouton désactivé avec un spinner) et son échec éventuel.
   submitting?: boolean
   submitError?: string | null
+  // E-mail de l'organisateur connecté : refusé comme e-mail du prestataire.
+  organizerEmail?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -175,10 +178,7 @@ const errors = computed(() => {
   const required = t('tunnel.coordonnees.error-required')
   return {
     name: name.value.trim() ? null : required,
-    email:
-      !email.value.trim() || validateEmail(email.value)
-        ? null
-        : t('tunnel.coordonnees.error-email'),
+    email: emailError(),
     status: status.value ? null : t('evenement.external-form.error-choice'),
     rubrique:
       props.fixedRubriqueKey || rubriqueKey.value
@@ -186,6 +186,17 @@ const errors = computed(() => {
         : t('evenement.external-form.error-choice'),
   }
 })
+
+// E-mail facultatif ; s'il est saisi : bien formé, et pas celui de l'organisateur lui-même.
+function emailError(): string | null {
+  const value = email.value.trim()
+  if (!value) return null
+  if (!validateEmail(value)) return t('tunnel.coordonnees.error-email')
+  if (props.organizerEmail && value.toLowerCase() === props.organizerEmail.trim().toLowerCase()) {
+    return t('evenement.external-form.error-own-email')
+  }
+  return null
+}
 
 const nameInput = useTemplateRef<HTMLInputElement>('nameInput')
 const emailInput = useTemplateRef<HTMLInputElement>('emailInput')

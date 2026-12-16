@@ -474,6 +474,7 @@
       "error-choice": "Choisissez une option",
       "error-submit": "Une erreur est survenue. Veuillez réessayer.",
       "error-email-unavailable": "Cet e-mail est déjà utilisé sur Sgilt par un compte qui n'est pas un prestataire. Vérifiez-le, ou ajoutez votre prestataire sans e-mail.",
+      "error-own-email": "C'est votre propre adresse : saisissez celle de votre prestataire.",
       "public-not-ready": "L'ajout de votre propre prestataire arrive très bientôt ici."
     },
     "banner": {
@@ -1833,7 +1834,8 @@
       "expires-at": "expire le {date}",
       "resend": "Renvoyer le mail",
       "resend-success": "Mail renvoyé, validité réinitialisée à 1 semaine.",
-      "resend-error": "Échec de l'envoi du mail."
+      "resend-error": "Échec de l'envoi du mail.",
+      "guest": "Invité par un organisateur"
     },
     "reservations": {
       "title": "Réservations",

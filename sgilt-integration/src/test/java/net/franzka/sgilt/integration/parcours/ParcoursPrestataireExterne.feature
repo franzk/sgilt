@@ -7,7 +7,8 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
   ajouté à son événement ») ; pas encore activé, il reçoit
   un rappel d'invitation (même lien) ; clé-en-main pas encore publié, rien ; le lien des
   invitations mène à la réservation ; email d'un compte qui
-  n'est pas un prestataire (client, admin, ou compte Keycloak sans pendant en base), refus (409).
+  n'est pas un prestataire (client, admin), refus (409) ; compte Keycloak sans pendant en base,
+  erreur technique (500).
   On vérifie à chaque fois les vraies conséquences : réservation rangée, mails, liens d'activation,
   accès du prestataire une fois activé.
 
@@ -187,13 +188,6 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method POST
     Then status 409
 
-    # Un compte Keycloak sans pendant en base (incohérence) : refusé aussi, sans rien créer
-    Given path externeUrl
-    And header Authorization = 'Bearer ' + tokenUser
-    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Orphelin', prestataireEmail: 'orphan-test@sgilt.test', status: 'nouvelle' }
-    When method POST
-    Then status 409
-
     # Conséquence : aucune réservation, aucun lien d'activation
     Given path '/api/v1/user/events/' + eventId
     And header Authorization = 'Bearer ' + tokenUser
@@ -206,8 +200,60 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     And header Authorization = 'Bearer ' + tokenAdmin
     When method GET
     Then status 200
-    And match response[*].email !contains 'orphan-test@sgilt.test'
     And match response[*].email !contains 'user2-test@sgilt.test'
+
+  Scenario: Email d'un compte Keycloak sans utilisateur en base — erreur technique (500), rien n'est créé ni supprimé
+
+    # Incohérence de notre côté (compte Keycloak sans pendant en base), pas une erreur de saisie de
+    # l'organisateur : erreur technique, pas un refus métier.
+    * def orphanEmail = 'orphan-test@sgilt.test'
+
+    # File des mails vidée : on ne cherchera que ce que ce scénario produit
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Orphelin', prestataireEmail: '#(orphanEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 500
+
+    # Conséquence : aucune réservation
+    Given path '/api/v1/user/events/' + eventId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    * def allReservations = karate.jsonPath(response, '$.rubriques[*].reservations[*]')
+    And match allReservations == '#[0]'
+
+    # Aucun lien d'activation
+    Given path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains orphanEmail
+
+    # Aucun mail d'invitation
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def unexpectedMail = response.find(m => m.payload.includes(orphanEmail))
+    And match unexpectedMail == null
+
+    # Le compte Keycloak existant n'a pas été supprimé (pas de compensation : ce n'est pas l'appel qui
+    # l'a créé), et il n'a toujours pas d'utilisateur en base
+    * def orphanToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(orphanEmail, 'Test1234!')
+    Given url baseUrl
+    And path '/api/v1/users/me'
+    And header Authorization = 'Bearer ' + orphanToken
+    When method GET
+    Then status 404
 
   Scenario: Email inconnu — onboarding du prestataire externe, ajout par un 2e organisateur, activation
 
@@ -260,6 +306,21 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     And match response contains { prestataireName: 'Mathis Traiteur', status: 'en_discussion' }
     # Pas de fiche publique : son slug technique n'est pas exposé
     And match response.prestataireSlug == null
+
+    # Son compte n'est pas encore activé : ce n'est pas une invitation client du BO
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains guestEmail
+
+    # L'organisateur écrit sur la réservation avant que le prestataire n'ait activé son compte :
+    # rien ne doit lui parvenir (vérifié une fois activé, section 4)
+    Given path '/api/v1/reservations/' + firstReservationId + '/feed/notes'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { title: 'Menu', content: 'Je vous envoie le menu ce soir.', isPersonal: false }
+    When method POST
+    Then status 201
 
     # ── 2. Un 2e organisateur ajoute le même prestataire : même prestataire, rappel d'invitation ──
     Given path '/api/v1/user/events'
@@ -364,6 +425,9 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     And match response.items[0].href == '/pro/reservations/' + thirdReservationId
     And match response.items[0].params.eventDateLabel == ' du 12 juin 2027'
+    # La note écrite avant son activation (section 1), traitée bien avant, ne lui est jamais parvenue
+    * def noteNotifications = karate.filter(response.items, n => n.messageKey == 'notification.reservation.note_added')
+    And match noteNotifications == '#[0]'
 
     # … et par le mail « X vous a ajouté à son événement », sans invitation ni onboarding. Le mail
     # part de sgilt-notifications, après la réponse : la file est lue sans être vidée (requeue)
@@ -455,6 +519,20 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Then status 200
     And match response.prestataireName == 'Léa Fleurs'
 
+    # Son compte n'est pas encore activé : ce n'est pas une invitation client du BO
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    And match response[*].email !contains proEmail
+
+    # L'organisateur écrit sur la réservation avant que le prestataire n'ait activé son compte
+    Given path '/api/v1/reservations/' + reservationId + '/feed/notes'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { title: 'Avant', content: 'Note écrite avant son activation.', isPersonal: false }
+    When method POST
+    Then status 201
+
     # Il active son compte et la retrouve
     * def actionToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').buildActionTokenForEmail(proEmail)
     Given path '/api/v1/onboarding/verify'
@@ -474,6 +552,62 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method GET
     Then status 200
     And match response[*].id contains reservationId
+
+    # Une fois activé, une nouvelle note de l'organisateur lui parvient — et seulement celle-là :
+    # la note écrite avant son activation ne lui a jamais été notifiée
+    Given path '/api/v1/reservations/' + reservationId + '/feed/notes'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { title: 'Après', content: 'Note écrite après son activation.', isPersonal: false }
+    When method POST
+    Then status 201
+
+    * def noteNotificationsOf = items => karate.filter(items, n => n.messageKey == 'notification.reservation.note_added')
+    Given url notificationsBaseUrl
+    And path '/api/v1/notifications'
+    And header Authorization = 'Bearer ' + proToken
+    And retry until noteNotificationsOf(response.items).length > 0
+    When method GET
+    Then status 200
+    And match noteNotificationsOf(response.items) == '#[1]'
+
+  Scenario: Prestataire provisionné avec un email en casse mixte, saisi en minuscules — rappel d'invitation quand même
+
+    Given path '/api/v1/admin/prestataires'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: 'Paul.Casse@sgilt.test', firstName: 'Paul', lastName: 'Casse',
+        slug: 'paul-casse-photo', prestataireName: 'Paul Photo',
+        category: 'services', subcat: 'photographe', cleEnMain: false
+      }
+      """
+    When method POST
+    Then status 201
+
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
+    Given url baseUrl
+    And path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Paul', prestataireEmail: 'paul.casse@sgilt.test', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Conséquence : son lien en attente est retrouvé malgré la casse, le rappel part
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def reminderMail = response.find(m => m.payload.toLowerCase().includes('paul.casse@sgilt.test') && m.payload.includes('"PRESTATAIRE_INVITATION_REMINDER_EMAIL"'))
+    And match reminderMail != null
+    And match reminderMail.payload contains '&reservation=' + reservationId
 
   Scenario: Prestataire activé — la réservation lui arrive directement, sans invitation
 
@@ -596,3 +730,40 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method GET
     Then status 200
     And match response.prestataireName == 'Hugo Traiteur'
+
+  Scenario: Prestataire externe activé sans son lien (« mot de passe oublié ») — activé à sa première connexion
+
+    * def guestEmail = 'nina.oubli@sgilt.test'
+
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Nina Photo', prestataireEmail: '#(guestEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Il choisit un mot de passe via Keycloak, sans le lien de son invitation, et se connecte
+    * Java.type('net.franzka.sgilt.integration.IntegrationTestContext').setPasswordForUser(guestEmail, 'Oubli1234!')
+    * def guestToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(guestEmail, 'Oubli1234!')
+
+    # Première connexion : le front charge son profil pro, ce qui active son compte
+    Given path '/api/v1/pro/me'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response.email == guestEmail
+
+    # Désormais actif, il est notifié des notes de l'organisateur
+    Given path '/api/v1/reservations/' + reservationId + '/feed/notes'
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { title: 'Séance', content: 'On cale la séance photo ?', isPersonal: false }
+    When method POST
+    Then status 201
+
+    Given url notificationsBaseUrl
+    And path '/api/v1/notifications'
+    And header Authorization = 'Bearer ' + guestToken
+    And retry until response.items.length > 0 && response.items[0].messageKey == 'notification.reservation.note_added'
+    When method GET
+    Then status 200
+    And match response.items[0].href == '/pro/reservations/' + reservationId

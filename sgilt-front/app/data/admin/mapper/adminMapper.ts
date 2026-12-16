@@ -63,6 +63,7 @@ export function mapPrestataireOnboardingPending(
     email: dto.email,
     linkSentAt: dto.linkSentAt,
     linkExpiresAt: dto.linkExpiresAt,
+    guest: dto.guest,
   }
 }
 

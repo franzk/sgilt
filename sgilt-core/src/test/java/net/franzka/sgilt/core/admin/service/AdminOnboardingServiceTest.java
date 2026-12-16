@@ -10,6 +10,8 @@ import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
 import net.franzka.sgilt.core.onboarding.mapper.OnboardingMapper;
 import net.franzka.sgilt.core.onboarding.service.OnboardingSessionService;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
+import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireOnboardingPendingDto;
 import net.franzka.sgilt.core.prestataire.mapper.PrestataireMapper;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
@@ -30,7 +32,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -88,7 +94,7 @@ class AdminOnboardingServiceTest {
                     .expiresAt(Instant.now().plus(Duration.ofDays(6)))
                     .build();
             PrestataireOnboardingPendingDto dto = new PrestataireOnboardingPendingDto(
-                    prestataire.getId(), prestataire.getName(), EMAIL, token.getCreatedAt(), token.getExpiresAt());
+                    prestataire.getId(), prestataire.getName(), EMAIL, token.getCreatedAt(), token.getExpiresAt(), false);
             when(actionTokenService.findAllByType(ActionType.PRESTATAIRE_ONBOARDING)).thenReturn(List.of(token));
             when(actionTokenService.readPayload(token)).thenReturn(Map.of("email", EMAIL));
             when(prestataireService.getByUtilisateurEmail(EMAIL)).thenReturn(prestataire);
@@ -131,6 +137,21 @@ class AdminOnboardingServiceTest {
             when(prestataireService.relaunchOnboarding(prestataire)).thenReturn(false);
 
             assertThat(adminOnboardingService.resendOnboardingEmail(prestataire.getId())).isFalse();
+        }
+
+        @Test
+        void givenGuestPrestataire_whenResendOnboardingEmail_thenThrowsInvalidStateWithoutRelaunching() {
+            Prestataire guest = Prestataire.builder()
+                    .id(UUID.randomUUID())
+                    .utilisateur(utilisateur)
+                    .name("DJ beau-frère")
+                    .status(PrestataireStatus.GUEST)
+                    .build();
+            when(prestataireService.getById(guest.getId())).thenReturn(guest);
+
+            assertThatThrownBy(() -> adminOnboardingService.resendOnboardingEmail(guest.getId()))
+                    .isInstanceOf(PrestataireInvalidStateException.class);
+            verify(prestataireService, never()).relaunchOnboarding(any());
         }
     }
 

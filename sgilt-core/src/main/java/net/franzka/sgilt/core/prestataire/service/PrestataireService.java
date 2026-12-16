@@ -29,6 +29,7 @@ import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.storage.FileStorageException;
 import net.franzka.sgilt.core.storage.FileStorageService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.domain.UtilisateurStatus;
 import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -326,6 +327,17 @@ public class PrestataireService {
     }
 
     /**
+     * Indique si un utilisateur est un prestataire (fiche non supprimée), pour distinguer les
+     * clients des prestataires parmi des utilisateurs.
+     *
+     * @param utilisateur l'utilisateur
+     * @return {@code true} s'il a une fiche prestataire
+     */
+    public boolean isPrestataire(Utilisateur utilisateur) {
+        return prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur).isPresent();
+    }
+
+    /**
      * Compte les prestataires rattachés à une sous-catégorie, supprimés compris.
      *
      * @param subcatKey la clé de la sous-catégorie
@@ -336,19 +348,29 @@ public class PrestataireService {
     }
 
     /**
-     * Résultat d'une création de fiche : la fiche créée et si la notification associée a bien été
-     * délivrée — {@code true} aussi si aucune notification n'était due à ce stade (flow
-     * clé-en-main, voir {@link #createPrestataireCleEnMain}).
+     * Résultat d'une création de fiche : la fiche créée et le mail d'onboarding à envoyer, une fois
+     * la transaction commitée (voir {@link #sendOnboardingEmail}).
      *
-     * @param prestataire            la fiche créée et persistée
-     * @param notificationDelivered {@code true} si le mail a bien été envoyé, ou si aucun n'était dû
+     * @param prestataire     la fiche créée et persistée
+     * @param onboardingEmail le mail d'onboarding à envoyer, ou {@code null} si aucun n'est dû à ce
+     *                        stade (flow clé-en-main, voir {@link #createPrestataireCleEnMain})
      */
-    public record CreationResult(Prestataire prestataire, boolean notificationDelivered) {}
+    public record CreationResult(Prestataire prestataire, @Nullable OnboardingEmail onboardingEmail) {}
+
+    /**
+     * Mail d'onboarding prêt à partir : tout est résolu dans la transaction, pour l'envoyer après
+     * son commit.
+     *
+     * @param email        l'email du prestataire
+     * @param greetingName le prénom utilisé pour la salutation
+     * @param actionUrl    le lien d'activation
+     */
+    public record OnboardingEmail(String email, String greetingName, String actionUrl) {}
 
     /**
      * Crée une fiche prestataire vierge en flow clé-en-main — statut
      * {@link PrestataireStatus#WAITING_FOR_CREATION_SERVICE}. Le prestataire n'a jamais interagi
-     * avec Sgilt à ce stade : aucune notification n'est envoyée, le mail (avec lien d'activation)
+     * avec Sgilt à ce stade : aucune notification n'est due, le mail (avec lien d'activation)
      * part à la publication (voir {@link #publish}).
      *
      * @param utilisateur l'utilisateur déjà créé et lié à ce prestataire
@@ -356,39 +378,51 @@ public class PrestataireService {
      * @param name        le nom du prestataire
      * @param categoryKey la clé de catégorie
      * @param subcatKey   la clé de sous-catégorie, qui appartient à la catégorie
-     * @return la fiche créée ; la notification est toujours considérée comme délivrée (aucune n'est due)
+     * @return la fiche créée, sans mail d'onboarding
      */
     public CreationResult createPrestataireCleEnMain(
             Utilisateur utilisateur, String slug, String name, String categoryKey, String subcatKey) {
         Prestataire prestataire = buildAndSave(
                 utilisateur, slug, name, categoryKey, subcatKey,
                 PrestataireStatus.WAITING_FOR_CREATION_SERVICE, PrestataireFlow.CREATION_CLE_EN_MAIN);
-        return new CreationResult(prestataire, true);
+        return new CreationResult(prestataire, null);
     }
 
     /**
      * Crée une fiche prestataire vierge en flow autonome — statut {@link PrestataireStatus#DRAFT}
-     * — et envoie immédiatement le mail d'activation (lien pour définir le mot de passe).
+     * — et son lien d'activation (pour définir le mot de passe). Le mail qui le porte est à envoyer
+     * par l'appelant une fois la transaction commitée (voir {@link #sendOnboardingEmail}), pour ne
+     * jamais transmettre un lien dont le jeton n'aurait pas été écrit en base.
      *
      * @param utilisateur l'utilisateur déjà créé et lié à ce prestataire
      * @param slug        le slug public de la fiche
      * @param name        le nom du prestataire
      * @param categoryKey la clé de catégorie
      * @param subcatKey   la clé de sous-catégorie, qui appartient à la catégorie
-     * @return la fiche créée et si le mail d'activation a bien été délivré
+     * @return la fiche créée et son mail d'onboarding à envoyer
      */
     public CreationResult createPrestataireAutonome(
             Utilisateur utilisateur, String slug, String name, String categoryKey, String subcatKey) {
         Prestataire prestataire = buildAndSave(
                 utilisateur, slug, name, categoryKey, subcatKey,
                 PrestataireStatus.DRAFT, PrestataireFlow.CREATION_AUTONOME);
-        return new CreationResult(prestataire, startOnboarding(utilisateur.getEmail(), utilisateur.getFirstName()));
+        String actionUrl = actionLinkService.createLink(
+                ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", utilisateur.getEmail()));
+        return new CreationResult(prestataire,
+                new OnboardingEmail(utilisateur.getEmail(), utilisateur.getFirstName(), actionUrl));
     }
 
-    // Crée le lien d'activation et envoie le mail d'onboarding ; true si le mail a été délivré.
-    private boolean startOnboarding(String email, String greetingName) {
-        String actionUrl = actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", email));
-        return prestataireMailerService.sendPrestataireOnboardingEmail(email, greetingName, actionUrl);
+    /**
+     * Envoie le mail d'onboarding préparé à la création d'une fiche, à appeler une fois la
+     * transaction de création commitée.
+     *
+     * @param onboardingEmail le mail à envoyer, ou {@code null} si aucun n'est dû
+     * @return {@code true} si le mail a bien été délivré, ou si aucun n'était dû
+     */
+    public boolean sendOnboardingEmail(@Nullable OnboardingEmail onboardingEmail) {
+        if (onboardingEmail == null) return true;
+        return prestataireMailerService.sendPrestataireOnboardingEmail(
+                onboardingEmail.email(), onboardingEmail.greetingName(), onboardingEmail.actionUrl());
     }
 
     /**
@@ -411,13 +445,13 @@ public class PrestataireService {
 
     /**
      * Prestataire désigné pour une réservation ajoutée par un organisateur, et l'invitation à lui
-     * envoyer une fois la réservation créée (voir {@link #sendExternalInvitation}).
+     * envoyer une fois la réservation créée (voir {@link #prepareExternalInvitation}).
      *
      * @param prestataire le prestataire de la réservation
      * @param invitation  l'invitation à envoyer, ou {@code null} s'il n'y en a pas (pas d'email,
      *                    prestataire déjà activé, clé-en-main pas encore publié)
-     * @param activated   {@code true} si le prestataire a déjà activé son compte Sgilt : il est
-     *                    notifié de l'ajout (ni invité, ni clé-en-main pas encore publié)
+     * @param activated   {@code true} si le prestataire a déjà activé son compte Sgilt (utilisateur
+     *                    ACTIVE) : il est notifié de l'ajout
      */
     public record ExternalDesignation(Prestataire prestataire, @Nullable PendingInvitation invitation,
                                       boolean activated) {}
@@ -456,45 +490,79 @@ public class PrestataireService {
         }
         Optional<Prestataire> pro = prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(email);
         if (pro.isPresent()) {
-            // lien en attente : pas encore activé ; aucun : déjà activé, ou clé-en-main pas encore
-            // publié (son lien naîtra à la publication)
+            if (pro.get().getUtilisateur().getStatus() == UtilisateurStatus.ACTIVE) {
+                return new ExternalDesignation(pro.get(), null, true);
+            }
+            // pas encore activé : rappel avec son lien en attente ; aucun lien : clé-en-main pas
+            // encore publié (son lien naîtra à la publication), rien
             PendingInvitation reminder = actionTokenService
                     .findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, email)
                     .map(token -> new PendingInvitation(actionLinkService.rebuildLink(token), true))
                     .orElse(null);
-            boolean activated = reminder == null
-                    && pro.get().getStatus() != PrestataireStatus.WAITING_FOR_CREATION_SERVICE;
-            return new ExternalDesignation(pro.get(), reminder, activated);
+            return new ExternalDesignation(pro.get(), reminder, false);
         }
         ensureNotANonProAccount(email);
-        // le compte Keycloak vient d'être créé par l'appelant ; prénom et nom viendront à l'activation
-        Utilisateur utilisateur = utilisateurService.createUtilisateur("", "", email, null);
+        // le compte Keycloak vient d'être créé par l'appelant ; prénom et nom viendront à l'activation,
+        // qui le passera ACTIVE
+        Utilisateur utilisateur = utilisateurService.createInvitedUtilisateur("", "", email, null);
         String activationUrl = actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", email));
         return new ExternalDesignation(createGuest(name, utilisateur), new PendingInvitation(activationUrl, false), false);
     }
 
     /**
-     * Envoie au prestataire d'une réservation externe l'invitation préparée par
-     * {@link #designateExternalPrestataire}, s'il y en a une : son lien d'activation mène à la
-     * réservation. Un mail non délivré n'empêche pas l'ajout (la réservation est utile à
-     * l'organisateur dès la saisie) : il est seulement journalisé.
+     * Mail d'invitation d'un prestataire externe prêt à partir : tout est résolu dans la
+     * transaction, pour l'envoyer après son commit (voir {@link #sendExternalInvitation}).
+     *
+     * @param prestataireId      le prestataire invité (journalisation)
+     * @param email              l'email du prestataire
+     * @param reminder           {@code true} s'il avait déjà été invité (rappel)
+     * @param organizerFirstName le prénom de l'organisateur
+     * @param organizerFullName  le prénom et le nom de l'organisateur
+     * @param eventDate          la date de l'événement, ou {@code null} si elle n'est pas fixée
+     * @param activationUrl      le lien d'activation, qui mène à la réservation
+     */
+    public record ExternalInvitationEmail(UUID prestataireId, String email, boolean reminder,
+                                          String organizerFirstName, String organizerFullName,
+                                          @Nullable LocalDate eventDate, String activationUrl) {}
+
+    /**
+     * Prépare le mail d'invitation du prestataire d'une réservation externe, à partir de
+     * l'invitation préparée par {@link #designateExternalPrestataire} : son lien d'activation mène
+     * à la réservation. À appeler dans la transaction, une fois la réservation créée ; le mail part
+     * après son commit (voir {@link #sendExternalInvitation}).
      *
      * @param designation   le prestataire désigné et son invitation éventuelle
      * @param organizer     l'organisateur qui l'a ajouté
      * @param eventDate     la date de l'événement, ou {@code null} si elle n'est pas fixée
      * @param reservationId la réservation créée, où mène le lien
+     * @return le mail à envoyer, ou {@code null} s'il n'y a pas d'invitation
      */
-    public void sendExternalInvitation(ExternalDesignation designation, Utilisateur organizer,
-                                       @Nullable LocalDate eventDate, UUID reservationId) {
+    public @Nullable ExternalInvitationEmail prepareExternalInvitation(
+            ExternalDesignation designation, Utilisateur organizer, @Nullable LocalDate eventDate, UUID reservationId) {
         PendingInvitation invitation = designation.invitation();
-        if (invitation == null) return;
+        if (invitation == null) return null;
         Prestataire prestataire = designation.prestataire();
         String fullName = (organizer.getFirstName() + " " + organizer.getLastName()).trim();
+        return new ExternalInvitationEmail(prestataire.getId(), prestataire.getUtilisateur().getEmail(),
+                invitation.reminder(), organizer.getFirstName(), fullName, eventDate,
+                invitation.activationUrl() + "&reservation=" + reservationId);
+    }
+
+    /**
+     * Envoie le mail d'invitation d'un prestataire externe, à appeler une fois la transaction qui a
+     * créé la réservation commitée. Un mail non délivré n'empêche pas l'ajout (la réservation est
+     * utile à l'organisateur dès la saisie) : il est seulement journalisé.
+     *
+     * @param invitationEmail le mail préparé par {@link #prepareExternalInvitation}, ou {@code null}
+     *                        s'il n'y en a pas
+     */
+    public void sendExternalInvitation(@Nullable ExternalInvitationEmail invitationEmail) {
+        if (invitationEmail == null) return;
         boolean delivered = prestataireMailerService.sendPrestataireInvitationEmail(
-                prestataire.getUtilisateur().getEmail(), invitation.reminder(), organizer.getFirstName(), fullName,
-                eventDate, invitation.activationUrl() + "&reservation=" + reservationId);
+                invitationEmail.email(), invitationEmail.reminder(), invitationEmail.organizerFirstName(),
+                invitationEmail.organizerFullName(), invitationEmail.eventDate(), invitationEmail.activationUrl());
         if (!delivered) {
-            log.warn("Invitation non délivrée pour le prestataire {}", prestataire.getId());
+            log.warn("Invitation non délivrée pour le prestataire {}", invitationEmail.prestataireId());
         }
     }
 

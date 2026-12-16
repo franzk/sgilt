@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
+import net.franzka.sgilt.core.keycloak.KeycloakException;
 import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
 import net.franzka.sgilt.core.keycloak.KeycloakUserAlreadyExistsException;
 import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
@@ -129,6 +130,8 @@ public class EvenementController implements EvenementApi {
      * prestataire quand son email est inconnu de Sgilt :
      * 1. compte Keycloak (rôle PRO, sans mot de passe utilisable), seulement pour un email inconnu
      * 2. transaction courte : utilisateur et prestataire externe si besoin, puis la réservation
+     * 3. une fois la transaction commitée : invitation du prestataire s'il n'a pas encore activé
+     * de compte (un mail non délivré est seulement journalisé)
      * Si la transaction échoue, le compte KC est supprimé (compensation, voir
      * {@link KeycloakProvisioningTransaction}).
      *
@@ -136,7 +139,9 @@ public class EvenementController implements EvenementApi {
      * @param body    la rubrique, le nom et l'email du prestataire, le statut de départ
      * @return 201 Created avec l'identifiant de la réservation créée
      * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
-     *         prestataire, ou d'un compte Keycloak sans utilisateur en base
+     *         prestataire (409)
+     * @throws KeycloakException si l'email est celui d'un compte Keycloak sans utilisateur en base :
+     *         incohérence technique, pas une erreur de saisie (500)
      */
     @Override
     public ResponseEntity<AddExternalReservationResponse> addExternalReservation(UUID eventId, AddExternalReservationRequest body) {
@@ -149,20 +154,26 @@ public class EvenementController implements EvenementApi {
                 : null;
 
         // 2. On ouvre une courte transaction pour créer les entités en BDD (compensation KC en cas d'échec)
-        UUID reservationId = keycloakProvisioningTransaction.createEntities(kcUserId, () ->
-                evenementService.addExternalReservation(eventId, currentUserService.get(), body).getId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(new AddExternalReservationResponse(reservationId));
+        EvenementService.ExternalReservationResult result = keycloakProvisioningTransaction.createEntities(kcUserId, () ->
+                evenementService.addExternalReservation(eventId, currentUserService.get(), body));
+
+        // 3. Invitation, une fois la transaction commitée : son lien mène à un jeton et une réservation écrits en base
+        prestataireService.sendExternalInvitation(result.invitationEmail());
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AddExternalReservationResponse(result.reservation().getId()));
     }
 
     // Crée le compte Keycloak d'un prestataire externe, sans nom (le nom saisi est commercial, pas
     // celui d'une personne). Un compte déjà présent dans Keycloak alors qu'il n'est pas en base est
-    // une incohérence : l'email est refusé.
+    // une incohérence de notre côté, pas une erreur de saisie de l'organisateur : erreur technique
+    // (500, KeycloakException n'a pas de mapping dédié), journalisée pour être corrigée. La cause
+    // n'est pas chaînée : Spring chercherait un handler parmi les causes, et celui de
+    // KeycloakUserAlreadyExistsException répondrait 400.
     private String createProAccount(String email) {
         try {
             return keycloakAdminService.createProUserWithoutPassword(email, null, null);
         } catch (KeycloakUserAlreadyExistsException e) {
-            log.error("Compte Keycloak sans utilisateur en base pour l'email {}", email);
-            throw new GuestEmailUnavailableException(email, "compte Keycloak sans utilisateur en base");
+            log.error("Compte Keycloak sans utilisateur en base pour l'email {}", email, e);
+            throw new KeycloakException("Compte Keycloak sans utilisateur en base pour l'email " + email);
         }
     }
 }

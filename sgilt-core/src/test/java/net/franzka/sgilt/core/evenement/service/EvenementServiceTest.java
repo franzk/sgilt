@@ -624,26 +624,31 @@ class EvenementServiceTest {
                     event, guest, utilisateur, event.getDate(), "musique-animation", ReservationStatus.IN_DISCUSSION, false))
                     .thenReturn(created);
 
-            Reservation reservation = evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
+            EvenementService.ExternalReservationResult result = evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
                     "musique-animation", " DJ Max ", "dj@exemple.fr", ExternalReservationStartStatus.EN_DISCUSSION));
 
-            assertThat(reservation).isSameAs(created);
+            assertThat(result.reservation()).isSameAs(created);
             verify(evenementRepository, never()).save(any());
         }
 
         @Test
-        void givenReservationCreated_whenAddExternalReservation_thenSendsTheInvitationWithItsId() {
+        void givenReservationCreated_whenAddExternalReservation_thenPreparesTheInvitationWithItsIdWithoutSendingIt() {
             Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(new EvenementRubrique("lieu"))));
             Utilisateur utilisateur = givenOwnerOf(event);
+            PrestataireService.ExternalInvitationEmail invitationEmail = mock(PrestataireService.ExternalInvitationEmail.class);
             when(prestataireService.designateExternalPrestataire("DJ Max", "dj@exemple.fr")).thenReturn(designation);
             when(reservationService.createExternal(any(), any(), any(), any(), any(), any(), anyBoolean())).thenReturn(created);
+            when(prestataireService.prepareExternalInvitation(designation, utilisateur, event.getDate(), created.getId()))
+                    .thenReturn(invitationEmail);
 
-            evenementService.addExternalReservation(EVENT_ID, utilisateur, new AddExternalReservationRequest(
-                    "lieu", "DJ Max", "dj@exemple.fr", ExternalReservationStartStatus.NOUVELLE));
+            EvenementService.ExternalReservationResult result = evenementService.addExternalReservation(EVENT_ID, utilisateur,
+                    new AddExternalReservationRequest("lieu", "DJ Max", "dj@exemple.fr", ExternalReservationStartStatus.NOUVELLE));
 
+            assertThat(result.invitationEmail()).isSameAs(invitationEmail);
             InOrder inOrder = inOrder(reservationService, prestataireService);
             inOrder.verify(reservationService).createExternal(any(), any(), any(), any(), any(), any(), anyBoolean());
-            inOrder.verify(prestataireService).sendExternalInvitation(designation, utilisateur, event.getDate(), created.getId());
+            inOrder.verify(prestataireService).prepareExternalInvitation(designation, utilisateur, event.getDate(), created.getId());
+            verify(prestataireService, never()).sendExternalInvitation(any());
         }
 
         @Test

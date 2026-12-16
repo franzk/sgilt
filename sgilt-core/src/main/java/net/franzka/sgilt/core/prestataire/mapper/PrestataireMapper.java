@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.prestataire.domain.Engagement;
 import net.franzka.sgilt.core.prestataire.domain.MediaUtils;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.prestataire.dto.*;
 import org.mapstruct.*;
 
@@ -18,7 +19,7 @@ import java.util.List;
  * Mapper MapStruct pour l'entité {@link Prestataire}.
  * Les champs JSONB (stockés en String) sont désérialisés via des méthodes @Named.
  */
-@Mapper(componentModel = MappingConstants.ComponentModel.SPRING)
+@Mapper(componentModel = MappingConstants.ComponentModel.SPRING, imports = PrestataireStatus.class)
 @Slf4j
 public abstract class PrestataireMapper {
 
@@ -51,6 +52,7 @@ public abstract class PrestataireMapper {
      * Mappe un prestataire et les métadonnées de son lien d'onboarding vers le DTO du back-office
      * listant les onboardings en attente. {@code linkSentAt}/{@code linkExpiresAt} proviennent du
      * token d'action associé (hors du domaine prestataire), fournis par l'appelant.
+     * {@code guest} : prestataire externe ({@link PrestataireStatus#GUEST}).
      *
      * @param prestataire   l'entité source (email résolu depuis l'utilisateur lié)
      * @param linkSentAt    date de création du lien envoyé par email
@@ -60,6 +62,8 @@ public abstract class PrestataireMapper {
     @Mapping(target = "prestataireId", source = "prestataire.id")
     @Mapping(target = "prestataireName", source = "prestataire.name")
     @Mapping(target = "email", source = "prestataire.utilisateur.email")
+    @Mapping(target = "guest",
+            expression = "java(prestataire.getStatus() == PrestataireStatus.GUEST)")
     public abstract PrestataireOnboardingPendingDto toOnboardingPendingDto(
             Prestataire prestataire, Instant linkSentAt, Instant linkExpiresAt);
 

@@ -17,9 +17,9 @@ import net.franzka.sgilt.core.evenement.dto.JournalEvenementDto;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
+import net.franzka.sgilt.core.keycloak.KeycloakException;
 import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
 import net.franzka.sgilt.core.keycloak.KeycloakUserAlreadyExistsException;
-import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.security.CurrentUserService;
@@ -27,6 +27,7 @@ import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -45,6 +46,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -259,6 +261,9 @@ class EvenementControllerTest {
             return new AddExternalReservationRequest("musique-animation", "DJ Max", email, ExternalReservationStartStatus.CONFIRMEE);
         }
 
+        private final PrestataireService.ExternalInvitationEmail invitationEmail =
+                mock(PrestataireService.ExternalInvitationEmail.class);
+
         // la création en base s'exécute (transaction et compensation : voir KeycloakProvisioningTransactionTest)
         private UUID givenReservationCreatedFor(AddExternalReservationRequest body) {
             UUID reservationId = UUID.randomUUID();
@@ -266,8 +271,32 @@ class EvenementControllerTest {
                     .thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(1).get());
             when(currentUserService.get()).thenReturn(utilisateur);
             when(evenementService.addExternalReservation(eventId, utilisateur, body))
-                    .thenReturn(Reservation.builder().id(reservationId).build());
+                    .thenReturn(new EvenementService.ExternalReservationResult(
+                            Reservation.builder().id(reservationId).build(), invitationEmail));
             return reservationId;
+        }
+
+        @Test
+        void givenReservationCreated_whenAddExternalReservation_thenSendsTheInvitationAfterTheTransaction() {
+            AddExternalReservationRequest body = request(EMAIL);
+            when(prestataireService.requiresExternalOnboarding(EMAIL)).thenReturn(false);
+            givenReservationCreatedFor(body);
+
+            controller.addExternalReservation(eventId, body);
+
+            InOrder inOrder = inOrder(keycloakProvisioningTransaction, prestataireService);
+            inOrder.verify(keycloakProvisioningTransaction).createEntities(any(), any());
+            inOrder.verify(prestataireService).sendExternalInvitation(invitationEmail);
+        }
+
+        @Test
+        void givenDbCreationFails_whenAddExternalReservation_thenSendsNoInvitation() {
+            AddExternalReservationRequest body = request(EMAIL);
+            when(prestataireService.requiresExternalOnboarding(EMAIL)).thenReturn(false);
+            when(keycloakProvisioningTransaction.createEntities(any(), any())).thenThrow(new RuntimeException("commit"));
+
+            assertThatThrownBy(() -> controller.addExternalReservation(eventId, body)).isInstanceOf(RuntimeException.class);
+            verify(prestataireService, never()).sendExternalInvitation(any());
         }
 
         @Test
@@ -309,14 +338,16 @@ class EvenementControllerTest {
         }
 
         @Test
-        void givenEmailOnlyInKeycloak_whenAddExternalReservation_thenThrowsUnavailableWithoutCreatingAnything() {
+        void givenEmailOnlyInKeycloak_whenAddExternalReservation_thenThrowsTechnicalErrorWithoutCreatingAnything() {
             AddExternalReservationRequest body = request(EMAIL);
             when(prestataireService.requiresExternalOnboarding(EMAIL)).thenReturn(true);
             when(keycloakAdminService.createProUserWithoutPassword(EMAIL, null, null))
                     .thenThrow(new KeycloakUserAlreadyExistsException(EMAIL, new RuntimeException("409")));
 
             assertThatThrownBy(() -> controller.addExternalReservation(eventId, body))
-                    .isInstanceOf(GuestEmailUnavailableException.class);
+                    .isExactlyInstanceOf(KeycloakException.class)
+                    // sans cause chaînée : Spring la résoudrait vers le handler 400 de KeycloakUserAlreadyExistsException
+                    .hasNoCause();
             verify(keycloakProvisioningTransaction, never()).createEntities(any(), any());
         }
     }

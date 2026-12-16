@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -44,6 +45,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -110,12 +112,13 @@ class AdminControllerTest {
             when(keycloakAdminService.createProUserWithoutPassword("pro@sgilt.fr", "Jean", "Dupont"))
                     .thenReturn("kc-user-id");
             Utilisateur utilisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
-            when(utilisateurService.createUtilisateur("Jean", "Dupont", "pro@sgilt.fr", null)).thenReturn(utilisateur);
+            when(utilisateurService.createInvitedUtilisateur("Jean", "Dupont", "pro@sgilt.fr", null)).thenReturn(utilisateur);
             Prestataire prestataire = Prestataire.builder()
                     .id(UUID.randomUUID()).utilisateur(utilisateur).slug("studio-fleur").build();
             when(prestataireService.createPrestataireCleEnMain(
                     utilisateur, "studio-fleur", "Studio Fleur", "services", "photographe"))
-                    .thenReturn(new PrestataireService.CreationResult(prestataire, true));
+                    .thenReturn(new PrestataireService.CreationResult(prestataire, null));
+            when(prestataireService.sendOnboardingEmail(null)).thenReturn(true);
 
             ResponseEntity<ProvisionPrestataireResponse> response = controller.provisionPrestataire(request);
 
@@ -126,22 +129,29 @@ class AdminControllerTest {
         }
 
         @Test
-        void givenAutonomeFlow_whenProvisionPrestataire_thenCreatesViaAutonome() {
+        void givenAutonomeFlow_whenProvisionPrestataire_thenCreatesViaAutonomeThenSendsTheOnboardingEmailAfterTheTransaction() {
             stubTransactionExecution();
+            PrestataireService.OnboardingEmail onboardingEmail =
+                    new PrestataireService.OnboardingEmail("pro@sgilt.fr", "Jean", "https://sgilt.fr/onboarding/verify?token=abc");
             ProvisionPrestataireRequest autonomeRequest = new ProvisionPrestataireRequest(
                     "pro@sgilt.fr", "Jean", "Dupont", "studio-fleur", "Studio Fleur", "services", "photographe", false);
             when(keycloakAdminService.createProUserWithoutPassword(any(), any(), any())).thenReturn("kc-user-id");
             Utilisateur utilisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
-            when(utilisateurService.createUtilisateur(any(), any(), any(), any())).thenReturn(utilisateur);
+            when(utilisateurService.createInvitedUtilisateur(any(), any(), any(), any())).thenReturn(utilisateur);
             Prestataire prestataire = Prestataire.builder()
                     .id(UUID.randomUUID()).utilisateur(utilisateur).slug("studio-fleur").build();
             when(prestataireService.createPrestataireAutonome(
                     utilisateur, "studio-fleur", "Studio Fleur", "services", "photographe"))
-                    .thenReturn(new PrestataireService.CreationResult(prestataire, true));
+                    .thenReturn(new PrestataireService.CreationResult(prestataire, onboardingEmail));
+            when(prestataireService.sendOnboardingEmail(onboardingEmail)).thenReturn(true);
 
-            controller.provisionPrestataire(autonomeRequest);
+            ResponseEntity<ProvisionPrestataireResponse> response = controller.provisionPrestataire(autonomeRequest);
 
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
             verify(prestataireService, never()).createPrestataireCleEnMain(any(), any(), any(), any(), any());
+            InOrder inOrder = inOrder(keycloakProvisioningTransaction, prestataireService);
+            inOrder.verify(keycloakProvisioningTransaction).createEntities(eq("kc-user-id"), any());
+            inOrder.verify(prestataireService).sendOnboardingEmail(onboardingEmail);
         }
 
         @Test
@@ -149,10 +159,11 @@ class AdminControllerTest {
             stubTransactionExecution();
             when(keycloakAdminService.createProUserWithoutPassword(any(), any(), any())).thenReturn("kc-user-id");
             Utilisateur utilisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
-            when(utilisateurService.createUtilisateur(any(), any(), any(), any())).thenReturn(utilisateur);
+            when(utilisateurService.createInvitedUtilisateur(any(), any(), any(), any())).thenReturn(utilisateur);
             Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).utilisateur(utilisateur).build();
             when(prestataireService.createPrestataireCleEnMain(any(), any(), any(), any(), any()))
-                    .thenReturn(new PrestataireService.CreationResult(prestataire, false));
+                    .thenReturn(new PrestataireService.CreationResult(prestataire, null));
+            when(prestataireService.sendOnboardingEmail(null)).thenReturn(false);
 
             ResponseEntity<ProvisionPrestataireResponse> response = controller.provisionPrestataire(request);
 
@@ -163,7 +174,7 @@ class AdminControllerTest {
         void givenDbCreationFails_whenProvisionPrestataire_thenCreatesEntitiesUnderCompensationOfTheKeycloakUserAndRethrows() {
             stubTransactionExecution();
             when(keycloakAdminService.createProUserWithoutPassword(any(), any(), any())).thenReturn("kc-user-id");
-            when(utilisateurService.createUtilisateur(any(), any(), any(), any()))
+            when(utilisateurService.createInvitedUtilisateur(any(), any(), any(), any()))
                     .thenThrow(new RuntimeException("erreur DB"));
 
             assertThatThrownBy(() -> controller.provisionPrestataire(request))

@@ -10,6 +10,7 @@
     :fixed-rubrique-key="fixedRubriqueKey"
     :submitting="submitting"
     :submit-error="submitError"
+    :organizer-email="currentUser.email"
     @back="leave"
     @submit="onSubmit"
   />
@@ -33,6 +34,7 @@ useHead({ title: t('evenement.external-form.page-title') })
 
 const route = useRoute()
 const { eventId, rubriques, pending, refresh } = useEventContext()
+const currentUser = useCurrentUser()
 
 const rubriqueKeys = computed(() => rubriques.value.map((rubrique) => rubrique.key))
 

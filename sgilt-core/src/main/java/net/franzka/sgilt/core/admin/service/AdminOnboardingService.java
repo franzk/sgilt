@@ -9,6 +9,8 @@ import net.franzka.sgilt.core.onboarding.mapper.OnboardingMapper;
 import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
 import net.franzka.sgilt.core.onboarding.service.OnboardingSessionService;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
+import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireOnboardingPendingDto;
 import net.franzka.sgilt.core.prestataire.mapper.PrestataireMapper;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
@@ -51,13 +53,20 @@ public class AdminOnboardingService {
      * Un pending token peut exister sur une fiche déjà PUBLISHED (cas clé-en-main : le token n'est
      * créé qu'à la publication, voir {@link PrestataireService#publish}) — dans ce cas le mail
      * inclut aussi le lien vers la page, déjà en ligne.
+     * Un prestataire externe ({@link PrestataireStatus#GUEST}) n'est pas relancé d'ici : son
+     * invitation est pilotée par l'organisateur qui l'a ajouté.
      *
      * @param prestataireId identifiant du prestataire dont l'onboarding doit être relancé
      * @return {@code true} si l'envoi a réussi, {@code false} si l'appel au mailer a échoué
      * @throws jakarta.persistence.EntityNotFoundException si aucun onboarding n'est en attente pour ce prestataire
+     * @throws PrestataireInvalidStateException si le prestataire est un prestataire externe
      */
     public boolean resendOnboardingEmail(UUID prestataireId) {
         Prestataire prestataire = prestataireService.getById(prestataireId);
+        if (prestataire.getStatus() == PrestataireStatus.GUEST) {
+            throw new PrestataireInvalidStateException(
+                    "L'invitation d'un prestataire externe est relancée par l'organisateur, pas depuis le back-office");
+        }
         log.info("resendOnboardingEmail — relance de l'onboarding prestataire pour {}", prestataire.getUtilisateur().getEmail());
         return prestataireService.relaunchOnboarding(prestataire);
     }

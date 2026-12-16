@@ -307,12 +307,17 @@ class OnboardingServiceTest {
         }
 
         @Test
-        void givenPrestataireOnboardingToken_whenConfirmAccount_thenDoesNotActivateAnyInvitation() {
-            stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
+        void givenPrestataireOnboardingToken_whenConfirmAccount_thenActivatesTheProAccountWithoutClientInvitationSteps() {
+            ActionToken actionToken = stubValidActionToken(ActionType.PRESTATAIRE_ONBOARDING);
 
             onboardingService.confirmOnboarding(buildRequest());
 
+            // INVITED → ACTIVE (sans effet s'il l'était déjà), avant que le lien ne soit consommé
+            InOrder inOrder = inOrder(utilisateurService, actionTokenService);
+            inOrder.verify(utilisateurService).activateIfInvited(EMAIL);
+            inOrder.verify(actionTokenService).consume(actionToken);
             verify(utilisateurService, never()).activateInvitedUtilisateur(any());
+            verify(utilisateurService, never()).acceptCgu(any());
         }
     }
 

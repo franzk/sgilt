@@ -2,8 +2,8 @@ package net.franzka.sgilt.core.prestataire.exception;
 
 /**
  * Levée lorsqu'un organisateur ajoute un prestataire externe avec un email qui ne peut pas le
- * désigner : celui d'un compte Sgilt qui n'est pas un prestataire (client, admin), ou d'un compte
- * Keycloak sans utilisateur en base (incohérence).
+ * désigner : celui d'un compte Sgilt qui n'est pas un prestataire (client, admin, l'organisateur
+ * lui-même).
  */
 public class GuestEmailUnavailableException extends RuntimeException {
 

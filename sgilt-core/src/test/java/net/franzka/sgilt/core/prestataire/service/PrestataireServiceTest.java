@@ -32,6 +32,7 @@ import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.storage.FileStorageException;
 import net.franzka.sgilt.core.storage.FileStorageService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.domain.UtilisateurStatus;
 import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -321,8 +322,8 @@ class PrestataireServiceTest {
 
             assertThat(captor.getValue().getStatus()).isEqualTo(PrestataireStatus.WAITING_FOR_CREATION_SERVICE);
             assertThat(captor.getValue().getFlow()).isEqualTo(PrestataireFlow.CREATION_CLE_EN_MAIN);
-            assertThat(result.notificationDelivered()).isTrue();
-            verify(prestataireMailerService, never()).sendPrestataireOnboardingEmail(any(), any(), any());
+            assertThat(result.onboardingEmail()).isNull();
+            verifyNoInteractions(prestataireMailerService);
         }
     }
 
@@ -330,34 +331,53 @@ class PrestataireServiceTest {
     class CreatePrestataireAutonome {
 
         @Test
-        void givenAutonomeFlow_whenCreatePrestataire_thenStatusIsDraftAndOnboardingMailSent() {
+        void givenAutonomeFlow_whenCreatePrestataire_thenStatusIsDraftAndOnboardingMailPreparedButNotSent() {
             ArgumentCaptor<Prestataire> captor = ArgumentCaptor.forClass(Prestataire.class);
             when(prestataireRepository.save(captor.capture())).thenAnswer(invocation -> invocation.getArgument(0));
             when(actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", utilisateur.getEmail())))
                     .thenReturn(ACTION_URL);
-            when(prestataireMailerService.sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL))
-                    .thenReturn(true);
 
             PrestataireService.CreationResult result = prestataireService.createPrestataireAutonome(
                     utilisateur, SLUG, "Jean Photographe", "services", "photographe");
 
             assertThat(captor.getValue().getStatus()).isEqualTo(PrestataireStatus.DRAFT);
             assertThat(captor.getValue().getFlow()).isEqualTo(PrestataireFlow.CREATION_AUTONOME);
-            assertThat(result.notificationDelivered()).isTrue();
+            assertThat(result.onboardingEmail())
+                    .isEqualTo(new PrestataireService.OnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL));
+            verifyNoInteractions(prestataireMailerService);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // sendOnboardingEmail
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class SendOnboardingEmail {
+
+        private final PrestataireService.OnboardingEmail onboardingEmail =
+                new PrestataireService.OnboardingEmail("pro@sgilt.fr", "Jean", ACTION_URL);
+
+        @Test
+        void givenNoOnboardingEmail_whenSendOnboardingEmail_thenSendsNothingAndReturnsTrue() {
+            assertThat(prestataireService.sendOnboardingEmail(null)).isTrue();
+            verifyNoInteractions(prestataireMailerService);
         }
 
         @Test
-        void givenMailerFailure_whenCreatePrestataire_thenNotificationDeliveredIsFalse() {
-            when(prestataireRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-            when(actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", utilisateur.getEmail())))
-                    .thenReturn(ACTION_URL);
-            when(prestataireMailerService.sendPrestataireOnboardingEmail(utilisateur.getEmail(), "Jean", ACTION_URL))
+        void givenOnboardingEmail_whenSendOnboardingEmail_thenSendsItAndReturnsTrue() {
+            when(prestataireMailerService.sendPrestataireOnboardingEmail("pro@sgilt.fr", "Jean", ACTION_URL))
+                    .thenReturn(true);
+
+            assertThat(prestataireService.sendOnboardingEmail(onboardingEmail)).isTrue();
+        }
+
+        @Test
+        void givenMailerFailure_whenSendOnboardingEmail_thenReturnsFalse() {
+            when(prestataireMailerService.sendPrestataireOnboardingEmail("pro@sgilt.fr", "Jean", ACTION_URL))
                     .thenReturn(false);
 
-            PrestataireService.CreationResult result = prestataireService.createPrestataireAutonome(
-                    utilisateur, SLUG, "Jean Photographe", "services", "photographe");
-
-            assertThat(result.notificationDelivered()).isFalse();
+            assertThat(prestataireService.sendOnboardingEmail(onboardingEmail)).isFalse();
         }
     }
 
@@ -1047,29 +1067,36 @@ class PrestataireServiceTest {
             assertThat(guest.getSubcatKey()).isNull();
             assertThat(designation.invitation()).isNull();
             assertThat(designation.activated()).isFalse();
-            verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
+            verify(utilisateurService, never()).createInvitedUtilisateur(any(), any(), any(), any());
         }
 
-        private final Prestataire pro = Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.PUBLISHED)
-                .flow(PrestataireFlow.CREATION_AUTONOME).utilisateur(utilisateur).build();
+        // prestataire publié dont le compte est dans le statut donné
+        private Prestataire proWithAccount(UtilisateurStatus accountStatus) {
+            Utilisateur account = Utilisateur.builder().id(UUID.randomUUID()).email(EMAIL).status(accountStatus).build();
+            return Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.PUBLISHED)
+                    .flow(PrestataireFlow.CREATION_AUTONOME).utilisateur(account).build();
+        }
 
         @Test
         void givenEmailOfAnActivatedPrestataire_whenDesignateExternalPrestataire_thenReturnsThatPrestataireActivatedWithoutInvitation() {
+            Prestataire pro = proWithAccount(UtilisateurStatus.ACTIVE);
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
-            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.empty());
 
             PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire("DJ Max", EMAIL);
 
             assertThat(designation.prestataire()).isSameAs(pro);
             assertThat(designation.invitation()).isNull();
             assertThat(designation.activated()).isTrue();
+            // un lien resté ouvert (activé via « mot de passe oublié ») n'y change rien
+            verifyNoInteractions(actionTokenService);
             verify(prestataireRepository, never()).save(any());
-            verify(utilisateurService, never()).createUtilisateur(any(), any(), any(), any());
+            verify(utilisateurService, never()).createInvitedUtilisateur(any(), any(), any(), any());
             verifyNoInteractions(prestataireMailerService);
         }
 
         @Test
         void givenEmailOfANonActivatedPrestataire_whenDesignateExternalPrestataire_thenPreparesAReminderWithTheSameLinkRenewed() {
+            Prestataire pro = proWithAccount(UtilisateurStatus.INVITED);
             ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(pro));
             when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.of(token));
@@ -1086,8 +1113,9 @@ class PrestataireServiceTest {
 
         @Test
         void givenEmailOfACleEnMainPrestataireNotYetPublished_whenDesignateExternalPrestataire_thenReturnsItNotActivatedWithoutInvitation() {
+            Utilisateur account = Utilisateur.builder().id(UUID.randomUUID()).email(EMAIL).status(UtilisateurStatus.INVITED).build();
             Prestataire cleEnMain = Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.WAITING_FOR_CREATION_SERVICE)
-                    .flow(PrestataireFlow.CREATION_CLE_EN_MAIN).utilisateur(utilisateur).build();
+                    .flow(PrestataireFlow.CREATION_CLE_EN_MAIN).utilisateur(account).build();
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.of(cleEnMain));
             when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(Optional.empty());
 
@@ -1112,7 +1140,7 @@ class PrestataireServiceTest {
         void givenUnknownEmail_whenDesignateExternalPrestataire_thenCreatesAGuestAndPreparesAFirstInvitation() {
             Utilisateur guestUtilisateur = Utilisateur.builder().id(UUID.randomUUID()).email(EMAIL).build();
             when(prestataireRepository.findByUtilisateur_EmailIgnoreCaseAndDeletedAtIsNull(EMAIL)).thenReturn(Optional.empty());
-            when(utilisateurService.createUtilisateur("", "", EMAIL, null)).thenReturn(guestUtilisateur);
+            when(utilisateurService.createInvitedUtilisateur("", "", EMAIL, null)).thenReturn(guestUtilisateur);
             givenSaveReturnsItsArgument();
             when(actionLinkService.createLink(ActionType.PRESTATAIRE_ONBOARDING, Map.of("email", EMAIL))).thenReturn(ACTION_URL);
 
@@ -1129,11 +1157,34 @@ class PrestataireServiceTest {
     }
 
     // -------------------------------------------------------------------------
-    // sendExternalInvitation
+    // isPrestataire
     // -------------------------------------------------------------------------
 
     @Nested
-    class SendExternalInvitation {
+    class IsPrestataire {
+
+        @Test
+        void givenUtilisateurWithAPrestataire_whenIsPrestataire_thenTrue() {
+            when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur))
+                    .thenReturn(Optional.of(Prestataire.builder().utilisateur(utilisateur).build()));
+
+            assertThat(prestataireService.isPrestataire(utilisateur)).isTrue();
+        }
+
+        @Test
+        void givenUtilisateurWithoutPrestataire_whenIsPrestataire_thenFalse() {
+            when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)).thenReturn(Optional.empty());
+
+            assertThat(prestataireService.isPrestataire(utilisateur)).isFalse();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // prepareExternalInvitation
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class PrepareExternalInvitation {
 
         private final UUID reservationId = UUID.randomUUID();
         private final Utilisateur organizer = Utilisateur.builder().firstName("Camille").lastName("Martin").build();
@@ -1141,24 +1192,54 @@ class PrestataireServiceTest {
         private final LocalDate eventDate = LocalDate.of(2027, 1, 3);
 
         @Test
-        void givenNoInvitation_whenSendExternalInvitation_thenSendsNothing() {
-            prestataireService.sendExternalInvitation(
+        void givenNoInvitation_whenPrepareExternalInvitation_thenReturnsNull() {
+            PrestataireService.ExternalInvitationEmail result = prestataireService.prepareExternalInvitation(
                     new PrestataireService.ExternalDesignation(guest, null, false), organizer, eventDate, reservationId);
+
+            assertThat(result).isNull();
+        }
+
+        @Test
+        void givenInvitation_whenPrepareExternalInvitation_thenReturnsTheMailWithALinkToTheReservationWithoutSendingIt() {
+            PrestataireService.ExternalInvitationEmail result = prestataireService.prepareExternalInvitation(
+                    new PrestataireService.ExternalDesignation(
+                            guest, new PrestataireService.PendingInvitation(ACTION_URL, true), false),
+                    organizer, eventDate, reservationId);
+
+            assertThat(result).isEqualTo(new PrestataireService.ExternalInvitationEmail(
+                    guest.getId(), "pro@sgilt.fr", true, "Camille", "Camille Martin", eventDate,
+                    ACTION_URL + "&reservation=" + reservationId));
+            verifyNoInteractions(prestataireMailerService);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // sendExternalInvitation
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class SendExternalInvitation {
+
+        private final PrestataireService.ExternalInvitationEmail invitationEmail =
+                new PrestataireService.ExternalInvitationEmail(UUID.randomUUID(), "pro@sgilt.fr", true,
+                        "Camille", "Camille Martin", LocalDate.of(2027, 1, 3), ACTION_URL);
+
+        @Test
+        void givenNoInvitation_whenSendExternalInvitation_thenSendsNothing() {
+            prestataireService.sendExternalInvitation(null);
 
             verifyNoInteractions(prestataireMailerService);
         }
 
         @Test
-        void givenInvitation_whenSendExternalInvitation_thenSendsItWithALinkToTheReservation() {
+        void givenInvitation_whenSendExternalInvitation_thenSendsIt() {
             when(prestataireMailerService.sendPrestataireInvitationEmail(any(), anyBoolean(), any(), any(), any(), any()))
                     .thenReturn(true);
 
-            prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
-                    guest, new PrestataireService.PendingInvitation(ACTION_URL, true), false), organizer, eventDate, reservationId);
+            prestataireService.sendExternalInvitation(invitationEmail);
 
             verify(prestataireMailerService).sendPrestataireInvitationEmail(
-                    "pro@sgilt.fr", true, "Camille", "Camille Martin", eventDate,
-                    ACTION_URL + "&reservation=" + reservationId);
+                    "pro@sgilt.fr", true, "Camille", "Camille Martin", LocalDate.of(2027, 1, 3), ACTION_URL);
         }
 
         @Test
@@ -1166,12 +1247,7 @@ class PrestataireServiceTest {
             when(prestataireMailerService.sendPrestataireInvitationEmail(any(), anyBoolean(), any(), any(), any(), any()))
                     .thenReturn(false);
 
-            prestataireService.sendExternalInvitation(new PrestataireService.ExternalDesignation(
-                    guest, new PrestataireService.PendingInvitation(ACTION_URL, false), false), organizer, null, reservationId);
-
-            verify(prestataireMailerService).sendPrestataireInvitationEmail(
-                    "pro@sgilt.fr", false, "Camille", "Camille Martin", null,
-                    ACTION_URL + "&reservation=" + reservationId);
+            assertThatCode(() -> prestataireService.sendExternalInvitation(invitationEmail)).doesNotThrowAnyException();
         }
     }
 }

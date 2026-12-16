@@ -5,6 +5,7 @@ import net.franzka.sgilt.core.pro.dto.ProMeDto;
 import net.franzka.sgilt.core.pro.service.ProProvisioningService;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
+import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +33,9 @@ class ProControllerTest {
     @Mock
     private PrestataireService prestataireService;
 
+    @Mock
+    private UtilisateurService utilisateurService;
+
     @InjectMocks
     private ProController controller;
 
@@ -43,14 +47,16 @@ class ProControllerTest {
             UUID id = UUID.randomUUID();
             Utilisateur utilisateur = Utilisateur.builder()
                     .id(id).email("pro@sgilt.fr").firstName("Jean").lastName("Dupont").build();
+            when(currentUserService.getEmail()).thenReturn("pro@sgilt.fr");
             when(currentUserService.get()).thenReturn(utilisateur);
             when(prestataireService.getSlugByUtilisateur(utilisateur)).thenReturn("studio-fleur");
 
             ResponseEntity<ProMeDto> result = controller.getMe();
 
             assertThat(result.getBody()).isEqualTo(new ProMeDto(id, "pro@sgilt.fr", "Jean", "Dupont", "studio-fleur"));
-            InOrder order = inOrder(proProvisioningService, currentUserService);
+            InOrder order = inOrder(proProvisioningService, utilisateurService, currentUserService);
             order.verify(proProvisioningService).provisionIfNeeded();
+            order.verify(utilisateurService).activateIfInvited("pro@sgilt.fr");
             order.verify(currentUserService).get();
         }
 

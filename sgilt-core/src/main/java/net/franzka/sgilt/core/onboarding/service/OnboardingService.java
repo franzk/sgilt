@@ -167,8 +167,8 @@ public class OnboardingService {
      * Confirme un onboarding porté par un token d'action, dont le compte Keycloak existe déjà
      * (créé sans mot de passe) :
      * - définit son mot de passe sur le compte Keycloak,
-     * - termine le flow propre au type du token : rien de plus pour un prestataire ; activation du
-     *   compte pour un client invité depuis le BO,
+     * - termine le flow propre au type du token : activation du compte (INVITED → ACTIVE) pour un
+     *   prestataire ; activation du compte et acceptation des CGU pour un client invité depuis le BO,
      * - consomme le token d'action seulement une fois tout cela fait avec succès,
      * - puis ouvre une session SSO vers la page d'arrivée du flow (fiche éditable pour un
      *   prestataire, sa réservation pour un client invité).
@@ -186,7 +186,7 @@ public class OnboardingService {
         keycloakAdminService.resetPassword(userId, password);
 
         String landingPath = switch (actionToken.getType()) {
-            case PRESTATAIRE_ONBOARDING -> "/pro/page-edition";
+            case PRESTATAIRE_ONBOARDING -> activatePrestataire(email);
             case CLIENT_INVITATION      -> invitedReservationPath(activateClientInvitation(email));
         };
 
@@ -195,6 +195,14 @@ public class OnboardingService {
         String loginUrl = keycloakAdminService.getMagicLoginUrl(email, landingPath);
         log.info("confirmAccount — session SSO créée pour {}", email);
         return new ConfirmAccountResponse(loginUrl);
+    }
+
+    // Active le compte d'un prestataire à la fin de son onboarding (INVITED → ACTIVE ; sans effet
+    // s'il l'était déjà) ; il arrive sur sa fiche éditable.
+    private String activatePrestataire(String email) {
+        utilisateurService.activateIfInvited(email);
+        log.info("confirmAccount — compte du prestataire {} activé", email);
+        return "/pro/page-edition";
     }
 
     // Active le compte d'un client invité depuis le BO : INVITED → ACTIVE, et acceptation des CGU
