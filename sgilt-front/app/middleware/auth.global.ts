@@ -1,4 +1,9 @@
-import { isMaFicheEmpty } from '~/data/prestataire/useMaFiche'
+/**
+ * Middleware global — accès aux espaces protégés (/app, /pro, /admin) selon le rôle Keycloak, et
+ * aiguillage après connexion (/auth/redirect) : la cible demandée, sinon l'accueil du rôle (pour un
+ * prestataire : proHomePath, l'édition de sa fiche tant qu'elle est vide, sauf prestataire externe).
+ */
+import { proHomePath } from '~/data/prestataire/useMaFiche'
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Le middleware ne s'exécute que côté client (KC est client-side only)
@@ -39,7 +44,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     }
     if (hasRole('ADMIN')) return navigateTo('/admin')
     if (hasRole('PRO')) {
-      return navigateTo((await isMaFicheEmpty()) ? '/pro/page-edition' : '/pro')
+      return navigateTo(await proHomePath())
     }
     return navigateTo('/app')
   }

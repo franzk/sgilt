@@ -1,3 +1,7 @@
+<!--
+  Menu du compte (avatar d'AppHeader) : mes informations, « Modifier ma page » pour un prestataire
+  (sauf prestataire externe, sans fiche publique), connexion / déconnexion.
+-->
 <template>
   <Teleport to="body">
     <Transition name="popin">
@@ -8,7 +12,7 @@
             <UserIcon class="item-icon" />
             <span>{{ $t('profile.menu.my-info') }}</span>
           </NuxtLink>
-          <NuxtLink v-if="isPro" to="/pro/page-edition" class="item" role="menuitem" @click="close">
+          <NuxtLink v-if="isPro && !isGuest" to="/pro/page-edition" class="item" role="menuitem" @click="close">
             <EditBoxIcon class="item-icon" />
             <span>{{ $t('profile.menu.edit-my-page') }}</span>
           </NuxtLink>
@@ -72,6 +76,7 @@ import {
 } from '@remixicons/vue/line'
 import { onClickOutside } from '@vueuse/core'
 import { useKeycloak } from '~/composables/useKeycloak'
+import { useMaFiche } from '~/data/prestataire/useMaFiche'
 
 const props = defineProps<{ open: boolean; anchorEl?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -84,6 +89,8 @@ onClickOutside(popinRef, () => emit('close'), {
 
 const { isAuthenticated, hasRole, login, logout: kcLogout } = useKeycloak()
 const isPro = computed(() => isAuthenticated.value && hasRole('PRO'))
+// prestataire externe : pas de page à modifier (fiche partagée, déjà chargée par l'espace pro)
+const { isGuest } = useMaFiche()
 
 function close() {
   emit('close')

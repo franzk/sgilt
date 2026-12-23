@@ -51,6 +51,10 @@ export async function getMaFicheApi(): Promise<PrestataireDetailDto> {
   return apiFetch<PrestataireDetailDto>('/prestataires/ma-fiche')
 }
 
+export async function putMaFicheNameApi(name: string): Promise<void> {
+  return apiFetch<void>('/prestataires/ma-fiche/name', { method: 'PUT', body: { name } })
+}
+
 export async function submitPrestataireApi(): Promise<void> {
   return apiFetch<void>('/prestataires/ma-fiche/submit', { method: 'POST' })
 }

@@ -1453,6 +1453,20 @@
     "ma-page": {
       "edit": "Modifier ma page"
     },
+    "guest-profile": {
+      "title": "Mon profil",
+      "name-label": "Votre nom",
+      "name-hint": "C'est le nom sous lequel les organisateurs vous voient.",
+      "name-required": "Indiquez votre nom.",
+      "save": "Enregistrer",
+      "saved": "Nom enregistré",
+      "save-error": "Le nom n'a pas pu être enregistré. Réessayez dans un instant.",
+      "become-title": "Devenir prestataire Sgilt",
+      "become-text": "Avec votre page sur Sgilt, d'autres organisateurs vous trouvent et vous contactent directement. Écrivez-nous : nous vous accompagnons pour la créer.",
+      "become-cta": "Contacter Sgilt",
+      "become-mail-subject": "Devenir prestataire Sgilt",
+      "become-mail-body": "Bonjour,\n\nJe souhaite devenir prestataire Sgilt.\n\n{name}"
+    },
     "reservation-detail": {
       "back": "‹ Retour",
       "next-step": {
@@ -1564,7 +1578,8 @@
     "to-follow": "À suivre",
     "reservations": "Réservations",
     "calendar": "Calendrier",
-    "my-page": "Ma page"
+    "my-page": "Ma page",
+    "my-profile": "Mon profil"
   },
   "texts": {
     "a-partir-de": "À partir de",
