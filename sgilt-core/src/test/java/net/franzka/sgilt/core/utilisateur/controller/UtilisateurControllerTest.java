@@ -1,5 +1,6 @@
 package net.franzka.sgilt.core.utilisateur.controller;
 
+import net.franzka.sgilt.core.onboarding.service.OnboardingService;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import net.franzka.sgilt.core.utilisateur.dto.UtilisateurEditDto;
@@ -31,6 +32,9 @@ class UtilisateurControllerTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private OnboardingService onboardingService;
+
     @InjectMocks
     private UtilisateurController controller;
 
@@ -53,12 +57,12 @@ class UtilisateurControllerTest {
         }
 
         @Test
-        void givenCurrentUserEmail_whenGetMe_thenActivatesInvitedClientBeforeReturningProfile() {
+        void givenCurrentUserEmail_whenGetMe_thenCompletesClientInvitation() {
             when(currentUserService.getEmail()).thenReturn("client@sgilt.fr");
 
             controller.getMe();
 
-            verify(utilisateurService).activateIfInvited("client@sgilt.fr");
+            verify(onboardingService).completeClientInvitationAtLogin("client@sgilt.fr");
         }
     }
 

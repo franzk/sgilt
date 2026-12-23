@@ -10,6 +10,7 @@ import net.franzka.sgilt.core.evenement.dto.DemandeInitieeDto;
 import net.franzka.sgilt.core.evenement.dto.EvenementDto;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
+import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.jwt.service.TokenJwtService;
 import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
@@ -165,6 +166,47 @@ public class OnboardingService {
         String loginUrl = keycloakAdminService.getMagicLoginUrl(email, "/app/events/" + eventId);
         log.info("confirmAccount — session SSO créée pour {}", email);
         return new ConfirmAccountResponse(loginUrl);
+    }
+
+    /**
+     * Prend acte de la connexion d'un prestataire qui n'est pas passé par le lien de son onboarding
+     * (lien expiré ou pas encore cliqué, puis « mot de passe oublié » sur Keycloak) : son compte est
+     * activé s'il était encore INVITED (ses notifications sont rétablies), et son lien d'onboarding
+     * encore ouvert est clos, comme s'il l'avait suivi. Rouvert, ce lien dit alors « compte déjà
+     * activé » au lieu de proposer à nouveau de choisir un mot de passe, et le prestataire sort des
+     * onboardings en attente du back-office. Le lien est clos même si le compte était déjà actif
+     * (prestataire connecté ainsi avant cette règle). Sans effet pour un prestataire sans lien ouvert.
+     *
+     * @param email l'email du prestataire connecté
+     */
+    public void completePrestataireOnboardingAtLogin(String email) {
+        utilisateurService.activateIfInvited(email);
+        closePendingLink(ActionType.PRESTATAIRE_ONBOARDING, email);
+    }
+
+    /**
+     * Prend acte de la connexion d'un client invité depuis le BO qui n'est pas passé par le lien de
+     * son invitation (« mot de passe oublié » sur Keycloak) : son compte est activé s'il était encore
+     * INVITED, et son lien d'invitation encore ouvert est clos, comme s'il l'avait suivi. Sans cela,
+     * le lien rouvert proposerait de choisir un nouveau mot de passe — appliqué chez Keycloak avant
+     * l'échec de l'activation, le compte n'étant plus INVITED. Le lien est clos même si le compte
+     * était déjà actif (client connecté ainsi avant cette règle). Sans effet pour un client sans lien
+     * ouvert.
+     *
+     * @param email l'email du client connecté
+     */
+    public void completeClientInvitationAtLogin(String email) {
+        utilisateurService.activateIfInvited(email);
+        closePendingLink(ActionType.CLIENT_INVITATION, email);
+    }
+
+    // Clôt le lien de ce flow encore ouvert pour cet email (connexion sans être passé par le lien).
+    private void closePendingLink(ActionType type, String email) {
+        actionTokenService.findOptionalPendingByEmail(type, email)
+                .ifPresent(actionToken -> {
+                    actionTokenService.consume(actionToken);
+                    log.info("Connexion sans le lien {} — lien clos pour {}", type, email);
+                });
     }
 
     /**

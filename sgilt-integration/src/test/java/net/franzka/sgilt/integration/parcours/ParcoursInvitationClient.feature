@@ -235,3 +235,61 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
     When method GET
     Then status 200
     And match response.items[0].messageKey == 'notification.reservation.note_added'
+
+  Scenario: Client activé sans son lien (« mot de passe oublié ») — à sa connexion, son lien est clos, plus de mot de passe à rechoisir
+
+    * def Ctx = Java.type('net.franzka.sgilt.integration.IntegrationTestContext')
+    * def oubliEmail = 'clara.oubli@sgilt.test'
+
+    # L'admin crée l'invitation et l'envoie
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: '#(oubliEmail)', firstName: 'Clara', lastName: 'Oubli', telephone: null,
+        eventType: 'anniversaire', eventDate: '2027-05-15', prestataireId: '#(prestataireId)'
+      }
+      """
+    When method POST
+    Then status 201
+    * def invitationId = response.id
+
+    Given path '/api/v1/admin/invitations/' + invitationId + '/send'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request {}
+    When method POST
+    Then status 204
+    * def actionToken = Ctx.buildActionTokenForEmail(oubliEmail)
+
+    # Elle ne suit pas son lien : elle choisit un mot de passe via Keycloak, puis se connecte
+    * Ctx.setPasswordForUser(oubliEmail, 'Oubli1234!')
+    * def clientToken = Ctx.fetchTokenForUser(oubliEmail, 'Oubli1234!')
+
+    # Avant sa première connexion, son lien est encore ouvert
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 200
+
+    # Première connexion : le front charge son profil
+    Given path '/api/v1/users/me'
+    And header Authorization = 'Bearer ' + clientToken
+    When method GET
+    Then status 200
+
+    # Son lien est désormais clos : rouvert, il est « déjà utilisé » ; aucun formulaire ne permet
+    # plus de rechoisir son mot de passe
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 403
+
+    # Son mot de passe est intact, et elle n'est plus dans les invitations en cours du BO
+    * def stillLogsIn = Ctx.fetchTokenForUser(oubliEmail, 'Oubli1234!')
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pending = karate.filter(response, i => i.id == invitationId)
+    And match pending == '#[0]'

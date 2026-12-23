@@ -1,11 +1,11 @@
 package net.franzka.sgilt.core.pro.controller;
 
+import net.franzka.sgilt.core.onboarding.service.OnboardingService;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.pro.dto.ProMeDto;
 import net.franzka.sgilt.core.pro.service.ProProvisioningService;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
-import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +34,7 @@ class ProControllerTest {
     private PrestataireService prestataireService;
 
     @Mock
-    private UtilisateurService utilisateurService;
+    private OnboardingService onboardingService;
 
     @InjectMocks
     private ProController controller;
@@ -54,9 +54,9 @@ class ProControllerTest {
             ResponseEntity<ProMeDto> result = controller.getMe();
 
             assertThat(result.getBody()).isEqualTo(new ProMeDto(id, "pro@sgilt.fr", "Jean", "Dupont", "studio-fleur"));
-            InOrder order = inOrder(proProvisioningService, utilisateurService, currentUserService);
+            InOrder order = inOrder(proProvisioningService, onboardingService, currentUserService);
             order.verify(proProvisioningService).provisionIfNeeded();
-            order.verify(utilisateurService).activateIfInvited("pro@sgilt.fr");
+            order.verify(onboardingService).completePrestataireOnboardingAtLogin("pro@sgilt.fr");
             order.verify(currentUserService).get();
         }
 

@@ -41,6 +41,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -452,6 +453,64 @@ class OnboardingServiceTest {
 
     private ConfirmAccountRequest buildRequest() {
         return buildRequest(null);
+    }
+
+    @Nested
+    class CompletePrestataireOnboardingAtLogin {
+
+        private static final String EMAIL = "nina@sgilt.test";
+
+        @Test
+        void givenOpenOnboardingLink_whenCompleteAtLogin_thenActivatesAndClosesLink() {
+            ActionToken actionToken = ActionToken.builder().id(UUID.randomUUID()).build();
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL))
+                    .thenReturn(Optional.of(actionToken));
+
+            onboardingService.completePrestataireOnboardingAtLogin(EMAIL);
+
+            verify(utilisateurService).activateIfInvited(EMAIL);
+            verify(actionTokenService).consume(actionToken);
+        }
+
+        @Test
+        void givenNoOpenOnboardingLink_whenCompleteAtLogin_thenActivatesOnly() {
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL))
+                    .thenReturn(Optional.empty());
+
+            onboardingService.completePrestataireOnboardingAtLogin(EMAIL);
+
+            verify(utilisateurService).activateIfInvited(EMAIL);
+            verify(actionTokenService, never()).consume(any());
+        }
+    }
+
+    @Nested
+    class CompleteClientInvitationAtLogin {
+
+        private static final String EMAIL = "clara@sgilt.test";
+
+        @Test
+        void givenOpenInvitationLink_whenCompleteAtLogin_thenActivatesAndClosesLink() {
+            ActionToken actionToken = ActionToken.builder().id(UUID.randomUUID()).build();
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.CLIENT_INVITATION, EMAIL))
+                    .thenReturn(Optional.of(actionToken));
+
+            onboardingService.completeClientInvitationAtLogin(EMAIL);
+
+            verify(utilisateurService).activateIfInvited(EMAIL);
+            verify(actionTokenService).consume(actionToken);
+        }
+
+        @Test
+        void givenNoOpenInvitationLink_whenCompleteAtLogin_thenActivatesOnly() {
+            when(actionTokenService.findOptionalPendingByEmail(ActionType.CLIENT_INVITATION, EMAIL))
+                    .thenReturn(Optional.empty());
+
+            onboardingService.completeClientInvitationAtLogin(EMAIL);
+
+            verify(utilisateurService).activateIfInvited(EMAIL);
+            verify(actionTokenService, never()).consume(any());
+        }
     }
 
     private ConfirmAccountRequest buildRequest(UUID reservationId) {

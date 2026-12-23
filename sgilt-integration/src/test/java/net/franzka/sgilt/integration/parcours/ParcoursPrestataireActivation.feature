@@ -574,3 +574,58 @@ Feature: Parcours activation d'un prestataire par son lien d'invitation — atte
     And header Authorization = 'Bearer ' + jadeToken
     When method GET
     Then status 200
+
+  Scenario: Activé sans son lien (« mot de passe oublié ») — à sa connexion, son lien est clos et il sort des attentes du BO
+
+    * def guestEmail = 'nina.sanslien@sgilt.test'
+
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: 'autre', prestataireName: 'Nina Photo', prestataireEmail: '#(guestEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 201
+
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request mailQueueRequest
+    When method POST
+    Then status 200
+    * def link = linkOf(response.find(m => m.payload.includes(guestEmail) && m.payload.includes('"PRESTATAIRE_INVITATION_EMAIL"')))
+
+    # Il ne suit pas son lien : il choisit un mot de passe via Keycloak, puis se connecte
+    * Ctx.setPasswordForUser(guestEmail, 'Oubli1234!')
+    * def guestToken = Ctx.fetchTokenForUser(guestEmail, 'Oubli1234!')
+
+    # Avant sa première connexion, son lien est encore ouvert
+    Given url baseUrl
+    And path '/api/v1/onboarding/verify'
+    And param token = link.token
+    When method GET
+    Then status 200
+
+    # Première connexion : le front charge son profil pro
+    Given path '/api/v1/pro/me'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response.email == guestEmail
+
+    # Son lien est désormais clos : rouvert, il est « déjà utilisé » (le front dit « compte déjà activé »)
+    Given path '/api/v1/onboarding/verify'
+    And param token = link.token
+    When method GET
+    Then status 403
+
+    # Il n'est plus en attente au back-office
+    Given path '/api/v1/admin/prestataires/onboarding-pending'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pendingLinks = karate.filter(response, p => p.email == guestEmail)
+    And match pendingLinks == '#[0]'
+
+    # Une connexion suivante ne change rien
+    Given path '/api/v1/pro/me'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200

@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.utilisateur.controller;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.franzka.sgilt.core.onboarding.service.OnboardingService;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.api.UtilisateurApi;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
@@ -21,11 +22,13 @@ public class UtilisateurController implements UtilisateurApi {
 
     private final UtilisateurService utilisateurService;
     private final CurrentUserService currentUserService;
+    private final OnboardingService onboardingService;
 
     /**
      * Retourne le profil du client connecté. Appelé par le front à chaque connexion d'un client :
      * c'est aussi là qu'un client invité depuis le BO, connecté sans être passé par le lien de son
-     * invitation, est activé (seul effet de bord de ce GET, d'où la transaction en écriture).
+     * invitation, est activé et que ce lien encore ouvert est clos (seuls effets de bord de ce GET,
+     * d'où la transaction en écriture).
      *
      * @return le profil du client connecté
      */
@@ -35,7 +38,7 @@ public class UtilisateurController implements UtilisateurApi {
     public ResponseEntity<UtilisateurProfileDto> getMe() {
         String email = currentUserService.getEmail();
         log.info("GET /users/me — email={}", email);
-        utilisateurService.activateIfInvited(email);
+        onboardingService.completeClientInvitationAtLogin(email);
         return ResponseEntity.ok(utilisateurService.getProfile(email));
     }
 
