@@ -9,6 +9,8 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
   invitations mène à la réservation ; email d'un compte qui
   n'est pas un prestataire (client, admin), refus (409) ; compte Keycloak sans pendant en base,
   erreur technique (500).
+  Une fois activé, le prestataire externe peut corriger son nom (celui des autres prestataires est
+  géré par Sgilt).
   On vérifie à chaque fois les vraies conséquences : réservation rangée, mails, liens d'activation,
   accès du prestataire une fois activé.
 
@@ -787,3 +789,117 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     When method GET
     Then status 200
     And match response.items[0].href == '/pro/reservations/' + reservationId
+
+  Scenario: Prestataire externe activé — il corrige son nom, que voit l'organisateur ; refus pour les autres
+
+    * def guestEmail = 'rita.renomme@sgilt.test'
+    * def renameUrl = '/api/v1/prestataires/ma-fiche/name'
+
+    Given path externeUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'rita fleurs', prestataireEmail: '#(guestEmail)', status: 'nouvelle' }
+    When method POST
+    Then status 201
+    * def reservationId = response.reservationId
+
+    # Il active son compte (première connexion) et retrouve le nom saisi par l'organisateur
+    * Java.type('net.franzka.sgilt.integration.IntegrationTestContext').setPasswordForUser(guestEmail, 'Rita1234!')
+    * def guestToken = Java.type('net.franzka.sgilt.integration.IntegrationTestContext').fetchTokenForUser(guestEmail, 'Rita1234!')
+
+    Given path '/api/v1/prestataires/ma-fiche'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response contains { name: 'rita fleurs', status: 'GUEST' }
+
+    # ── Saisies invalides : 400, rien ne change ──────────────────────────────────────────────────
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request { name: '   ' }
+    When method PUT
+    Then status 400
+
+    * def tooLong = karate.repeat(121, function(){ return 'a' }).join('')
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request { name: '#(tooLong)' }
+    When method PUT
+    Then status 400
+
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request {}
+    When method PUT
+    Then status 400
+
+    Given path '/api/v1/prestataires/ma-fiche'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response.name == 'rita fleurs'
+
+    # ── Il corrige son nom (espaces retirés), 120 caractères au plus ─────────────────────────────
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request { name: '  Les Fleurs de Rita  ' }
+    When method PUT
+    Then status 204
+
+    Given path '/api/v1/prestataires/ma-fiche'
+    And header Authorization = 'Bearer ' + guestToken
+    When method GET
+    Then status 200
+    And match response contains { name: 'Les Fleurs de Rita', status: 'GUEST' }
+
+    # Conséquence : l'organisateur le voit sous son nouveau nom, sur la réservation et dans la liste
+    Given path '/api/v1/user/reservations/' + reservationId
+    And header Authorization = 'Bearer ' + tokenUser
+    When method GET
+    Then status 200
+    And match response.prestataireName == 'Les Fleurs de Rita'
+    # toujours pas de fiche publique
+    And match response.prestataireSlug == null
+
+    * def maxName = karate.repeat(120, function(){ return 'b' }).join('')
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request { name: '#(maxName)' }
+    When method PUT
+    Then status 204
+
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + guestToken
+    And request { name: 'Les Fleurs de Rita' }
+    When method PUT
+    Then status 204
+
+    # ── Refus : sans connexion, client, prestataire géré par Sgilt (son nom ne bouge pas) ────────
+    Given path renameUrl
+    And request { name: 'Pirate' }
+    When method PUT
+    Then status 401
+
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + tokenUser
+    And request { name: 'Pirate' }
+    When method PUT
+    Then status 403
+
+    Given path '/api/v1/prestataires/ma-fiche'
+    And header Authorization = 'Bearer ' + tokenPrestataire
+    When method GET
+    Then status 200
+    * def proName = response.name
+    And match response.status != 'GUEST'
+
+    Given path renameUrl
+    And header Authorization = 'Bearer ' + tokenPrestataire
+    And request { name: 'Pirate' }
+    When method PUT
+    Then status 409
+
+    Given path '/api/v1/prestataires/ma-fiche'
+    And header Authorization = 'Bearer ' + tokenPrestataire
+    When method GET
+    Then status 200
+    And match response.name == proName

@@ -142,6 +142,25 @@ public class PrestataireService {
     }
 
     /**
+     * Renomme le prestataire externe (GUEST) connecté : son nom a été saisi par l'organisateur qui
+     * l'a ajouté, il peut le corriger. Celui des autres prestataires est géré par Sgilt.
+     *
+     * @param utilisateur l'utilisateur PRO connecté
+     * @param name        le nouveau nom (espaces de début et de fin retirés)
+     * @throws PrestataireNotFoundException si aucun prestataire n'est lié à cet utilisateur
+     * @throws PrestataireInvalidStateException si le prestataire n'est pas externe
+     */
+    public void renameMaFiche(Utilisateur utilisateur, String name) {
+        Prestataire prestataire = findPrestataire(utilisateur);
+        if (prestataire.getStatus() != PrestataireStatus.GUEST) {
+            throw new PrestataireInvalidStateException(
+                    "Seul un prestataire externe peut changer son nom (statut " + prestataire.getStatus() + ")");
+        }
+        prestataire.setName(name.trim());
+        prestataireRepository.save(prestataire);
+    }
+
+    /**
      * Recherche des prestataires avec un filtre exclusif : soit par catégorie, soit par
      * sous-catégories, jamais les deux simultanément.
      * Calcule toujours les compteurs globaux par catégorie (pour les tabs de navigation),

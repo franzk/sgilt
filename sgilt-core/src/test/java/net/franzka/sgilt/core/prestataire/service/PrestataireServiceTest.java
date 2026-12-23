@@ -1,29 +1,15 @@
 package net.franzka.sgilt.core.prestataire.service;
 
-import java.time.Instant;
-import java.time.LocalDate;
-import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
+import net.franzka.sgilt.core.jwt.domain.ActionType;
 import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.prestataire.domain.MediaType;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.prestataire.domain.PrestataireFlow;
 import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
-import net.franzka.sgilt.core.prestataire.dto.DetailDto;
-import net.franzka.sgilt.core.prestataire.dto.FaqItemDto;
-import net.franzka.sgilt.core.prestataire.dto.IdentityDto;
-import net.franzka.sgilt.core.prestataire.dto.MediaDto;
-import net.franzka.sgilt.core.prestataire.dto.PrestataireAdminListItemDto;
-import net.franzka.sgilt.core.prestataire.dto.PrestataireDetailDto;
-import net.franzka.sgilt.core.prestataire.dto.PrestataireReservationCountsDto;
-import net.franzka.sgilt.core.prestataire.dto.PrestataireUpdateDto;
-import net.franzka.sgilt.core.prestataire.dto.TestimonialDto;
-import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
-import net.franzka.sgilt.core.prestataire.exception.MediasInvalidException;
-import net.franzka.sgilt.core.prestataire.exception.PrestataireForbiddenException;
-import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
-import net.franzka.sgilt.core.prestataire.exception.PrestataireNotFoundException;
+import net.franzka.sgilt.core.prestataire.dto.*;
+import net.franzka.sgilt.core.prestataire.exception.*;
 import net.franzka.sgilt.core.prestataire.mailer.PrestataireMailerService;
 import net.franzka.sgilt.core.prestataire.mapper.PrestataireMapper;
 import net.franzka.sgilt.core.prestataire.repository.PrestataireRepository;
@@ -45,23 +31,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PrestataireServiceTest {
@@ -246,6 +224,51 @@ class PrestataireServiceTest {
 
             assertThatThrownBy(() -> prestataireService.submitMaFiche(utilisateur))
                     .isInstanceOf(PrestataireInvalidStateException.class);
+            verify(prestataireRepository, never()).save(any());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // renameMaFiche
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class RenameMaFiche {
+
+        @Test
+        void givenGuestPrestataire_whenRenameMaFiche_thenSavesTheTrimmedName() {
+            Prestataire prestataire = prestataireWith(PrestataireStatus.GUEST);
+            prestataire.setName("Fleurs Durand");
+            when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)).thenReturn(Optional.of(prestataire));
+
+            prestataireService.renameMaFiche(utilisateur, "  Les Fleurs de Léa  ");
+
+            assertThat(prestataire.getName()).isEqualTo("Les Fleurs de Léa");
+            assertThat(prestataire.getStatus()).isEqualTo(PrestataireStatus.GUEST);
+            verify(prestataireRepository).save(prestataire);
+        }
+
+        @Test
+        void givenPrestataireManagedBySgilt_whenRenameMaFiche_thenThrowsInvalidStateWithoutSaving() {
+            for (PrestataireStatus status : List.of(PrestataireStatus.DRAFT, PrestataireStatus.IN_REVIEW,
+                    PrestataireStatus.WAITING_FOR_CREATION_SERVICE, PrestataireStatus.PUBLISHED)) {
+                Prestataire prestataire = prestataireWith(status);
+                prestataire.setName("Léa Fleurs");
+                when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)).thenReturn(Optional.of(prestataire));
+
+                assertThatThrownBy(() -> prestataireService.renameMaFiche(utilisateur, "Autre nom"))
+                        .isInstanceOf(PrestataireInvalidStateException.class);
+                assertThat(prestataire.getName()).isEqualTo("Léa Fleurs");
+            }
+            verify(prestataireRepository, never()).save(any());
+        }
+
+        @Test
+        void givenNoPrestataire_whenRenameMaFiche_thenThrowsNotFound() {
+            when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> prestataireService.renameMaFiche(utilisateur, "Nom"))
+                    .isInstanceOf(PrestataireNotFoundException.class);
             verify(prestataireRepository, never()).save(any());
         }
     }
