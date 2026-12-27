@@ -1,3 +1,8 @@
+<!--
+  Tunnel public de création d'événement, questions d'organisation (/organisation?step=1…5) :
+  ambiance, moment clé, lieu, invités, petit plus, une question par étape (passables), enregistrées
+  dans l'événement local (useLocalEvent). Sans type d'événement choisi, retour à /fete.
+-->
 <template>
   <div class="organisation">
     <div class="column">
@@ -74,7 +79,7 @@
 import { ArrowLeftIcon, ArrowRightIcon, ArrowRightSIcon } from '@remixicons/vue/line'
 import { AMBIANCE_OPTIONS, MOMENT_CLE_OPTIONS } from '~/types/evenement'
 
-useHead({ title: 'Votre événement - Sgilt' })
+useHead({ title: 'Votre événement' })
 
 const STEP_COUNT = 5
 const STEP_KEYS = ['ambiance', 'moment-cle', 'lieu', 'invites', 'petit-plus'] as const

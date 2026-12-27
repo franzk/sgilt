@@ -103,7 +103,7 @@ import {
   type EventTypeGroup,
 } from '~/utils/eventTypes'
 
-useHead({ title: "Qu'est-ce qu'on fête ? - Sgilt" })
+useHead({ title: "Qu'est-ce qu'on fête ?" })
 
 // Type choisi par le lien « Projet personnalisé », hors des groupes.
 const EVENT_TYPE_AUTRE = 'autre'

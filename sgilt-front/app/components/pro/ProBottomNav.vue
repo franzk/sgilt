@@ -1,7 +1,7 @@
 <!--
   Navigation basse de l'espace prestataire (mobile uniquement) : « Accueil » (/pro),
   « Réservations » (/pro/reservations), « Calendrier » (/pro/calendrier) et « Ma page »
-  (/pro/ma-page), entrées partagées avec la sidebar desktop (useProNav). Notifications et profil
+  (/pro/ma-page ; « Mon profil », /pro/mon-profil, pour un prestataire externe), entrées partagées avec la sidebar desktop (useProNav). Notifications et profil
   passent par la cloche et l'avatar d'AppHeader.
 -->
 <template>

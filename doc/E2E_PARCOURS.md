@@ -113,7 +113,10 @@ organisateur, on atterrirait en organisateur.
    - Attendu : connexion automatique, **atterrissage sur `/pro/reservations/{id}`** (la réservation
      de PE-3), avec le nom de l'organisateur et l'événement.
 3. Vérifier l'espace pro du prestataire externe :
-   - l'onglet de navigation s'appelle **« Mon profil »** (icône personne), pas « Ma page » ;
+   - l'onglet de navigation s'appelle **« Mon profil »** (icône personne) et mène à
+     `/pro/mon-profil`, pas à « Ma page » ;
+   - `/pro/ma-page` et `/pro/page-edition` (et ses onglets) tapées dans l'URL le renvoient sur
+     `/pro` : il n'a pas de fiche ;
    - le menu compte (avatar) ne propose pas « Modifier ma page » ;
    - le logo mène à `/pro` (pas à l'édition de fiche) ;
    - la cloche ne contient pas la note écrite en PE-3 avant l'activation.
@@ -136,8 +139,8 @@ Cas limites (Karate les couvre ; à rejouer à la main si on touche à verify.vu
 
 **Session** : prestataire externe activé (PE-4).
 
-1. Onglet « Mon profil » (`/pro/ma-page`).
-   - Attendu : titre « Mon profil », champ « Votre nom » prérempli avec le nom saisi par
+1. Onglet « Mon profil » (`/pro/mon-profil`).
+   - Attendu : titre « Mon profil » (onglet du navigateur : « Mon profil · Sgilt »), champ « Votre nom » prérempli avec le nom saisi par
      l'organisateur, mention « C'est le nom sous lequel les organisateurs vous voient. », encart
      « Devenir prestataire Sgilt ».
 2. Vider le nom → « Enregistrer ».
@@ -145,9 +148,11 @@ Cas limites (Karate les couvre ; à rejouer à la main si on touche à verify.vu
 3. Saisir « Les Fleurs Durand » (avec des espaces autour) → « Enregistrer ».
    - Attendu : spinner pendant l'envoi, puis « Nom enregistré » ; l'en-tête affiche le nouveau nom.
 4. Session organisateur : la réservation affiche « Les Fleurs Durand ».
-5. « Contacter Sgilt » dans l'encart.
-   - Attendu : le client mail s'ouvre vers `contact@sgilt.alsace`, objet « Devenir prestataire
-     Sgilt », le nom du prestataire dans le corps. (Ne pas envoyer.)
+5. « Découvrir l'offre pour les professionnels » dans l'encart « Devenir prestataire Sgilt ».
+   - Attendu : ouvre `/m/pour-les-professionnels` (aucun mail).
+6. Le même encart en bas de l'accueil `/pro`, et l'entrée « Devenir prestataire Sgilt » du menu
+   compte (à la place de « Modifier ma page Sgilt ») : même page. Liste des réservations vide :
+   « Aucune réservation pour l'instant » et l'encart, jamais « enrichir votre page Sgilt ».
 
 ## PE-6 — Deux organisateurs ajoutent le même prestataire externe
 
@@ -193,7 +198,8 @@ Cas limites (Karate les couvre ; à rejouer à la main si on touche à verify.vu
      `&reservation=` et le même jeton que le mail d'onboarding.
 3. Ouvrir le lien du **rappel** et activer → atterrissage sur la réservation (pas sur l'édition de
    fiche). Variante : par le lien du mail d'onboarding BO (sans réservation) → `/pro/page-edition`.
-4. L'onglet s'appelle « Ma page » (c'est un prestataire Sgilt, pas un externe).
+4. L'onglet s'appelle « Ma page » et mène à `/pro/ma-page` (c'est un prestataire Sgilt, pas un
+   externe) ; `/pro/mon-profil` tapée dans l'URL le renvoie sur `/pro`.
 
 Variante clé-en-main pas encore publié : la réservation lui est rattachée, **aucun mail**.
 

@@ -1,6 +1,7 @@
 <!--
   Menu du compte (avatar d'AppHeader) : mes informations, « Modifier ma page » pour un prestataire
-  (sauf prestataire externe, sans fiche publique), connexion / déconnexion.
+  — « Devenir prestataire Sgilt » (/m/pour-les-professionnels) pour un prestataire externe, sans
+  fiche publique —, connexion / déconnexion.
 -->
 <template>
   <Teleport to="body">
@@ -15,6 +16,10 @@
           <NuxtLink v-if="isPro && !isGuest" to="/pro/page-edition" class="item" role="menuitem" @click="close">
             <EditBoxIcon class="item-icon" />
             <span>{{ $t('profile.menu.edit-my-page') }}</span>
+          </NuxtLink>
+          <NuxtLink v-if="isPro && isGuest" to="/m/pour-les-professionnels" class="item" role="menuitem" @click="close">
+            <Store2Icon class="item-icon" />
+            <span>{{ $t('profile.menu.become-sgilt') }}</span>
           </NuxtLink>
           <button
             v-if="isAuthenticated"
@@ -73,6 +78,7 @@ import {
   QuestionIcon,
   MailIcon,
   EditBoxIcon,
+  Store2Icon,
 } from '@remixicons/vue/line'
 import { onClickOutside } from '@vueuse/core'
 import { useKeycloak } from '~/composables/useKeycloak'

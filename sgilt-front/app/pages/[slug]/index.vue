@@ -43,13 +43,12 @@ if (!prestataire.value) throw createError({ statusCode: 404 })
  */
 const isIndexable = computed(() => !!prestataire.value?.metaTitle && !!prestataire.value?.metaDescription)
 
-// titleTemplate désactivé : le meta title custom est un override complet, sans suffixe. Le nom en
-// repli (pas de meta title renseigné) garde « · Sgilt » par simple concaténation, pas par le
-// template global.
+// Le meta title custom est un override complet : titleTemplate désactivé, sans suffixe. Le nom en
+// repli (pas de meta title renseigné) passe par le template global (« · Sgilt »). og:title est
+// déduit du titre complet par le module SEO.
 useHead({
-  title: () =>
-    prestataire.value?.metaTitle || (prestataire.value?.name ? `${prestataire.value.name} · Sgilt` : ''),
-  titleTemplate: null,
+  title: () => prestataire.value?.metaTitle || prestataire.value?.name || '',
+  titleTemplate: computed(() => (prestataire.value?.metaTitle ? null : undefined)),
 })
 
 const { toUrl } = useImageUrl()
@@ -60,7 +59,6 @@ const ogImage = computed(() => {
 
 useSeoMeta({
   description: () => prestataire.value?.metaDescription || undefined,
-  ogTitle: () => prestataire.value?.metaTitle || prestataire.value?.name || undefined,
   ogDescription: () => prestataire.value?.metaDescription || undefined,
   ogImage: () => ogImage.value,
   robots: () => (isIndexable.value ? undefined : 'noindex, nofollow'),

@@ -183,11 +183,11 @@
     "invites-exact-placeholder": "Ex. 85"
   },
   "evenement": {
-    "page-title": "Votre organisation - Sgilt",
+    "page-title": "Votre organisation",
     "rubriques-title": "Votre organisation",
     "settings-aria": "Paramètres de l'événement",
     "page-publique": {
-      "page-title": "Page publique - Sgilt",
+      "page-title": "Page publique",
       "title": "Page publique",
       "back": "Retour à mon événement",
       "retry": "Réessayer",
@@ -196,7 +196,7 @@
       },
       "preview": {
         "open": "Prévisualiser",
-        "page-title": "Aperçu de la page publique - Sgilt",
+        "page-title": "Aperçu de la page publique",
         "back": "Retour à ma page publique",
         "banner": "Aperçu : votre page telle que les visiteurs la verront, avec le contenu enregistré."
       },
@@ -297,7 +297,7 @@
       }
     },
     "billetterie": {
-      "page-title": "Billetterie - Sgilt",
+      "page-title": "Billetterie",
       "title": "Billetterie",
       "back": "Retour à mon événement",
       "retry": "Réessayer",
@@ -339,7 +339,7 @@
       }
     },
     "scan": {
-      "page-title": "Scanner les e-billets - Sgilt",
+      "page-title": "Scanner les e-billets",
       "title": "Scanner les e-billets",
       "close": "Fermer le scan et revenir à la billetterie",
       "tabs": {
@@ -374,7 +374,7 @@
       }
     },
     "settings": {
-      "page-title": "Paramètres de l'événement - Sgilt",
+      "page-title": "Paramètres de l'événement",
       "back": "Retour à mon événement",
       "back-reservation": "Retour à la réservation",
       "cover": "Changer l'image de couverture",
@@ -429,7 +429,7 @@
       }
     },
     "reservations": {
-      "page-title": "Réservations - Sgilt",
+      "page-title": "Réservations",
       "title": "Mes réservations",
       "empty": "Aucune réservation pour le moment."
     },
@@ -445,7 +445,7 @@
       "button": "Ajouter mon prestataire"
     },
     "external-form": {
-      "page-title": "Ajouter mon prestataire - Sgilt",
+      "page-title": "Ajouter mon prestataire",
       "title": "Ajouter mon prestataire",
       "subtitle": "Un prestataire trouvé par vous-même ? Ajoutez-le à votre événement pour tout suivre au même endroit.",
       "name-label": "Nom du prestataire",
@@ -503,7 +503,7 @@
       "state-to-define": "À définir"
     },
     "rubrique": {
-      "page-title": "{rubrique} - Sgilt",
+      "page-title": "{rubrique}",
       "back-aria": "Retour à mon événement",
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
@@ -835,7 +835,7 @@
       "request-to": "Demande à {name}"
     },
     "envoyee": {
-      "page-title": "Demande envoyée - Sgilt",
+      "page-title": "Demande envoyée",
       "title": "Plus qu'une étape !",
       "text": "Cliquez sur le lien reçu par e-mail pour confirmer votre demande.",
       "text-then": "Elle sera ensuite transmise à {name}.",
@@ -1329,6 +1329,7 @@
     "menu": {
       "my-info": "Mes informations",
       "edit-my-page": "Modifier ma page Sgilt",
+      "become-sgilt": "Devenir prestataire Sgilt",
       "logout": "Déconnexion",
       "login": "Connexion",
       "how-it-works": "Comment ça marche ?",
@@ -1417,6 +1418,7 @@
       "empty-title": "Les premières demandes arrivent bientôt ✨",
       "empty-text": "Profitez-en pour {link} et mettre toutes les chances de votre côté.",
       "empty-link": "enrichir votre page Sgilt",
+      "guest-empty-title": "Aucune réservation pour l'instant",
       "error": "Vos réservations n'ont pas pu être chargées. Rechargez la page pour réessayer.",
       "filters": {
         "toutes": "Toutes",
@@ -1453,6 +1455,11 @@
     "ma-page": {
       "edit": "Modifier ma page"
     },
+    "become-sgilt": {
+      "title": "Devenir prestataire Sgilt",
+      "text": "Avec votre page sur Sgilt, d'autres organisateurs vous trouvent et vous contactent directement.",
+      "cta": "Découvrir l'offre pour les professionnels"
+    },
     "guest-profile": {
       "title": "Mon profil",
       "name-label": "Votre nom",
@@ -1460,12 +1467,7 @@
       "name-required": "Indiquez votre nom.",
       "save": "Enregistrer",
       "saved": "Nom enregistré",
-      "save-error": "Le nom n'a pas pu être enregistré. Réessayez dans un instant.",
-      "become-title": "Devenir prestataire Sgilt",
-      "become-text": "Avec votre page sur Sgilt, d'autres organisateurs vous trouvent et vous contactent directement. Écrivez-nous : nous vous accompagnons pour la créer.",
-      "become-cta": "Contacter Sgilt",
-      "become-mail-subject": "Devenir prestataire Sgilt",
-      "become-mail-body": "Bonjour,\n\nJe souhaite devenir prestataire Sgilt.\n\n{name}"
+      "save-error": "Le nom n'a pas pu être enregistré. Réessayez dans un instant."
     },
     "reservation-detail": {
       "back": "‹ Retour",

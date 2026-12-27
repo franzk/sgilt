@@ -2,7 +2,7 @@
  * Composable — entrées de la navigation de l'espace prestataire, partagées par la barre du bas
  * (mobile, ProBottomNav) et la sidebar (desktop, ProSidebar) : Accueil (/pro), Réservations
  * (/pro/reservations et ses fiches), Calendrier (/pro/calendrier) et Ma page (/pro/ma-page) —
- * « Mon profil » pour un prestataire externe (GUEST), sans fiche publique, même URL.
+ * « Mon profil » (/pro/mon-profil) pour un prestataire externe (GUEST), sans fiche publique.
  * L'entrée active est déduite de l'URL.
  */
 import type { Component, ComputedRef } from 'vue'
@@ -39,11 +39,8 @@ export function useProNav(): ComputedRef<ProNavItem[]> {
       icon: CalendarCheckIcon,
       active: route.path === '/pro/calendrier',
     },
-    {
-      to: '/pro/ma-page',
-      labelKey: isGuest.value ? 'nav.my-profile' : 'nav.my-page',
-      icon: isGuest.value ? UserIcon : Store2Icon,
-      active: route.path === '/pro/ma-page',
-    },
+    isGuest.value
+      ? { to: '/pro/mon-profil', labelKey: 'nav.my-profile', icon: UserIcon, active: route.path === '/pro/mon-profil' }
+      : { to: '/pro/ma-page', labelKey: 'nav.my-page', icon: Store2Icon, active: route.path === '/pro/ma-page' },
   ])
 }

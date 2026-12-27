@@ -5,7 +5,10 @@
   chargées d'office ; toutes ne sont chargées qu'à la sélection du filtre « Toutes ». Liste groupée
   par mois de prestation, le plus proche d'abord. « Toutes » ne montre que les prestations à venir
   (aujourd'hui inclus) ; le bouton « Voir l'historique », en haut, ajoute au-dessus les passées :
-  la liste reste chronologique d'un seul tenant (?filtre=toutes&historique=1).
+  la liste reste chronologique d'un seul tenant (?filtre=toutes&historique=1). Aucune réservation :
+  invitation à enrichir sa page pour un prestataire Sgilt, encart « Devenir prestataire Sgilt » pour
+  un prestataire externe (GUEST), qui n'a pas de page — rien de tel tant que la fiche n'est pas
+  chargée, pour ne jamais montrer au second le texte du premier.
 -->
 <template>
   <div class="pro-board">
@@ -19,12 +22,18 @@
       </div>
 
       <div v-else-if="!loading && activeFilter === 'toutes' && all.reservations.value.length === 0" class="empty">
-        <p class="empty-title">{{ $t('pro.reservations.empty-title') }}</p>
-        <i18n-t keypath="pro.reservations.empty-text" tag="p" class="empty-text" scope="global">
-          <template #link>
-            <NuxtLink to="/pro/page-edition">{{ $t('pro.reservations.empty-link') }}</NuxtLink>
-          </template>
-        </i18n-t>
+        <template v-if="isGuest">
+          <p class="empty-title">{{ $t('pro.reservations.guest-empty-title') }}</p>
+          <BecomeSgiltCard class="become" />
+        </template>
+        <template v-else-if="fiche">
+          <p class="empty-title">{{ $t('pro.reservations.empty-title') }}</p>
+          <i18n-t keypath="pro.reservations.empty-text" tag="p" class="empty-text" scope="global">
+            <template #link>
+              <NuxtLink to="/pro/page-edition">{{ $t('pro.reservations.empty-link') }}</NuxtLink>
+            </template>
+          </i18n-t>
+        </template>
       </div>
 
       <template v-else>
@@ -63,11 +72,15 @@ import type { ProReservationFilter } from '~/constants/reservation-status'
 import ProReservationFilters from '~/components/pro/ProReservationFilters.vue'
 import ProReservationList from '~/components/pro/ProReservationList.vue'
 import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
+import BecomeSgiltCard from '~/components/pro/BecomeSgiltCard.vue'
+import { useMaFiche } from '~/data/prestataire/useMaFiche'
 import type { ProReservationSummary } from '~/data/reservation/domain/ProReservationSummary'
 
 definePageMeta({ layout: 'pro' })
 
 const route = useRoute()
+// prestataire externe ou non : décide du message de la liste vide (fiche chargée par la navigation)
+const { fiche, isGuest } = useMaFiche()
 
 // ── Filtre (URL) ───────────────────────────────────────────────────────────────
 // Valeur absente ou inconnue : le premier filtre (à contacter).
@@ -180,6 +193,10 @@ $desktop: $breakpoint-desktop;
       gap: $spacing-xs;
       text-align: center;
       padding: $spacing-xl $spacing-m;
+
+      .become {
+        margin-top: $spacing-m;
+      }
     }
 
     .empty-title {

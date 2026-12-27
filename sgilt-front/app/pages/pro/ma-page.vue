@@ -1,11 +1,11 @@
 <!--
   Onglet « Ma page » de l'espace prestataire (/pro/ma-page) : récap de la fiche publique (image
   hero, nom, baseline). Un clic sur le récap ouvre l'édition plein écran (/pro/page-edition).
-  Pour un prestataire externe (GUEST), sans fiche publique : « Mon profil » (GuestProfile).
+  Réservé au prestataire Sgilt (middleware pro-profile) : le prestataire externe (GUEST), sans
+  fiche publique, a « Mon profil » (/pro/mon-profil).
 -->
 <template>
-  <GuestProfile v-if="prestataire && isGuest" :fiche="prestataire" />
-  <div v-else class="ma-page">
+  <div class="ma-page">
     <template v-if="prestataire">
       <NuxtLink to="/pro/page-edition" class="recap">
         <div class="cover" :style="coverStyle">
@@ -28,15 +28,15 @@
 <script setup lang="ts">
 import { PencilIcon } from '@remixicons/vue/line'
 import Sk from '~/components/basics/Sk.vue'
-import GuestProfile from '~/components/pro/GuestProfile.vue'
 import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
 import { ficheCoverImageRef } from '~/data/prestataire/ficheUtils'
 import { useMaFiche } from '~/data/prestataire/useMaFiche'
 
-definePageMeta({ layout: 'pro' })
+definePageMeta({ layout: 'pro', middleware: 'pro-profile' })
+useHead({ title: 'Ma page' })
 
 const currentUser = useCurrentUser()
-const { fiche: prestataire, isGuest, loadMaFiche } = useMaFiche()
+const { fiche: prestataire, loadMaFiche } = useMaFiche()
 const { toUrl } = useImageUrl()
 
 const coverStyle = computed(() => {
