@@ -474,8 +474,7 @@
       "error-choice": "Choisissez une option",
       "error-submit": "Une erreur est survenue. Veuillez réessayer.",
       "error-email-unavailable": "Cet e-mail est déjà utilisé sur Sgilt par un compte qui n'est pas un prestataire. Vérifiez-le, ou ajoutez votre prestataire sans e-mail.",
-      "error-own-email": "C'est votre propre adresse : saisissez celle de votre prestataire.",
-      "public-not-ready": "L'ajout de votre propre prestataire arrive très bientôt ici."
+      "error-own-email": "C'est votre propre adresse : saisissez celle de votre prestataire."
     },
     "banner": {
       "label": "Événement en cours de création",
@@ -833,6 +832,19 @@
     "demande-header": {
       "back": "Retour",
       "request-to": "Demande à {name}"
+    },
+    "externe": {
+      "header": "Ajout de {name}",
+      "recap-subtitle": "Votre événement sera créé avec ces informations, et {name} ajouté à ses réservations.",
+      "coordonnees-title": "Créer votre événement",
+      "coordonnees-subtitle": "Vos coordonnées servent à créer votre compte Sgilt, où vous retrouverez votre événement et {name}.",
+      "contact-subtitle": "Pour créer votre compte et suivre votre événement.",
+      "submit": "Créer mon événement",
+      "error-prestataire-email": "C'est l'adresse de votre prestataire : saisissez la vôtre.",
+      "envoyee-page-title": "Plus qu'une étape",
+      "envoyee-text": "Cliquez sur le lien reçu par e-mail pour créer votre événement.",
+      "envoyee-then": "{name} y sera ajouté.",
+      "envoyee-eyebrow": "Votre prestataire"
     },
     "envoyee": {
       "page-title": "Demande envoyée",

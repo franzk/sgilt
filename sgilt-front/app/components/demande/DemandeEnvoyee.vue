@@ -1,12 +1,22 @@
+<!--
+  Confirmation d'envoi du tunnel public (/demande-envoyee) : lien à suivre dans le mail reçu, et la
+  synthèse de la demande — ou, pour un prestataire externe, de l'événement à créer avec lui.
+-->
 <template>
   <div class="envoyee">
     <div class="column">
       <img class="illustration" src="/images/envoi-email.png" alt="" />
 
       <h1 class="title">{{ $t('tunnel.envoyee.title') }}</h1>
-      <p class="text">{{ $t('tunnel.envoyee.text') }}</p>
+      <p class="text">
+        {{ summary.external ? $t('tunnel.externe.envoyee-text') : $t('tunnel.envoyee.text') }}
+      </p>
       <p class="text-then">
-        {{ $t('tunnel.envoyee.text-then', { name: summary.prestataireName }) }}
+        {{
+          summary.external
+            ? $t('tunnel.externe.envoyee-then', { name: summary.prestataireName })
+            : $t('tunnel.envoyee.text-then', { name: summary.prestataireName })
+        }}
       </p>
 
       <!-- ── E-mail envoyé à ─────────────────────────────────────────────────── -->
@@ -23,7 +33,9 @@
       <DemandeSummaryCard
         class="summary"
         :summary="summary"
-        :eyebrow="$t('tunnel.envoyee.request-sent-to')"
+        :eyebrow="
+          summary.external ? $t('tunnel.externe.envoyee-eyebrow') : $t('tunnel.envoyee.request-sent-to')
+        "
       />
 
       <button class="home" type="button" @click="navigateTo('/')">

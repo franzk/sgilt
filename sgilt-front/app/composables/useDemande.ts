@@ -1,14 +1,20 @@
+/**
+ * Composable — demande en cours du tunnel public : à un prestataire Sgilt (/{slug}/demande) ou ajout
+ * de son propre prestataire externe (/evenement/ajouter-prestataire), par les mêmes écrans.
+ */
 import type {
   DemandeConfirmation,
   DemandeRequest,
   OnboardingDemandeRequest,
+  OnboardingExterneRequest,
   DemandeState,
 } from '~/types/demande'
-import { submitOnboarding } from '~/data/onboarding/api/onboardingApi'
+import type { ExternalPrestataireDraft } from '~/data/evenement/domain/ExternalPrestataireDraft'
+import { submitOnboarding, submitOnboardingExterne } from '~/data/onboarding/api/onboardingApi'
 
-// Demande envoyée à un prestataire : le prestataire visé, les coordonnées de la personne et
-// son message. L'événement n'est pas ici : il vit dans useLocalEvent (source de vérité),
-// et n'est lu qu'au moment de l'envoi.
+// Demande envoyée à un prestataire : le prestataire visé (ou le prestataire externe saisi), les
+// coordonnées de la personne et son message. L'événement n'est pas ici : il vit dans
+// useLocalEvent (source de vérité), et n'est lu qu'au moment de l'envoi.
 //
 // État purement en mémoire, volontairement non persisté : les coordonnées ne sont jamais
 // écrites dans un storage. Un rafraîchissement du tunnel les efface.
@@ -26,6 +32,7 @@ function defaultDemandeState(): DemandeState {
     email: '',
     telephone: '',
     prestataireMessage: '',
+    externe: null,
   }
 }
 
@@ -52,6 +59,18 @@ export function useDemande() {
     state.prestataireName = name
     state.prestataireImage = image
     state.prestataireSlug = slug
+    // Un ajout de prestataire externe abandonné ne doit pas détourner cette demande.
+    state.externe = null
+  }
+
+  // Prestataire externe saisi dans le formulaire d'ajout : la demande porte sur lui. Le reste de
+  // l'état (coordonnées déjà saisies) est gardé : on peut revenir au formulaire et repartir.
+  function initExterne(draft: ExternalPrestataireDraft) {
+    state.prestataireId = null
+    state.prestataireName = draft.name
+    state.prestataireImage = ''
+    state.prestataireSlug = ''
+    state.externe = { ...draft }
   }
 
   async function submit() {
@@ -59,6 +78,24 @@ export function useDemande() {
     submitError.value = null
     try {
       const { toEvenementRequest, create } = useLocalEvent()
+
+      // Prestataire externe (visiteur seulement) : rien n'est créé avant la confirmation du compte.
+      if (state.externe) {
+        const externeBody: OnboardingExterneRequest = {
+          ...toEvenementRequest(),
+          firstName: state.prenom,
+          lastName: state.nom,
+          email: state.email,
+          telephone: state.telephone || null,
+          rubriqueKey: state.externe.rubriqueKey,
+          prestataireName: state.externe.name,
+          prestataireEmail: state.externe.email,
+          status: state.externe.status,
+        }
+        await submitOnboardingExterne(externeBody)
+        submitted.value = true
+        return
+      }
 
       if (!state.prestataireId) {
         submitError.value = 'Prestataire manquant'
@@ -109,6 +146,7 @@ export function useDemande() {
     state,
     confirmation,
     initDemande,
+    initExterne,
     reset,
     submit,
   }

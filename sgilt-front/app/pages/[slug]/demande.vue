@@ -24,7 +24,7 @@
       v-else
       :prestataire-name="prestataire.name"
       :prestataire-image="heroRef(prestataire.medias) ?? ''"
-      :slug="slug"
+      :back-to="`/${slug}`"
       @continue="goToPublicStep('coordonnees')"
     />
   </template>

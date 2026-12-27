@@ -1,3 +1,9 @@
+<!--
+  Écran coordonnées du tunnel public : synthèse, coordonnées du visiteur (sauf utilisateur connecté,
+  `skipContact`) et message au prestataire, puis envoi. Pour un prestataire externe
+  (`summary.external`) : textes de création de l'événement, pas de message, et l'adresse du
+  prestataire refusée comme adresse du visiteur.
+-->
 <template>
   <div class="coordonnees">
     <div class="column">
@@ -5,12 +11,19 @@
         class="header"
         :prestataire-name="summary.prestataireName"
         :prestataire-image="summary.prestataireImage"
+        :external="summary.external"
         @back="$emit('back')"
       />
 
-      <h1 class="title">{{ $t('tunnel.coordonnees.title') }}</h1>
+      <h1 class="title">
+        {{ summary.external ? $t('tunnel.externe.coordonnees-title') : $t('tunnel.coordonnees.title') }}
+      </h1>
       <p class="subtitle">
-        {{ $t('tunnel.coordonnees.subtitle', { name: summary.prestataireName }) }}
+        {{
+          summary.external
+            ? $t('tunnel.externe.coordonnees-subtitle', { name: summary.prestataireName })
+            : $t('tunnel.coordonnees.subtitle', { name: summary.prestataireName })
+        }}
       </p>
 
       <DemandeSummaryCard class="summary" :summary="summary" />
@@ -18,7 +31,13 @@
       <!-- ── Vos coordonnées (connues pour un utilisateur connecté) ─────────────── -->
       <section v-if="!skipContact" class="section">
         <h2 class="section-title">{{ $t('tunnel.coordonnees.contact-title') }}</h2>
-        <p class="section-subtitle">{{ $t('tunnel.coordonnees.contact-subtitle') }}</p>
+        <p class="section-subtitle">
+          {{
+            summary.external
+              ? $t('tunnel.externe.contact-subtitle')
+              : $t('tunnel.coordonnees.contact-subtitle')
+          }}
+        </p>
 
         <div class="name-row">
           <label class="field-group">
@@ -99,8 +118,8 @@
         </label>
       </section>
 
-      <!-- ── Votre message ───────────────────────────────────────────────────── -->
-      <section class="section">
+      <!-- ── Votre message (pas pour un prestataire externe : rien ne lui est envoyé) ── -->
+      <section v-if="!summary.external" class="section">
         <h2 class="section-title">{{ $t('tunnel.coordonnees.message-title') }}</h2>
         <p class="section-subtitle">
           {{ $t('tunnel.coordonnees.message-subtitle', { name: summary.prestataireName }) }}
@@ -124,7 +143,7 @@
       <!-- ── Actions ─────────────────────────────────────────────────────────── -->
       <button class="cta primary" type="button" @click="onSubmit">
         <SendPlaneIcon class="icon" aria-hidden="true" />
-        {{ $t('tunnel.coordonnees.submit') }}
+        {{ summary.external ? $t('tunnel.externe.submit') : $t('tunnel.coordonnees.submit') }}
       </button>
       <p v-if="submitError" class="submit-error">{{ submitError }}</p>
       <button class="cta secondary" type="button" @click="$emit('back')">
@@ -185,9 +204,11 @@ const errors = computed<Record<ContactField, string | null>>(() => {
     nom: state.nom.trim() ? null : required,
     email: !state.email.trim()
       ? required
-      : validateEmail(state.email)
-        ? null
-        : t('tunnel.coordonnees.error-email'),
+      : !validateEmail(state.email)
+        ? t('tunnel.coordonnees.error-email')
+        : isPrestataireEmail(state.email)
+          ? t('tunnel.externe.error-prestataire-email')
+          : null,
     telephone: !state.telephone.trim()
       ? required
       : validatePhone(state.telephone)
@@ -196,6 +217,12 @@ const errors = computed<Record<ContactField, string | null>>(() => {
   }
 })
 
+// Prestataire externe : l'adresse saisie pour lui ne peut pas être celle de l'organisateur.
+function isPrestataireEmail(value: string): boolean {
+  const prestataireEmail = state.externe?.email
+  return !!prestataireEmail && value.trim().toLowerCase() === prestataireEmail.trim().toLowerCase()
+}
+
 const inputs = {
   prenom: useTemplateRef<HTMLInputElement>('prenomInput'),
   nom: useTemplateRef<HTMLInputElement>('nomInput'),
@@ -203,7 +230,8 @@ const inputs = {
   telephone: useTemplateRef<HTMLInputElement>('telephoneInput'),
 }
 
-// Coordonnées valides : la page envoie la demande (POST /onboarding/demande).
+// Coordonnées valides : la page envoie la demande (POST /onboarding/demande, ou /onboarding/externe
+// pour un prestataire externe).
 function onSubmit() {
   if (submitting.value) return
   if (props.skipContact) {

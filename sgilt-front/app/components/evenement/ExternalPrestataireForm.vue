@@ -6,7 +6,8 @@
   vient pas d'une rubrique, la rubrique où le ranger (celles de l'événement, puis « Autre »).
   Les erreurs s'affichent au clic sur le bouton, puis se mettent à jour en direct. La page envoie
   l'ajout (`submit`) et décide de la navigation. En connecté, l'e-mail de l'organisateur lui-même
-  (`organizerEmail`) est refusé sur le champ.
+  (`organizerEmail`) est refusé sur le champ. `initialDraft` : saisie à reprendre (retour depuis
+  les écrans suivants du parcours public).
 -->
 <template>
   <div class="external-prestataire-form">
@@ -148,6 +149,8 @@ const props = defineProps<{
   submitError?: string | null
   // E-mail de l'organisateur connecté : refusé comme e-mail du prestataire.
   organizerEmail?: string | null
+  // Saisie précédente, reprise à l'ouverture du formulaire.
+  initialDraft?: ExternalPrestataireDraft | null
 }>()
 
 const emit = defineEmits<{
@@ -157,10 +160,10 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const name = ref('')
-const email = ref('')
-const status = ref<ExternalReservationStartStatus | null>(null)
-const rubriqueKey = ref<string | null>(null)
+const name = ref(props.initialDraft?.name ?? '')
+const email = ref(props.initialDraft?.email ?? '')
+const status = ref<ExternalReservationStartStatus | null>(props.initialDraft?.status ?? null)
+const rubriqueKey = ref<string | null>(props.initialDraft?.rubriqueKey ?? null)
 
 const rubriqueOptions = computed(() =>
   props.rubriqueKeys.includes(RUBRIQUE_AUTRE)

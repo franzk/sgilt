@@ -1,8 +1,20 @@
+<!--
+  Synthèse d'une demande du tunnel public (coordonnées, confirmation) : le prestataire (photo, nom,
+  catégorie — ou, pour un prestataire externe, sa vignette et sa rubrique) et l'événement.
+-->
 <template>
   <div class="summary-card">
     <p v-if="eyebrow" class="eyebrow">{{ eyebrow }}</p>
     <div class="prestataire">
+      <!-- Prestataire externe : image servie par le front (pas par le bucket), simple <img>. -->
+      <img
+        v-if="summary.external"
+        class="avatar"
+        :src="EXTERNAL_PRESTATAIRE_COVER"
+        :alt="summary.prestataireName"
+      />
       <SgiltImage
+        v-else
         class="avatar"
         :src="summary.prestataireImage"
         :alt="summary.prestataireName"
@@ -37,6 +49,7 @@
 <script setup lang="ts">
 import { CalendarEventIcon, GroupIcon, MapPin2Icon } from '@remixicons/vue/line'
 import SgiltImage from '~/components/basics/media/SgiltImage.vue'
+import { EXTERNAL_PRESTATAIRE_COVER } from '~/constants/external-prestataire'
 import type { DemandeSummary } from '~/types/demande'
 import { formatDate } from '~/utils/dateUtils'
 import { useNbInvitesLabel } from '~/composables/useNbInvitesLabel'
@@ -83,6 +96,7 @@ defineProps<{
       height: 3.5rem;
       border-radius: 50%;
       overflow: hidden;
+      object-fit: cover;
     }
 
     .text {

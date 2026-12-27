@@ -1,3 +1,8 @@
+<!--
+  Premier écran du tunnel public : l'événement, à vérifier et compléter (EventInfoCards, essentiels
+  obligatoires) avant les coordonnées. Commun à la demande à un prestataire Sgilt et à l'ajout de son
+  propre prestataire externe (`external`).
+-->
 <template>
   <div class="recap-evenement">
     <div class="column">
@@ -5,12 +10,17 @@
         class="header"
         :prestataire-name="prestataireName"
         :prestataire-image="prestataireImage"
-        @back="navigateTo(`/${slug}`)"
+        :external="external"
+        @back="navigateTo(backTo)"
       />
 
       <h1 class="title">{{ $t('tunnel.recap-evenement.title') }}</h1>
       <p class="subtitle">
-        {{ $t('tunnel.recap-evenement.subtitle', { name: prestataireName }) }}
+        {{
+          external
+            ? $t('tunnel.externe.recap-subtitle', { name: prestataireName })
+            : $t('tunnel.recap-evenement.subtitle', { name: prestataireName })
+        }}
       </p>
 
       <!-- Le récap est une vue de l'événement : chaque panneau validé l'écrit directement. -->
@@ -23,7 +33,7 @@
       />
 
       <!-- ── Conseil ─────────────────────────────────────────────────────────── -->
-      <div class="tip">
+      <div v-if="!external" class="tip">
         <LightbulbIcon class="icon" aria-hidden="true" />
         <span class="tip-text">
           <strong class="tip-title">{{ $t('tunnel.recap-evenement.tip-title') }}</strong>
@@ -47,7 +57,10 @@ import EventInfoCards from '~/components/evenement/EventInfoCards.vue'
 defineProps<{
   prestataireName: string
   prestataireImage: string
-  slug: string
+  // Où ramène le retour de l'en-tête : la fiche du prestataire, ou le formulaire d'ajout.
+  backTo: string
+  // Prestataire externe : textes d'un ajout à l'événement, sans le conseil sur la réponse.
+  external?: boolean
 }>()
 
 const emit = defineEmits<{
