@@ -84,6 +84,6 @@ class InitOnboardingRequestTest {
     }
 
     private static InitOnboardingRequest requestWith(EvenementDto evenement) {
-        return new InitOnboardingRequest("Jean", "Dupont", "jean.dupont@example.com", "06 12 34 56 78", evenement);
+        return new InitOnboardingRequest("Jean", "Dupont", "jean.dupont@example.com", "06 12 34 56 78", evenement, null);
     }
 }

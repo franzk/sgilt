@@ -5,6 +5,7 @@ import net.franzka.sgilt.notifications.notification.domain.NotificationType;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -244,6 +245,32 @@ class NotificationEventMapperTest {
             assertThat(notification.getMessageKey()).isEqualTo("notification.reservation.contact_reminder");
             assertThat(notification.getParams()).containsEntry("recipientFirstName", "Sophie")
                     .containsEntry("prestataireName", "Studio Fleur")
+                    .containsEntry("eventTitle", "Anniversaire de Paul");
+            assertThat(notification.getHref()).isEqualTo("/app/events/" + eventId + "/reservations/" + reservationId);
+            assertThat(notification.isRead()).isFalse();
+        }
+    }
+
+    @Nested
+    class ToNotificationFromReservationInvitationFailed {
+
+        @Test
+        void givenEvent_whenToNotification_thenBuildsInvitationFailedNotificationForOrganizer() {
+            UUID reservationId = UUID.randomUUID();
+            UUID eventId = UUID.randomUUID();
+            UUID recipientUserId = UUID.randomUUID();
+            ReservationInvitationFailedEvent event = new ReservationInvitationFailedEvent(
+                    reservationId, eventId, recipientUserId, "client@example.com",
+                    "Sophie", "DJ Max", "Anniversaire de Paul");
+
+            Notification notification = mapper.toNotification(event);
+
+            assertThat(notification.getRecipientEmail()).isEqualTo("client@example.com");
+            assertThat(notification.getRecipientUserId()).isEqualTo(recipientUserId);
+            assertThat(notification.getType()).isEqualTo(NotificationType.INVITATION_FAILED);
+            assertThat(notification.getMessageKey()).isEqualTo("notification.reservation.invitation_failed");
+            assertThat(notification.getParams()).containsEntry("recipientFirstName", "Sophie")
+                    .containsEntry("prestataireName", "DJ Max")
                     .containsEntry("eventTitle", "Anniversaire de Paul");
             assertThat(notification.getHref()).isEqualTo("/app/events/" + eventId + "/reservations/" + reservationId);
             assertThat(notification.isRead()).isFalse();

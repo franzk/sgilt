@@ -5,6 +5,7 @@ import io.jsonwebtoken.JwtException;
 import jakarta.annotation.Nullable;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.CreateEventRequest;
 import net.franzka.sgilt.core.evenement.dto.DemandeInitieeDto;
 import net.franzka.sgilt.core.evenement.dto.EvenementDto;
@@ -18,9 +19,11 @@ import net.franzka.sgilt.core.onboarding.domain.Onboarding;
 import net.franzka.sgilt.core.onboarding.dto.ConfirmAccountRequest;
 import net.franzka.sgilt.core.onboarding.dto.ConfirmAccountResponse;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingDemandeRequest;
+import net.franzka.sgilt.core.onboarding.dto.InitOnboardingExterneRequest;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingRequest;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingResponse;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
+import net.franzka.sgilt.core.onboarding.event.ExternalReservationAtOnboardingEvent;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.mailer.OnboardingMailerService;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
@@ -29,6 +32,7 @@ import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.service.ReservationService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import net.franzka.sgilt.core.utilisateur.service.UtilisateurService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -47,6 +51,7 @@ public class OnboardingService {
     private final ActionTokenService actionTokenService;
     private final EvenementService evenementService;
     private final ReservationService reservationService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * Un visiteur passe par la fiche d'un prestataire : c'est aussi la création d'un événement,
@@ -75,7 +80,35 @@ public class OnboardingService {
                 request.date(), request.ville(), request.nbInvites(), request.lieu(),
                 new DemandeInitieeDto(request.prestataireId(), request.prestataireMessage())));
         return startSession(new InitOnboardingRequest(
-                request.firstName(), request.lastName(), request.email(), request.telephone(), evenement));
+                request.firstName(), request.lastName(), request.email(), request.telephone(), evenement, null));
+    }
+
+    /**
+     * Un visiteur ajoute son propre prestataire, trouvé hors Sgilt, à l'événement qu'il crée :
+     * l'événement est construit (rubriques du template de son type), la rubrique du prestataire
+     * vérifiée, puis la session est ouverte avec le prestataire. Rien n'est créé, et le prestataire
+     * n'est pas contacté, avant la confirmation du compte. Un email déjà connu reçoit l'alerte de
+     * sécurité, avec la même réponse qu'un nouvel email (pas d'énumération de comptes) ; l'email du
+     * prestataire n'est pas examiné ici, pour la même raison.
+     *
+     * @param request les coordonnées, l'événement et le prestataire externe
+     * @return l'email encapsulé dans la réponse
+     * @throws net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException si la rubrique
+     *         n'est ni une de l'événement ni « autre »
+     */
+    public InitOnboardingResponse initOnboardingExterne(InitOnboardingExterneRequest request) {
+        if (utilisateurService.existsByEmail(request.email())) {
+            alertExistingAccount(request.email());
+            return new InitOnboardingResponse(request.email());
+        }
+
+        EvenementDto evenement = evenementService.buildEvenement(new CreateEventRequest(
+                request.title(), request.eventType(), request.ambiance(), request.momentCle(), request.description(),
+                request.date(), request.ville(), request.nbInvites(), request.lieu(), null));
+        AddExternalReservationRequest externe = request.toExternalReservation();
+        evenementService.ensureRubriqueOfNewEvent(evenement, externe.rubriqueKey());
+        return startSession(new InitOnboardingRequest(
+                request.firstName(), request.lastName(), request.email(), request.telephone(), evenement, externe));
     }
 
     // Email déjà associé à un compte : prévient son propriétaire par une alerte de sécurité.
@@ -142,6 +175,8 @@ public class OnboardingService {
     /**
      * Confirme l'onboarding d'un client : consomme la session d'onboarding, crée le compte
      * Keycloak, crée l'utilisateur et son événement (avec ses réservations), puis retourne les tokens Keycloak.
+     * Le prestataire externe éventuellement saisi est ajouté après le commit
+     * ({@link ExternalReservationAtOnboardingEvent}).
      *
      * @param claims   les claims du JWT set-password, déjà décodé par {@link #confirmOnboarding}
      * @param password le mot de passe choisi par le client
@@ -159,6 +194,12 @@ public class OnboardingService {
 
         // création de l'utilisateur, de l'événement et des réservations initiées
         UUID eventId = onboardingSessionService.createEntities(formData, email);
+
+        // prestataire externe saisi par le visiteur : ajouté une fois tout cela commité
+        if (formData.externe() != null) {
+            applicationEventPublisher.publishEvent(
+                    new ExternalReservationAtOnboardingEvent(eventId, email, formData.externe()));
+        }
 
         log.info("confirmAccount — compte créé, envoi mail bienvenue à {}", email);
         onboardingMailerService.sendWelcomeEmail(email);

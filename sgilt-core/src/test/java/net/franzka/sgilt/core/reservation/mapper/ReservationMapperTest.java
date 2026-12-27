@@ -114,7 +114,14 @@ class ReservationMapperTest {
 
             assertThat(dto).isEqualTo(new ReservationSummaryDto(
                     reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo", "photographe",
-                    "photo-video", "confirmee", 0));
+                    "photo-video", "confirmee", 0, false));
+        }
+
+        @Test
+        void givenInvitationFailed_whenToSummaryDto_thenFlagsIt() {
+            reservation.setInvitationFailed(true);
+
+            assertThat(mapper.toSummaryDto(reservation).invitationFailed()).isTrue();
         }
 
         @Test
@@ -196,7 +203,14 @@ class ReservationMapperTest {
 
             assertThat(dto).isEqualTo(new ReservationMetaDto(
                     reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo",
-                    "confirmee", 0));
+                    "confirmee", 0, false));
+        }
+
+        @Test
+        void givenInvitationFailed_whenToReservationMetaDto_thenFlagsIt() {
+            reservation.setInvitationFailed(true);
+
+            assertThat(mapper.toReservationMetaDto(reservation).invitationFailed()).isTrue();
         }
 
         @Test

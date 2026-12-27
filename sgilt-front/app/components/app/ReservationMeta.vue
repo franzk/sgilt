@@ -1,7 +1,8 @@
 <!--
   En-tête de la fiche d'une réservation côté client : couverture (photo du prestataire, ou image
   « prestataire invité » pour un prestataire externe, sans fiche publique donc sans slug), retour,
-  catégorie, nom et statut.
+  catégorie, nom et statut — et, sous le statut, la pastille rouge « Invitation impossible » d'un
+  prestataire externe ajouté sans son e-mail (la note du suivi explique pourquoi).
 -->
 <template>
   <div
@@ -26,19 +27,22 @@
           <template v-else>{{ reservation?.prestataireName }}</template>
         </span>
       </div>
-      <span
-        v-if="!loading && reservation"
-        class="cover-banner__badge"
-        :style="getStatusOverlayStyle(reservation.status)"
-      >
-        {{ $t(`reservation.statut.${reservation.status}`) }}
-      </span>
+      <div v-if="!loading && reservation" class="badges">
+        <span class="cover-banner__badge" :style="getStatusOverlayStyle(reservation.status)">
+          {{ $t(`reservation.statut.${reservation.status}`) }}
+        </span>
+        <span v-if="reservation.invitationFailed" class="invitation-failed">
+          <ErrorWarningIcon class="icon" aria-hidden="true" />
+          {{ $t('reservation.invitation-failed') }}
+        </span>
+      </div>
       <Sk v-else-if="loading" width="60px" height="20px" radius="2rem" light />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ErrorWarningIcon } from '@remixicons/vue/line'
 import { EXTERNAL_PRESTATAIRE_COVER } from '~/constants/external-prestataire'
 import { getStatusOverlayStyle } from '~/constants/reservation-status'
 import type { ReservationMeta } from '~/data/reservation/domain/ReservationMeta'
@@ -141,6 +145,32 @@ $desktop: $breakpoint-desktop;
 
     @media (min-width: $desktop) {
       font-size: 38px;
+    }
+  }
+
+  .badges {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: $spacing-xxs;
+
+    .invitation-failed {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.1875rem 0.5625rem;
+      border-radius: 2rem;
+      background: $state-danger;
+      color: $text-inverted;
+      font-size: 0.625rem;
+      font-weight: 600;
+      white-space: nowrap;
+
+      .icon {
+        width: 0.75rem;
+        height: 0.75rem;
+      }
     }
   }
 

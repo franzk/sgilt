@@ -111,6 +111,16 @@ public class ReservationEventPublisher {
         publishToClient(reservation, () -> reservationEventMapper.toContactReminderDueEvent(reservation));
     }
 
+    /**
+     * Publie l'avertissement à l'organisateur que son prestataire externe n'a pas pu être invité —
+     * si son compte est actif.
+     *
+     * @param reservation la réservation, créée sans l'e-mail du prestataire
+     */
+    public void publishInvitationFailed(Reservation reservation) {
+        publishToClient(reservation, () -> reservationEventMapper.toInvitationFailedEvent(reservation));
+    }
+
     // règle unique des évènements destinés au client : construits et publiés seulement si son compte est actif
     private void publishToClient(Reservation reservation, Supplier<?> event) {
         if (reservation.getUtilisateur().getStatus() != UtilisateurStatus.ACTIVE) {

@@ -83,6 +83,7 @@ export function mapEventReservation(dto: EventReservationSummaryDto): Reservatio
     category: dto.category,
     status: dto.status as ReservationStatus,
     unreadNotesCount: dto.unreadNotesCount,
+    invitationFailed: dto.invitationFailed,
   }
 }
 

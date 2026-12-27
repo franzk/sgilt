@@ -244,3 +244,36 @@ Pour le provoquer à la main, faire expirer le lien en base, puis ouvrir le lien
 2. `/admin/invitations` (invitations clients).
    - Attendu : aucun prestataire n'y figure (seulement des clients invités depuis le BO).
 3. Après l'activation d'un externe (PE-4), il disparaît de `/admin/onboarding`.
+
+## PE-12 — Parcours public : le visiteur ajoute son propre prestataire
+
+*Karate : `ParcoursPrestataireExternePublic` (4 scénarios).*
+
+**Session** : aucune (visiteur), puis le compte créé par le parcours (e-mail jetable `…@sgilt.test`,
+mot de passe de test principal).
+
+1. `/fete` → type → date → `/evenement`, puis « Ajouter mon prestataire ». Saisir un nom, un e-mail
+   inconnu, un statut, une rubrique ; « Ajouter à mon événement ».
+   - Attendu : récap de l'événement (`?etape=recap`), en-tête « Ajout de … » avec la vignette des
+     prestataires externes, pas de conseil sur la réponse ; le lieu est obligatoire pour continuer.
+2. « Retour » dans l'en-tête du récap.
+   - Attendu : le formulaire rouvert avec la saisie conservée.
+3. Continuer jusqu'aux coordonnées (`?etape=coordonnees`).
+   - Attendu : « Créer votre événement », synthèse avec la rubrique, pas de section message,
+     bouton « Créer mon événement » ; l'e-mail du prestataire saisi comme le sien est refusé sur
+     le champ (casse comprise).
+4. Envoyer avec un e-mail jetable.
+   - Attendu : `/demande-envoyee` (« Plus qu'une étape », « … y sera ajouté. », « Votre
+     prestataire ») ; MailHog : vérification au visiteur, **rien** au prestataire.
+5. Suivre le lien du mail, choisir le mot de passe.
+   - Attendu : arrivée sur l'événement, la réservation du prestataire dans sa rubrique au statut
+     choisi ; MailHog : invitation au prestataire, lien vers la réservation.
+6. Variante : e-mail du prestataire = celui d'un compte client existant.
+   - Attendu : même parcours sans rien révéler ; à l'arrivée, réservation sans e-mail et, dans son
+     fil, la note privée « Invitation impossible » (pastille rouge) qui l'explique ; aucun mail au
+     compte client.
+   - Attendu : repère rouge « Invitation impossible » sous le statut, sur la carte de la rubrique
+     et dans l'en-tête de la fiche ; notification « Invitation impossible pour … » (icône rouge)
+     qui mène à la réservation, **sans** mail à l'organisateur. Aucun repère ni notification dans
+     le cas e-mail inconnu (étape 5).
+

@@ -18,13 +18,11 @@ import net.franzka.sgilt.core.evenement.dto.EventMetaPatchDto;
 import net.franzka.sgilt.core.evenement.dto.JournalEvenementDto;
 import org.springframework.web.multipart.MultipartFile;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
+import net.franzka.sgilt.core.evenement.service.ExternalReservationProvisioner;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
-import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
 import net.franzka.sgilt.core.keycloak.KeycloakException;
-import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
-import net.franzka.sgilt.core.keycloak.KeycloakUserAlreadyExistsException;
 import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
-import net.franzka.sgilt.core.prestataire.service.PrestataireService;
+import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.springframework.data.domain.Page;
@@ -46,9 +44,7 @@ public class EvenementController implements EvenementApi {
     private final EvenementService      evenementService;
     private final JournalEvenementService journalEvenementService;
     private final CurrentUserService    currentUserService;
-    private final PrestataireService    prestataireService;
-    private final KeycloakAdminService  keycloakAdminService;
-    private final KeycloakProvisioningTransaction keycloakProvisioningTransaction;
+    private final ExternalReservationProvisioner externalReservationProvisioner;
 
     @Override
     @Transactional
@@ -126,14 +122,10 @@ public class EvenementController implements EvenementApi {
     }
 
     /**
-     * Ajoute à l'événement un prestataire trouvé hors Sgilt, sur le modèle du provisionnement
-     * prestataire quand son email est inconnu de Sgilt :
-     * 1. compte Keycloak (rôle PRO, sans mot de passe utilisable), seulement pour un email inconnu
-     * 2. transaction courte : utilisateur et prestataire externe si besoin, puis la réservation
-     * 3. une fois la transaction commitée : invitation du prestataire s'il n'a pas encore activé
-     * de compte (un mail non délivré est seulement journalisé)
-     * Si la transaction échoue, le compte KC est supprimé (compensation, voir
-     * {@link KeycloakProvisioningTransaction}).
+     * Ajoute à l'événement un prestataire trouvé hors Sgilt : compte Keycloak pour un email inconnu,
+     * prestataire et réservation dans une transaction courte, invitation après commit (voir
+     * {@link ExternalReservationProvisioner}). Pas de {@code @Transactional} ici : la frontière
+     * transactionnelle démarre après l'appel Keycloak.
      *
      * @param eventId l'identifiant de l'événement
      * @param body    la rubrique, le nom et l'email du prestataire, le statut de départ
@@ -146,34 +138,7 @@ public class EvenementController implements EvenementApi {
     @Override
     public ResponseEntity<AddExternalReservationResponse> addExternalReservation(UUID eventId, AddExternalReservationRequest body) {
         log.info("POST /events/{}/reservations/externe", eventId);
-
-        // 1. compte Keycloak pour un email que Sgilt ne connaît pas encore
-        String email = body.normalizedPrestataireEmail();
-        String kcUserId = email != null && prestataireService.requiresExternalOnboarding(email)
-                ? createProAccount(email)
-                : null;
-
-        // 2. On ouvre une courte transaction pour créer les entités en BDD (compensation KC en cas d'échec)
-        EvenementService.ExternalReservationResult result = keycloakProvisioningTransaction.createEntities(kcUserId, () ->
-                evenementService.addExternalReservation(eventId, currentUserService.get(), body));
-
-        // 3. Invitation, une fois la transaction commitée : son lien mène à un jeton et une réservation écrits en base
-        prestataireService.sendExternalInvitation(result.invitationEmail());
-        return ResponseEntity.status(HttpStatus.CREATED).body(new AddExternalReservationResponse(result.reservation().getId()));
-    }
-
-    // Crée le compte Keycloak d'un prestataire externe, sans nom (le nom saisi est commercial, pas
-    // celui d'une personne). Un compte déjà présent dans Keycloak alors qu'il n'est pas en base est
-    // une incohérence de notre côté, pas une erreur de saisie de l'organisateur : erreur technique
-    // (500, KeycloakException n'a pas de mapping dédié), journalisée pour être corrigée. La cause
-    // n'est pas chaînée : Spring chercherait un handler parmi les causes, et celui de
-    // KeycloakUserAlreadyExistsException répondrait 400.
-    private String createProAccount(String email) {
-        try {
-            return keycloakAdminService.createProUserWithoutPassword(email, null, null);
-        } catch (KeycloakUserAlreadyExistsException e) {
-            log.error("Compte Keycloak sans utilisateur en base pour l'email {}", email, e);
-            throw new KeycloakException("Compte Keycloak sans utilisateur en base pour l'email " + email);
-        }
+        Reservation reservation = externalReservationProvisioner.add(eventId, currentUserService::get, body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AddExternalReservationResponse(reservation.getId()));
     }
 }

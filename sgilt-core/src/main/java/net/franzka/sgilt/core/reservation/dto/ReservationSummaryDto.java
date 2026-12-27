@@ -7,6 +7,7 @@ import java.util.UUID;
  *
  * @param prestataireSlug le slug de la fiche publique du prestataire, {@code null} pour un
  *                        prestataire externe (sans fiche publique)
+ * @param invitationFailed  prestataire externe ajouté sans son e-mail, faute d'avoir pu l'inviter
  */
 public record ReservationSummaryDto(
         UUID id,
@@ -18,5 +19,6 @@ public record ReservationSummaryDto(
         String subcatKey,
         String rubriqueKey,
         String status,
-        int unreadNotesCount
+        int unreadNotesCount,
+        boolean invitationFailed
 ) {}

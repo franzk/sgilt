@@ -4,6 +4,7 @@ import jakarta.annotation.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.function.Supplier;
@@ -14,7 +15,9 @@ import java.util.function.Supplier;
  * les entités sont créées dans une transaction courte ; si elle échoue, le compte Keycloak est
  * supprimé (compensation), pour qu'aucun compte ne reste sans son pendant en base.
  * {@link TransactionTemplate} plutôt que {@code @Transactional} : la frontière transactionnelle doit
- * démarrer précisément après l'appel Keycloak.
+ * démarrer précisément après l'appel Keycloak. Toujours une nouvelle transaction
+ * ({@code REQUIRES_NEW}) : appelée après le commit d'une autre (ajout d'un prestataire externe à la
+ * confirmation d'un compte), elle s'y rattacherait sinon, et rien ne serait enregistré.
  */
 @Component
 @Slf4j
@@ -33,6 +36,7 @@ public class KeycloakProvisioningTransaction {
                                            PlatformTransactionManager transactionManager) {
         this.keycloakAdminService = keycloakAdminService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**

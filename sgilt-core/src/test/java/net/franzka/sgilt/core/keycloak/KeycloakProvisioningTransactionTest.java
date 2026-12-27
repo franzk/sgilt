@@ -4,9 +4,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +54,17 @@ class KeycloakProvisioningTransactionTest {
             })).isInstanceOf(IllegalStateException.class);
 
             verify(keycloakAdminService).deleteUser("kc-user-id");
+        }
+
+        @Test
+        void givenAnyCall_whenCreateEntities_thenAlwaysOpensANewTransaction() {
+            keycloakProvisioningTransaction.createEntities(null, () -> "créé");
+
+            // appelé après le commit d'une autre transaction, il ne doit pas s'y rattacher
+            ArgumentCaptor<TransactionDefinition> definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+            verify(transactionManager).getTransaction(definition.capture());
+            assertThat(definition.getValue().getPropagationBehavior())
+                    .isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         }
 
         @Test

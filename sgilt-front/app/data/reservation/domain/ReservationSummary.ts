@@ -13,4 +13,7 @@ export interface ReservationSummary {
   category: string
   status: ReservationStatus
   unreadNotesCount: number
+  // Prestataire externe ajouté sans son e-mail, faute d'avoir pu l'inviter (adresse d'un compte qui
+  // n'est pas un prestataire, erreur technique) : la note « Invitation impossible » l'explique
+  invitationFailed: boolean
 }

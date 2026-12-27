@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.config;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.core.reservation.event.reservationinvitationfailed.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationfeeditemadded.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationstatuschanged.ReservationStatusChangedEvent;
@@ -62,7 +63,8 @@ public class RabbitConfig {
                 ReservationFeedItemAddedEvent.ROUTING_KEY, ReservationFeedItemAddedEvent.class,
                 ReservationContactReminderDueEvent.ROUTING_KEY, ReservationContactReminderDueEvent.class,
                 ReservationAddedBySgiltEvent.ROUTING_KEY, ReservationAddedBySgiltEvent.class,
-                ReservationAddedByOrganizerEvent.ROUTING_KEY, ReservationAddedByOrganizerEvent.class));
+                ReservationAddedByOrganizerEvent.ROUTING_KEY, ReservationAddedByOrganizerEvent.class,
+                ReservationInvitationFailedEvent.ROUTING_KEY, ReservationInvitationFailedEvent.class));
         return typeMapper;
     }
 }

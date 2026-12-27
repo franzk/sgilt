@@ -2,7 +2,10 @@ package net.franzka.sgilt.core.onboarding.service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.DemandeInitieeDto;
+import net.franzka.sgilt.core.evenement.dto.ExternalReservationStartStatus;
+import net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException;
 import net.franzka.sgilt.core.evenement.dto.CreateEventRequest;
 import net.franzka.sgilt.core.evenement.dto.EvenementDto;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
@@ -16,8 +19,10 @@ import net.franzka.sgilt.core.onboarding.domain.Onboarding;
 import net.franzka.sgilt.core.onboarding.dto.ConfirmAccountRequest;
 import net.franzka.sgilt.core.onboarding.dto.ConfirmAccountResponse;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingDemandeRequest;
+import net.franzka.sgilt.core.onboarding.dto.InitOnboardingExterneRequest;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingRequest;
 import net.franzka.sgilt.core.onboarding.dto.InitOnboardingResponse;
+import net.franzka.sgilt.core.onboarding.event.ExternalReservationAtOnboardingEvent;
 import net.franzka.sgilt.core.onboarding.exception.InvalidTokenException;
 import net.franzka.sgilt.core.onboarding.exception.TokenExpiredException;
 import net.franzka.sgilt.core.onboarding.mailer.OnboardingMailerService;
@@ -37,6 +42,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -76,6 +82,7 @@ class OnboardingServiceTest {
     @Mock private ActionTokenService actionTokenService;
     @Mock private EvenementService evenementService;
     @Mock private ReservationService reservationService;
+    @Mock private ApplicationEventPublisher applicationEventPublisher;
 
     @InjectMocks
     private OnboardingService onboardingService;
@@ -164,8 +171,88 @@ class OnboardingServiceTest {
     }
 
     private static InitOnboardingRequest fullRequest() {
+        return fullRequest(null);
+    }
+
+    private static InitOnboardingRequest fullRequest(AddExternalReservationRequest externe) {
         return new InitOnboardingRequest(FIRSTNAME, LASTNAME, EMAIL, TELEPHONE,
-                new EvenementDto(null, EVENT_TYPE, null, null, null, DATE, null, null, null, RUBRIQUES));
+                new EvenementDto(null, EVENT_TYPE, null, null, null, DATE, null, null, null, RUBRIQUES), externe);
+    }
+
+    private static final AddExternalReservationRequest EXTERNE = new AddExternalReservationRequest(
+            "musique-animation", "DJ Max", "dj.max@exemple.fr", ExternalReservationStartStatus.CONFIRMEE);
+
+    // -------------------------------------------------------------------------
+    // initOnboardingExterne
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class InitOnboardingExterne {
+
+        private final EvenementDto built =
+                new EvenementDto(null, EVENT_TYPE, null, null, null, DATE, null, null, null, RUBRIQUES);
+
+        @Test
+        void givenExistingUser_whenInitOnboardingExterne_thenSendsSecurityAlertWithoutSession() {
+            when(utilisateurService.existsByEmail(EMAIL)).thenReturn(true);
+
+            InitOnboardingResponse response = onboardingService.initOnboardingExterne(buildExterne());
+
+            assertThat(response.email()).isEqualTo(EMAIL);
+            verify(onboardingMailerService).sendSecurityAlertEmail(EMAIL);
+            verify(onboardingSessionService, never()).initiate(any(), any());
+        }
+
+        @Test
+        void givenNewUser_whenInitOnboardingExterne_thenStoresTheEventBuiltWithoutDemandeAndThePrestataire() {
+            stubHappyPath();
+
+            onboardingService.initOnboardingExterne(buildExterne());
+
+            verify(evenementService).buildEvenement(
+                    new CreateEventRequest(TITLE, EVENT_TYPE, null, null, null, DATE, null, null, null, null));
+            ArgumentCaptor<InitOnboardingRequest> captor = ArgumentCaptor.forClass(InitOnboardingRequest.class);
+            verify(onboardingSessionService).initiate(eq(EMAIL), captor.capture());
+            assertThat(captor.getValue().evenement()).isEqualTo(built);
+            assertThat(captor.getValue().externe()).isEqualTo(EXTERNE);
+            assertThat(captor.getValue().telephone()).isEqualTo(TELEPHONE);
+        }
+
+        @Test
+        void givenNewUser_whenInitOnboardingExterne_thenSendsVerificationEmailWithoutContactingThePrestataire() {
+            stubHappyPath();
+
+            onboardingService.initOnboardingExterne(buildExterne());
+
+            verify(onboardingMailerService).sendVerificationEmail(EMAIL, "hmac.token");
+            verifyNoInteractions(prestataireService);
+        }
+
+        @Test
+        void givenRubriqueNotInTheEvent_whenInitOnboardingExterne_thenThrowsWithoutSession() {
+            when(utilisateurService.existsByEmail(EMAIL)).thenReturn(false);
+            when(evenementService.buildEvenement(any())).thenReturn(built);
+            doThrow(new RubriqueNotInEventException("musique-animation"))
+                    .when(evenementService).ensureRubriqueOfNewEvent(built, "musique-animation");
+
+            assertThatExceptionOfType(RubriqueNotInEventException.class)
+                    .isThrownBy(() -> onboardingService.initOnboardingExterne(buildExterne()));
+            verify(onboardingSessionService, never()).initiate(any(), any());
+        }
+
+        private void stubHappyPath() {
+            when(utilisateurService.existsByEmail(EMAIL)).thenReturn(false);
+            when(evenementService.buildEvenement(any())).thenReturn(built);
+            when(onboardingSessionService.initiate(eq(EMAIL), any()))
+                    .thenReturn(new OnboardingSessionService.InitiationResult(Onboarding.builder().email(EMAIL).build(), "hmac.token"));
+        }
+
+        private InitOnboardingExterneRequest buildExterne() {
+            return new InitOnboardingExterneRequest(
+                    FIRSTNAME, LASTNAME, EMAIL, TITLE, EVENT_TYPE, null, null, null, DATE, null, null, null,
+                    TELEPHONE, EXTERNE.rubriqueKey(), EXTERNE.prestataireName(), EXTERNE.prestataireEmail(),
+                    EXTERNE.status());
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -174,6 +261,8 @@ class OnboardingServiceTest {
 
     @Nested
     class ConfirmAccount {
+
+        private static final UUID CREATED_EVENT_ID = UUID.randomUUID();
 
         @Test
         void givenExpiredToken_whenConfirmAccount_thenThrowsTokenExpiredException() {
@@ -222,6 +311,27 @@ class OnboardingServiceTest {
         }
 
         @Test
+        void givenNoExternalPrestataire_whenConfirmAccount_thenPublishesNoEvent() {
+            stubValidToken(UUID.randomUUID());
+
+            onboardingService.confirmOnboarding(buildRequest());
+
+            verifyNoInteractions(applicationEventPublisher);
+        }
+
+        @Test
+        void givenExternalPrestataire_whenConfirmAccount_thenPublishesItsAdditionAfterCreatingTheEvent() {
+            InitOnboardingRequest formData = stubValidToken(UUID.randomUUID(), EXTERNE);
+
+            onboardingService.confirmOnboarding(buildRequest());
+
+            InOrder inOrder = inOrder(onboardingSessionService, applicationEventPublisher);
+            inOrder.verify(onboardingSessionService).createEntities(formData, EMAIL);
+            inOrder.verify(applicationEventPublisher)
+                    .publishEvent(new ExternalReservationAtOnboardingEvent(CREATED_EVENT_ID, EMAIL, EXTERNE));
+        }
+
+        @Test
         void givenValidToken_whenConfirmAccount_thenSendsWelcomeEmail() {
             stubValidToken(UUID.randomUUID());
 
@@ -231,6 +341,10 @@ class OnboardingServiceTest {
         }
 
         private InitOnboardingRequest stubValidToken(UUID onboardingId) {
+            return stubValidToken(onboardingId, null);
+        }
+
+        private InitOnboardingRequest stubValidToken(UUID onboardingId, AddExternalReservationRequest externe) {
             Claims claims = mock(Claims.class);
             when(claims.get("actionTokenId", String.class)).thenReturn(null);
             when(claims.get("onboardingId", String.class)).thenReturn(onboardingId.toString());
@@ -238,11 +352,11 @@ class OnboardingServiceTest {
             when(setPasswordTokenJwtService.isExpired(SP_TOKEN)).thenReturn(false);
             when(setPasswordTokenJwtService.extractClaims(SP_TOKEN)).thenReturn(claims);
 
-            InitOnboardingRequest formData = fullRequest();
+            InitOnboardingRequest formData = fullRequest(externe);
             Onboarding onboarding = Onboarding.builder().id(onboardingId).email(EMAIL).build();
             when(onboardingSessionService.findById(onboardingId)).thenReturn(onboarding);
             when(onboardingSessionService.consume(onboarding)).thenReturn(formData);
-            when(onboardingSessionService.createEntities(any(), any())).thenReturn(UUID.randomUUID());
+            when(onboardingSessionService.createEntities(any(), any())).thenReturn(CREATED_EVENT_ID);
 
             return formData;
         }
@@ -426,7 +540,7 @@ class OnboardingServiceTest {
                     new EvenementSummaryDto(eventId, "Mon événement", DATE, null, null, "mariage", 1, 0)));
             when(reservationService.getReservationSummaries(eventId)).thenReturn(List.of(
                     new ReservationSummaryDto(reservationId, UUID.randomUUID(), "Le Taennel", "le-taennel", null,
-                            "lieu", "salle", "lieu", "CONFIRMED", 0)));
+                            "lieu", "salle", "lieu", "CONFIRMED", 0, false)));
         }
     }
 

@@ -11,4 +11,5 @@ export interface ReservationMetaDto {
   category: string
   status: string
   unreadNotesCount: number
+  invitationFailed: boolean
 }

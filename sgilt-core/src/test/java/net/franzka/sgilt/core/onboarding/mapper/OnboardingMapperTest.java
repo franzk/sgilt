@@ -38,7 +38,7 @@ class OnboardingMapperTest {
                     List.of(new RubriqueDto("lieu", List.of(demande)),
                             new RubriqueDto("musique-animation", List.of(demande, demande)),
                             new RubriqueDto("decoration", null)));
-            InitOnboardingRequest content = new InitOnboardingRequest("Jeanne", "Martin", "client@sgilt.fr", null, evenement);
+            InitOnboardingRequest content = new InitOnboardingRequest("Jeanne", "Martin", "client@sgilt.fr", null, evenement, null);
 
             OnboardingPendingDto dto = mapper.toPendingDto(onboarding, content);
 

@@ -5,6 +5,7 @@ import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import lombok.RequiredArgsConstructor;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Note;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
@@ -227,6 +228,34 @@ public class ReservationService {
         }
 
         return reservation;
+    }
+
+    /**
+     * Enregistre qu'une réservation externe a été créée sans l'email de son prestataire, faute
+     * d'avoir pu l'inviter (à la création de l'événement) : repère « invitation impossible » sur la
+     * réservation, note qui en explique la raison à l'organisateur — personnelle : elle parle d'un
+     * autre compte Sgilt — et avertissement de l'organisateur (notification).
+     *
+     * @param reservation      la réservation, créée sans email
+     * @param utilisateur      l'organisateur
+     * @param prestataireEmail l'email saisi pour le prestataire, rappelé dans la note
+     * @param failure          la raison de l'échec
+     */
+    public void recordExternalInvitationFailure(Reservation reservation, Utilisateur utilisateur,
+                                                String prestataireEmail, ExternalInvitationFailure failure) {
+        reservation.setInvitationFailed(true);
+        reservationRepository.save(reservation);
+
+        noteRepository.save(Note.builder()
+                .reservation(reservation)
+                .utilisateur(utilisateur)
+                .generatedKey(failure.getGeneratedKey())
+                .title(reservation.getPrestataire().getName())
+                .content(prestataireEmail)
+                .isPersonal(true)
+                .build());
+
+        reservationEventPublisher.publishInvitationFailed(reservation);
     }
 
     // Clé du texte de la note de création d'une réservation externe, selon son statut de départ.

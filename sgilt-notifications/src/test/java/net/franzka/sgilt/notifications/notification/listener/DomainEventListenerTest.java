@@ -4,6 +4,7 @@ import net.franzka.sgilt.notifications.config.RabbitConfig;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -117,6 +118,19 @@ class DomainEventListenerTest {
             when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_CONTACT_REMINDER_DUE_RK);
+
+            verify(notificationService).createFromEvent(event);
+        }
+
+        @Test
+        void givenReservationInvitationFailedRoutingKey_whenOnMessage_thenDelegatesToNotificationService() {
+            ReservationInvitationFailedEvent event = new ReservationInvitationFailedEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
+                    "Sophie", "DJ Max", "Anniversaire de Paul");
+            Message message = mock(Message.class);
+            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+
+            listener.onMessage(message, RabbitConfig.RESERVATION_INVITATION_FAILED_RK);
 
             verify(notificationService).createFromEvent(event);
         }

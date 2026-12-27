@@ -9,6 +9,7 @@ import net.franzka.sgilt.core.reservation.event.FeedItemType;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.core.reservation.event.reservationinvitationfailed.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationfeeditemadded.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationstatuschanged.ReservationStatusChangedEvent;
@@ -366,6 +367,31 @@ class ReservationEventMapperTest {
             assertThat(event.prestataireName()).isEqualTo("DJ Max");
             assertThat(event.eventTitle()).isEqualTo("Anniversaire de Paul");
             assertThat(event.eventDate()).isEqualTo(date);
+        }
+    }
+
+    @Nested
+    class ToInvitationFailedEvent {
+
+        @Test
+        void givenReservation_whenToInvitationFailedEvent_thenMapsAllFields() {
+            UUID reservationId = UUID.randomUUID();
+            UUID clientId = UUID.randomUUID();
+            UUID eventId = UUID.randomUUID();
+
+            Reservation reservation = Reservation.builder()
+                    .id(reservationId)
+                    .prestataire(Prestataire.builder().name("DJ Max").build())
+                    .utilisateur(Utilisateur.builder().id(clientId).email("client@example.com").firstName("Sophie").build())
+                    .evenement(Evenement.builder().id(eventId).title("Anniversaire de Paul").build())
+                    .date(LocalDate.now())
+                    .status(ReservationStatus.CONFIRMED)
+                    .build();
+
+            ReservationInvitationFailedEvent event = mapper.toInvitationFailedEvent(reservation);
+
+            assertThat(event).isEqualTo(new ReservationInvitationFailedEvent(reservationId, eventId, clientId,
+                    "client@example.com", "Sophie", "DJ Max", "Anniversaire de Paul"));
         }
     }
 }

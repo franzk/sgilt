@@ -1101,6 +1101,7 @@
     }
   },
   "reservation": {
+    "invitation-failed": "Invitation impossible",
     "statut": {
       "nouvelle": "Nouvelle demande",
       "en_discussion": "En discussion",
@@ -1302,6 +1303,10 @@
       "documents_added": {
         "title": "{documentCount} nouveaux documents",
         "body": "{actorName} a déposé {documentCount} documents pour {eventTitle}."
+      },
+      "invitation_failed": {
+        "title": "Invitation impossible pour {prestataireName}",
+        "body": "Nous n'avons pas pu l'inviter à rejoindre « {eventTitle} ». Ouvrez la réservation pour savoir pourquoi."
       },
       "contact_reminder": {
         "title": "Où en est votre demande auprès de {prestataireName} ?",
@@ -1543,6 +1548,11 @@
           "en_discussion": "{name} a ajouté {prestataire} à son événement : en discussion",
           "confirmee": "{name} a ajouté {prestataire} à son événement : réservé"
         }
+      },
+      "invitation-failed": {
+        "title": "Invitation impossible",
+        "email-unavailable": "Nous n'avons pas pu inviter {prestataire} : l'adresse {email} est déjà utilisée sur Sgilt par un compte qui n'est pas un prestataire. Pour l'inviter, annulez cette réservation et ajoutez-le à nouveau avec une autre adresse.",
+        "technical": "Nous n'avons pas pu inviter {prestataire} à l'adresse {email}, suite à une erreur technique. Pour l'inviter, annulez cette réservation et ajoutez-le à nouveau."
       }
     },
     "title": "Notes & suivi",

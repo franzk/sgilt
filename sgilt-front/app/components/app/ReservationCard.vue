@@ -1,6 +1,7 @@
 <!--
   Réservation d'un événement, en ligne : vignette du prestataire (sa photo, ou l'image « prestataire
-  invité » pour un prestataire externe sans photo), nom, statut.
+  invité » pour un prestataire externe sans photo), nom, statut, et le repère « Invitation
+  impossible » d'un prestataire externe ajouté sans son e-mail.
 -->
 <template>
   <button class="reservation-card" type="button">
@@ -23,6 +24,10 @@
     <span class="text">
       <span class="name">{{ reservation.prestataireName }}</span>
       <StatusBadge :status="reservation.status" context="client" />
+      <span v-if="reservation.invitationFailed" class="invitation-failed">
+        <ErrorWarningIcon class="icon" aria-hidden="true" />
+        {{ $t('reservation.invitation-failed') }}
+      </span>
     </span>
     <ArrowRightSIcon class="chevron" aria-hidden="true" />
   </button>
@@ -31,7 +36,7 @@
 <script setup lang="ts">
 // Réservation d'un événement, en ligne : page rubrique de l'espace connecté (et, à venir, liste
 // des réservations de l'événement).
-import { ArrowRightSIcon } from '@remixicons/vue/line'
+import { ArrowRightSIcon, ErrorWarningIcon } from '@remixicons/vue/line'
 import BadgeableComponent from '~/components/basics/BadgeableComponent.vue'
 import SgiltImage from '~/components/basics/media/SgiltImage.vue'
 import StatusBadge from '~/components/basics/StatusBadge.vue'
@@ -104,6 +109,20 @@ const isExternalWithoutPhoto = computed(
       font-weight: 600;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .invitation-failed {
+      display: inline-flex;
+      align-items: center;
+      gap: $spacing-xxs;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: $state-danger;
+
+      .icon {
+        width: 0.875rem;
+        height: 0.875rem;
+      }
     }
   }
 

@@ -80,7 +80,7 @@ class AdminInvitationServiceTest {
                 new EvenementSummaryDto(eventId, "Mon événement", EVENT_DATE, null, null, "mariage", 1, 0)));
         when(reservationService.getReservationSummaries(eventId)).thenReturn(List.of(
                 new ReservationSummaryDto(UUID.randomUUID(), UUID.randomUUID(), "Le Taennel", "le-taennel", null,
-                        "lieu", "salle", "lieu", "CONFIRMED", 0)));
+                        "lieu", "salle", "lieu", "CONFIRMED", 0, false)));
     }
 
     // -------------------------------------------------------------------------

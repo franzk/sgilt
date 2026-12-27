@@ -12,4 +12,5 @@ export interface EventReservationSummaryDto {
   subcatKey: string
   status: string
   unreadNotesCount: number
+  invitationFailed: boolean
 }

@@ -5,6 +5,7 @@ import net.franzka.sgilt.notifications.notification.domain.NotificationType;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -34,6 +35,7 @@ public class NotificationEventMapper {
     private static final String MESSAGE_KEY_CONTACT_REMINDER = "notification.reservation.contact_reminder";
     private static final String MESSAGE_KEY_ADDED_BY_SGILT = "notification.reservation.added_by_sgilt";
     private static final String MESSAGE_KEY_ADDED_BY_ORGANIZER = "notification.reservation.added_by_organizer";
+    private static final String MESSAGE_KEY_INVITATION_FAILED = "notification.reservation.invitation_failed";
 
     // Date de prestation telle qu'affichée au prestataire, in-app comme dans le mail (« 12 juin 2027 »).
     private static final DateTimeFormatter EVENT_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
@@ -184,6 +186,29 @@ public class NotificationEventMapper {
                         "organizerFullName", (event.organizerFirstName() + " " + event.organizerLastName()).trim(),
                         "eventDateLabel", event.eventDate() == null ? "" : " du " + event.eventDate().format(EVENT_DATE_FORMATTER)))
                 .href("/pro/reservations/" + event.reservationId())
+                .read(false)
+                .build();
+    }
+
+    /**
+     * Construit l'avertissement à l'organisateur que son prestataire externe n'a pas pu être
+     * invité : la réservation existe, sans l'e-mail du prestataire, et la note de son suivi explique
+     * pourquoi. Toujours destinée à l'organisateur — lien vers sa page de réservation.
+     *
+     * @param event les faits bruts de l'invitation impossible
+     * @return la notification à persister
+     */
+    public Notification toNotification(ReservationInvitationFailedEvent event) {
+        return Notification.builder()
+                .recipientEmail(event.recipientEmail())
+                .recipientUserId(event.recipientUserId())
+                .type(NotificationType.INVITATION_FAILED)
+                .messageKey(MESSAGE_KEY_INVITATION_FAILED)
+                .params(Map.of(
+                        "recipientFirstName", event.recipientFirstName(),
+                        "prestataireName", event.prestataireName(),
+                        "eventTitle", event.eventTitle()))
+                .href("/app/events/" + event.eventId() + "/reservations/" + event.reservationId())
                 .read(false)
                 .build();
     }

@@ -8,6 +8,7 @@ import net.franzka.sgilt.core.reservation.event.mapper.ReservationEventMapper;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.core.reservation.event.reservationinvitationfailed.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationfeeditemadded.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationstatuschanged.ReservationStatusChangedEvent;
@@ -263,6 +264,30 @@ class ReservationEventPublisherTest {
             Reservation reservation = reservationWithClient(UtilisateurStatus.INVITED);
 
             reservationEventPublisher.publishContactReminderDue(reservation);
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+    }
+
+    @Nested
+    class PublishInvitationFailed {
+
+        @Test
+        void givenActiveClient_whenPublishInvitationFailed_thenPublishesMappedEvent() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.ACTIVE);
+            ReservationInvitationFailedEvent event = mock(ReservationInvitationFailedEvent.class);
+            when(reservationEventMapper.toInvitationFailedEvent(reservation)).thenReturn(event);
+
+            reservationEventPublisher.publishInvitationFailed(reservation);
+
+            verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenInvitedClient_whenPublishInvitationFailed_thenPublishesNothing() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.INVITED);
+
+            reservationEventPublisher.publishInvitationFailed(reservation);
 
             verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }

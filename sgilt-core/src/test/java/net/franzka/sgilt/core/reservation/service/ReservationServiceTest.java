@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.reservation.service;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Note;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
@@ -291,6 +292,66 @@ class ReservationServiceTest {
                     Utilisateur.builder().build(), LocalDate.now(), "autre", ReservationStatus.CONFIRMED, true);
 
             verify(reservationEventPublisher).publishAddedByOrganizer(reservation);
+        }
+    }
+
+    @Nested
+    class RecordExternalInvitationFailure {
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenFlagsTheReservation() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.EMAIL_UNAVAILABLE);
+
+            assertThat(reservation.isInvitationFailed()).isTrue();
+            verify(reservationRepository).save(reservation);
+        }
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenWarnsTheOrganizer() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.TECHNICAL_ERROR);
+
+            verify(reservationEventPublisher).publishInvitationFailed(reservation);
+        }
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenAddsAPersonalSystemNoteWithTheEmail() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+            Utilisateur organisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, organisateur, "dj@exemple.fr", ExternalInvitationFailure.EMAIL_UNAVAILABLE);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            Note note = noteCaptor.getValue();
+            assertThat(note.getGeneratedKey()).isEqualTo("feed.system.invitation-failed.email-unavailable");
+            assertThat(note.getTitle()).isEqualTo("DJ Max");
+            assertThat(note.getContent()).isEqualTo("dj@exemple.fr");
+            assertThat(note.getIsPersonal()).isTrue();
+            assertThat(note.getUtilisateur()).isEqualTo(organisateur);
+            assertThat(note.getReservation()).isEqualTo(reservation);
+        }
+
+        @Test
+        void givenTechnicalError_whenRecordExternalInvitationFailure_thenUsesTheTechnicalKey() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.TECHNICAL_ERROR);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            assertThat(noteCaptor.getValue().getGeneratedKey()).isEqualTo("feed.system.invitation-failed.technical");
         }
     }
 

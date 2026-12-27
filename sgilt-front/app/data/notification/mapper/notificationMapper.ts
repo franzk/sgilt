@@ -10,6 +10,7 @@ const NOTIFICATION_TYPES: readonly NotificationType[] = [
   'new_document',
   'new_request',
   'reminder',
+  'invitation_failed',
 ]
 
 function isNotificationType(value: string): value is NotificationType {
