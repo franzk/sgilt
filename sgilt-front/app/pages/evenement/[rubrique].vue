@@ -1,3 +1,9 @@
+<!--
+  Page d'une rubrique de l'événement du parcours public (/evenement/:rubrique, ex. « Lieu ») :
+  présentation, recherche de prestataires, ajout de son propre prestataire, inspirations. L'état
+  de l'événement vit dans le navigateur (useLocalEvent) ; une rubrique inconnue renvoie à
+  /evenement.
+-->
 <template>
   <!-- Pas de slot #reservations : l'événement local n'a jamais de réservation (le parcours public
        s'arrête à la demande), la section garde son message « aucune réservation ». -->

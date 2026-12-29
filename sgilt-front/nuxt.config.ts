@@ -119,6 +119,13 @@ export default defineNuxtConfig({
         'X-Robots-Tag': 'noindex, nofollow',
       },
     },
+    // ... et ses sous-pages (rubrique, paramètres, ajout de son prestataire)
+    '/evenement/**': {
+      ssr: false,
+      headers: {
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    },
 
     // Parcours d'achat de billets = SPA (commande gardée en sessionStorage, données personnelles),
     // pas de SEO. La fiche /e/:slug reste en SSR + SEO. Confirmation et e-billet portent l'id de

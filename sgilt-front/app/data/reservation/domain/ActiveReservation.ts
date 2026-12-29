@@ -1,3 +1,7 @@
+/**
+ * Domaine — réservations « à suivre » du client, tous événements confondus (en attente de réponse
+ * ou en échange), affichées par le bloc « À suivre » (ToFollowList).
+ */
 import type { ReservationStatus } from './ReservationStatus'
 
 export interface ActiveReservationItem {

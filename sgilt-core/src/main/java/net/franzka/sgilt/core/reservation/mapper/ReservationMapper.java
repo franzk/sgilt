@@ -103,6 +103,9 @@ public interface ReservationMapper {
      * Retourne le slug de la fiche publique du prestataire, ou {@code null} pour un prestataire
      * externe ({@link PrestataireStatus#GUEST}) : il n'a pas de fiche publique, et son slug technique
      * n'est jamais exposé.
+     *
+     * @param prestataire le prestataire de la réservation
+     * @return le slug de sa fiche publique, ou {@code null} pour un prestataire externe
      */
     @Named("publicSlug")
     default String publicSlug(Prestataire prestataire) {

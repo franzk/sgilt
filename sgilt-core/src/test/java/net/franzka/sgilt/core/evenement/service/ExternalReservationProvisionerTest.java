@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.evenement.service;
 
 import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.ExternalReservationStartStatus;
+import net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException;
 import net.franzka.sgilt.core.keycloak.KeycloakAdminService;
 import net.franzka.sgilt.core.keycloak.KeycloakException;
 import net.franzka.sgilt.core.keycloak.KeycloakProvisioningTransaction;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -164,6 +166,19 @@ class ExternalReservationProvisionerTest {
                     .hasNoCause();
             verify(keycloakProvisioningTransaction, never()).createEntities(any(), any());
         }
+
+        @Test
+        void givenRubriqueNotInTheEvent_whenAdd_thenThrowsBeforeCreatingAnyKeycloakAccount() {
+            AddExternalReservationRequest body = request(EMAIL);
+            doThrow(new RubriqueNotInEventException("musique-animation"))
+                    .when(evenementService).checkExternalReservationTarget(eventId, organizer, "musique-animation");
+
+            assertThatThrownBy(() -> provisioner.add(eventId, () -> organizer, body))
+                    .isInstanceOf(RubriqueNotInEventException.class);
+            verify(prestataireService, never()).requiresExternalOnboarding(any());
+            verify(keycloakAdminService, never()).createProUserWithoutPassword(any(), any(), any());
+            verify(keycloakProvisioningTransaction, never()).createEntities(any(), any());
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -187,6 +202,20 @@ class ExternalReservationProvisionerTest {
             inOrder.verify(keycloakProvisioningTransaction).createEntities(eq("kc-user-id"), any());
             inOrder.verify(prestataireService).sendExternalInvitation(invitationEmail);
             verify(evenementService, never()).addExternalReservationWithoutEmail(any(), any(), any(), any());
+        }
+
+        @Test
+        void givenInvitationFails_whenAddAtOnboarding_thenDoesNotAddThePrestataireASecondTime() {
+            AddExternalReservationRequest body = request(EMAIL);
+            when(prestataireService.requiresExternalOnboarding(EMAIL)).thenReturn(false);
+            when(utilisateurService.getByEmail(ORGANIZER_EMAIL)).thenReturn(organizer);
+            givenReservationCreatedFor(body);
+            doThrow(new IllegalStateException("invitation")).when(prestataireService).sendExternalInvitation(invitationEmail);
+
+            assertThatThrownBy(() -> provisioner.addAtOnboarding(eventId, ORGANIZER_EMAIL, body))
+                    .isInstanceOf(IllegalStateException.class);
+            verify(evenementService, never()).addExternalReservationWithoutEmail(any(), any(), any(), any());
+            verify(keycloakProvisioningTransaction).createEntities(any(), any());
         }
 
         @Test

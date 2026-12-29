@@ -8,8 +8,8 @@ Usage : python dev/mailhog.py <email> [--limit N] [--json]
 """
 import argparse
 import email
-import email.header
 import email.policy
+import html
 import json
 import re
 import sys
@@ -17,12 +17,13 @@ import urllib.parse
 import urllib.request
 
 MAILHOG_URL = "http://localhost:5125"
+TIMEOUT_SECONDS = 10
 LINK_PATTERN = re.compile(r'https?://[^\s"\'<>]+')
 
 
 def fetch_messages(recipient, limit):
     query = urllib.parse.urlencode({"kind": "to", "query": recipient, "limit": limit})
-    with urllib.request.urlopen(f"{MAILHOG_URL}/api/v2/search?{query}") as response:
+    with urllib.request.urlopen(f"{MAILHOG_URL}/api/v2/search?{query}", timeout=TIMEOUT_SECONDS) as response:
         return json.load(response)["items"]
 
 
@@ -34,14 +35,14 @@ def parse(message):
     for part in parsed.walk():
         if part.get_content_type() in ("text/html", "text/plain"):
             for link in LINK_PATTERN.findall(part.get_content()):
-                link = link.replace("&amp;", "&")
+                link = html.unescape(link)
                 if link not in links:
                     links.append(link)
     return {
         "date": message["Created"],
         "to": str(parsed["To"]),
         "subject": str(parsed["Subject"]),
-        "links": [link for link in links if "localhost" in link],
+        "links": [link for link in links if urllib.parse.urlparse(link).hostname == "localhost"],
     }
 
 
@@ -54,7 +55,11 @@ def main():
     # console Windows : sortie en UTF-8 pour les accents des objets
     sys.stdout.reconfigure(encoding="utf-8")
 
-    mails = [parse(m) for m in fetch_messages(args.recipient, args.limit)]
+    try:
+        messages = fetch_messages(args.recipient, args.limit)
+    except (OSError, ValueError) as e:  # MailHog arrêté, injoignable ou réponse illisible
+        sys.exit(f"MailHog injoignable sur {MAILHOG_URL} : {e}")
+    mails = [parse(m) for m in messages]
     if args.json:
         json.dump(mails, sys.stdout, ensure_ascii=False, indent=2)
         return

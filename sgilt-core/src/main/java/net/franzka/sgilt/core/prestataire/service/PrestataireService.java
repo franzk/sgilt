@@ -307,16 +307,20 @@ public class PrestataireService {
      * @param dto         les champs à mettre à jour
      * @param utilisateur l'utilisateur connecté — utilisé pour vérifier la propriété de la fiche
      * @throws PrestataireNotFoundException si aucune fiche active ne correspond à cet id
-     * @throws PrestataireForbiddenException si la fiche n'appartient pas à l'utilisateur
+     * @throws PrestataireForbiddenException si la fiche n'appartient pas à l'utilisateur (dont une
+     *         fiche sans utilisateur : prestataire externe ajouté sans email)
+     * @throws PrestataireInvalidStateException si c'est un prestataire externe : il n'a pas de fiche
+     *         publique, seul son nom se corrige (voir {@link #renameMaFiche})
      */
     public void update(UUID id, PrestataireUpdateDto dto, Utilisateur utilisateur) {
         Prestataire prestataire = getById(id);
         if (prestataire.getDeletedAt() != null) {
             throw new PrestataireNotFoundException(id.toString());
         }
-        if (!prestataire.getUtilisateur().getId().equals(utilisateur.getId())) {
+        if (prestataire.getUtilisateur() == null || !prestataire.getUtilisateur().getId().equals(utilisateur.getId())) {
             throw new PrestataireForbiddenException(id.toString());
         }
+        ensureNotGuest(prestataire, "modifier sa fiche");
         prestataireMapper.updatePrestataire(prestataire, dto);
         prestataireRepository.save(prestataire);
     }
@@ -633,10 +637,13 @@ public class PrestataireService {
      * @param slug        le slug du prestataire fourni via l'attribut KC {@code bootstrap_prestataire_slug}
      * @param utilisateur l'utilisateur authentifié à lier
      * @throws PrestataireNotFoundException si aucun prestataire actif ne correspond au slug
+     * @throws PrestataireInvalidStateException si c'est un prestataire externe : il n'est jamais
+     *         provisionné par ce chemin (sans email, il n'a même pas d'utilisateur)
      */
     public void linkBootstrapUtilisateur(String slug, Utilisateur utilisateur) {
         Prestataire prestataire = prestataireRepository.findBySlugAndDeletedAtIsNull(slug)
                 .orElseThrow(() -> new PrestataireNotFoundException(slug));
+        ensureNotGuest(prestataire, "être lié par bootstrap");
         if (utilisateur.getId().equals(prestataire.getUtilisateur().getId())) return;
         prestataire.setUtilisateur(utilisateur);
         prestataireRepository.save(prestataire);
@@ -670,6 +677,8 @@ public class PrestataireService {
      * @return la fiche prestataire complète après sauvegarde
      * @throws MediasInvalidException     si la position 0 est absente ou n'est pas de type IMAGE
      * @throws PrestataireNotFoundException si aucun prestataire actif n'est lié à cet utilisateur
+     * @throws PrestataireInvalidStateException si c'est un prestataire externe : il n'a pas de fiche
+     *         publique
      */
     public PrestataireDetailDto updateMedias(Utilisateur utilisateur, List<MediaDto> medias) {
         boolean heroPresent = medias.stream()
@@ -678,6 +687,7 @@ public class PrestataireService {
             throw new MediasInvalidException("La position 0 doit être une image principale (IMAGE)");
         }
         Prestataire prestataire = findPrestataire(utilisateur);
+        ensureNotGuest(prestataire, "modifier ses médias");
         try {
             prestataire.setMedias(objectMapper.writeValueAsString(medias));
         } catch (JsonProcessingException e) {
@@ -863,6 +873,14 @@ public class PrestataireService {
     // ── Lookup interne ────────────────────────────────────────────────────────
 
     /** Charge le prestataire actif lié à un utilisateur, ou lève une exception. */
+    // Un prestataire externe (GUEST) n'a pas de fiche publique : ce qui la modifie lui est refusé (409).
+    private void ensureNotGuest(Prestataire prestataire, String action) {
+        if (prestataire.getStatus() == PrestataireStatus.GUEST) {
+            throw new PrestataireInvalidStateException(
+                    "Un prestataire externe ne peut pas " + action + " (prestataire " + prestataire.getId() + ")");
+        }
+    }
+
     private Prestataire findPrestataire(Utilisateur utilisateur) {
         return prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)
                 .orElseThrow(() -> new PrestataireNotFoundException(utilisateur.getEmail()));

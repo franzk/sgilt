@@ -52,6 +52,7 @@ export function useDemande() {
   function reset() {
     Object.assign(state, defaultDemandeState())
     submitted.value = false
+    submitError.value = null
   }
 
   function initDemande(id: string, name: string, image: string, slug: string) {
@@ -61,6 +62,8 @@ export function useDemande() {
     state.prestataireSlug = slug
     // Un ajout de prestataire externe abandonné ne doit pas détourner cette demande.
     state.externe = null
+    // L'échec d'envoi d'une demande abandonnée ne s'affiche pas sur celle-ci.
+    submitError.value = null
   }
 
   // Prestataire externe saisi dans le formulaire d'ajout : la demande porte sur lui. Le reste de
@@ -71,6 +74,18 @@ export function useDemande() {
     state.prestataireImage = ''
     state.prestataireSlug = ''
     state.externe = { ...draft }
+    submitError.value = null
+  }
+
+  // Coordonnées envoyées au serveur, sans les espaces autour (copier-coller, suggestion du clavier
+  // mobile) : le formulaire les valide ainsi, le serveur refuserait un email entouré d'espaces.
+  function contact() {
+    return {
+      firstName: state.prenom.trim(),
+      lastName: state.nom.trim(),
+      email: state.email.trim(),
+      telephone: state.telephone.trim() || null,
+    }
   }
 
   async function submit() {
@@ -83,10 +98,7 @@ export function useDemande() {
       if (state.externe) {
         const externeBody: OnboardingExterneRequest = {
           ...toEvenementRequest(),
-          firstName: state.prenom,
-          lastName: state.nom,
-          email: state.email,
-          telephone: state.telephone || null,
+          ...contact(),
           rubriqueKey: state.externe.rubriqueKey,
           prestataireName: state.externe.name,
           prestataireEmail: state.externe.email,
@@ -122,10 +134,7 @@ export function useDemande() {
 
       const onboardingBody: OnboardingDemandeRequest = {
         ...demandeBody,
-        firstName: state.prenom,
-        lastName: state.nom,
-        email: state.email,
-        telephone: state.telephone || null,
+        ...contact(),
       }
       // Transmis au serveur : l'événement local est à effacer, par la page, une fois l'écran
       // quitté (sinon ses champs se vident sous les yeux de l'utilisateur).

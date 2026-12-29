@@ -41,7 +41,10 @@ public class KeycloakProvisioningTransaction {
 
     /**
      * Crée les entités dans une transaction courte, après la création du compte Keycloak ; si la
-     * transaction échoue, supprime ce compte puis relance l'exception.
+     * transaction échoue, supprime ce compte puis relance l'exception. Si la suppression échoue
+     * aussi, c'est toujours l'erreur de la création qui est relancée (le statut HTTP reste le sien),
+     * avec l'échec de la suppression attaché ({@code addSuppressed}) ; le compte resté orphelin est
+     * journalisé.
      *
      * @param kcUserId       l'UUID Keycloak du compte qui vient d'être créé, ou {@code null} si aucun
      *                       compte n'a été créé (rien à compenser)
@@ -55,7 +58,12 @@ public class KeycloakProvisioningTransaction {
         } catch (RuntimeException e) {
             if (kcUserId != null) {
                 log.error("Échec de la création DB après création du compte KC {} — compensation (deleteUser)", kcUserId, e);
-                keycloakAdminService.deleteUser(kcUserId);
+                try {
+                    keycloakAdminService.deleteUser(kcUserId);
+                } catch (RuntimeException deletion) {
+                    log.error("Compensation impossible : compte KC {} orphelin, à supprimer à la main", kcUserId, deletion);
+                    e.addSuppressed(deletion);
+                }
             }
             throw e;
         }

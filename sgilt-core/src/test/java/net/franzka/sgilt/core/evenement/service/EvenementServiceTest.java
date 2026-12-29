@@ -30,6 +30,7 @@ import net.franzka.sgilt.core.evenement.mapper.EvenementMapper;
 import net.franzka.sgilt.core.evenement.page.service.PageEvenementService;
 import net.franzka.sgilt.core.evenement.repository.EvenementRepository;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.exception.PrestataireNotFoundException;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
@@ -594,6 +595,65 @@ class EvenementServiceTest {
             assertThatThrownBy(() -> evenementService.addReservation(EVENT_ID, utilisateur, prestataireId, "Bonjour"))
                     .isInstanceOf(EvenementNotAllowedException.class);
             verify(reservationService, never()).create(any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void givenPrestataireNotPublished_whenAddReservation_thenThrowsNotFoundWithoutCreatingTheReservation() {
+            Evenement event = ownerEvent(b -> b.eventType("mariage"));
+            Utilisateur utilisateur = mock(Utilisateur.class);
+            when(utilisateur.getId()).thenReturn(USER_ID);
+            when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
+            doThrow(new PrestataireNotFoundException(prestataireId.toString()))
+                    .when(prestataireService).ensurePublished(prestataireId);
+
+            assertThatThrownBy(() -> evenementService.addReservation(EVENT_ID, utilisateur, prestataireId, "Bonjour"))
+                    .isInstanceOf(PrestataireNotFoundException.class);
+            verify(reservationService, never()).create(any(), any(), any(), any(), any(), any());
+        }
+    }
+
+    // ── CheckExternalReservationTarget ──────────────────────────────────────────
+
+    @Nested
+    class CheckExternalReservationTarget {
+
+        private Utilisateur organizer(UUID id) {
+            Utilisateur utilisateur = mock(Utilisateur.class);
+            when(utilisateur.getId()).thenReturn(id);
+            return utilisateur;
+        }
+
+        @Test
+        void givenRubriqueOfTheEventOrAutre_whenCheckExternalReservationTarget_thenAcceptsItWithoutTouchingTheEvent() {
+            Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(new EvenementRubrique("lieu"))));
+            when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
+            Utilisateur utilisateur = organizer(USER_ID);
+
+            assertThatCode(() -> evenementService.checkExternalReservationTarget(EVENT_ID, utilisateur, "lieu"))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> evenementService.checkExternalReservationTarget(EVENT_ID, utilisateur, TemplateService.RUBRIQUE_AUTRE))
+                    .doesNotThrowAnyException();
+            verify(evenementRepository, never()).save(any());
+        }
+
+        @Test
+        void givenRubriqueNotInTheEvent_whenCheckExternalReservationTarget_thenThrows() {
+            Evenement event = ownerEvent(b -> b.eventType("mariage").rubriques(List.of(new EvenementRubrique("lieu"))));
+            when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
+            Utilisateur utilisateur = organizer(USER_ID);
+
+            assertThatThrownBy(() -> evenementService.checkExternalReservationTarget(EVENT_ID, utilisateur, "traiteur"))
+                    .isInstanceOf(RubriqueNotInEventException.class);
+        }
+
+        @Test
+        void givenEventOfSomeoneElse_whenCheckExternalReservationTarget_thenThrowsNotAllowed() {
+            Evenement event = ownerEvent(b -> b);
+            when(evenementRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
+            Utilisateur utilisateur = organizer(UUID.randomUUID());
+
+            assertThatThrownBy(() -> evenementService.checkExternalReservationTarget(EVENT_ID, utilisateur, TemplateService.RUBRIQUE_AUTRE))
+                    .isInstanceOf(EvenementNotAllowedException.class);
         }
     }
 

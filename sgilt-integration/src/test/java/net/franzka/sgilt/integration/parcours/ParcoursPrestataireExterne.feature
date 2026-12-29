@@ -169,7 +169,15 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
 
   Scenario: Email d'un compte qui n'est pas un prestataire — refus (409), rien n'est créé
 
+    # File des mails vidée : on ne cherchera que ce que ce scénario produit
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+
     # Un autre client
+    Given url baseUrl
     Given path externeUrl
     And header Authorization = 'Bearer ' + tokenUser
     And request { rubriqueKey: '#(rubriqueKey)', prestataireName: 'Faux pro', prestataireEmail: 'user2-test@sgilt.test', status: 'nouvelle' }
@@ -198,11 +206,26 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     * def allReservations = karate.jsonPath(response, '$.rubriques[*].reservations[*]')
     And match allReservations == '#[0]'
 
+    # Aucun lien d'activation, pour aucune des trois adresses
     Given path '/api/v1/admin/prestataires/onboarding-pending'
     And header Authorization = 'Bearer ' + tokenAdmin
     When method GET
     Then status 200
-    And match response[*].email !contains 'user2-test@sgilt.test'
+    * def pendingEmails = karate.map(response, p => p.email.toLowerCase())
+    And match pendingEmails !contains 'user2-test@sgilt.test'
+    And match pendingEmails !contains 'user-test@sgilt.test'
+    And match pendingEmails !contains 'admin-test@sgilt.test'
+
+    # Aucun mail (ni invitation, ni rappel) à aucune des trois adresses
+    Given url mailSendQueueUrl
+    And header Authorization = mailQueueAuth
+    And request { count: 50, ackmode: 'ack_requeue_false', encoding: 'auto' }
+    When method POST
+    Then status 200
+    * def refusedEmails = ['user2-test@sgilt.test', 'user-test@sgilt.test', 'admin-test@sgilt.test']
+    * def unexpectedMail = response.find(m => refusedEmails.some(e => m.payload.toLowerCase().includes(e)))
+    And match unexpectedMail == null
+    Given url baseUrl
 
   Scenario: Email d'un compte Keycloak sans utilisateur en base — erreur technique (500), rien n'est créé ni supprimé
 
@@ -429,7 +452,7 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     # Conséquence côté sgilt-notifications : il est prévenu par une notification dédiée, qui mène
     # à la réservation (cherchée par sa clé et sa réservation, pas en tête de liste : elle peut
     # n'être pas encore arrivée)
-    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.added_by_organizer' && n.href.includes(thirdReservationId))
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.added_by_organizer' && n.href == '/pro/reservations/' + thirdReservationId)
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + guestToken
@@ -785,10 +808,12 @@ Feature: Parcours prestataire externe — un organisateur ajoute à son événem
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + guestToken
-    And retry until response.items.length > 0 && response.items[0].messageKey == 'notification.reservation.note_added'
+    # cherchée par sa clé et sa réservation, pas en tête de liste : une autre peut arriver en même temps
+    * def noteNotifOf = items => items.find(n => n.messageKey == 'notification.reservation.note_added' && n.href == '/pro/reservations/' + reservationId)
+    And retry until noteNotifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].href == '/pro/reservations/' + reservationId
+    And match noteNotifOf(response.items) != null
 
   Scenario: Prestataire externe activé — il corrige son nom, que voit l'organisateur ; refus pour les autres
 

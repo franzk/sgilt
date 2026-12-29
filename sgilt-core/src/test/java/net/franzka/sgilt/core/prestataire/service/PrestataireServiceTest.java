@@ -671,6 +671,27 @@ class PrestataireServiceTest {
                     .isInstanceOf(PrestataireForbiddenException.class);
             verify(prestataireRepository, never()).save(any());
         }
+
+        @Test
+        void givenPrestataireWithoutUtilisateur_whenUpdate_thenThrowsForbidden() {
+            Prestataire libre = Prestataire.builder().id(UUID.randomUUID()).status(PrestataireStatus.GUEST).build();
+            when(prestataireRepository.findById(libre.getId())).thenReturn(Optional.of(libre));
+
+            assertThatThrownBy(() -> prestataireService.update(libre.getId(), patch, utilisateur))
+                    .isInstanceOf(PrestataireForbiddenException.class);
+            verify(prestataireRepository, never()).save(any());
+        }
+
+        @Test
+        void givenGuestOwner_whenUpdate_thenThrowsInvalidStateWithoutSaving() {
+            Prestataire guest = prestataireWith(PrestataireStatus.GUEST);
+            when(prestataireRepository.findById(guest.getId())).thenReturn(Optional.of(guest));
+
+            assertThatThrownBy(() -> prestataireService.update(guest.getId(), patch, utilisateur))
+                    .isInstanceOf(PrestataireInvalidStateException.class);
+            verifyNoInteractions(prestataireMapper);
+            verify(prestataireRepository, never()).save(any());
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -763,6 +784,17 @@ class PrestataireServiceTest {
         }
 
         @Test
+        void givenGuest_whenLinkBootstrapUtilisateur_thenThrowsInvalidStateWithoutLinking() {
+            Prestataire libre = Prestataire.builder().id(UUID.randomUUID()).slug(SLUG).status(PrestataireStatus.GUEST).build();
+            when(prestataireRepository.findBySlugAndDeletedAtIsNull(SLUG)).thenReturn(Optional.of(libre));
+
+            assertThatThrownBy(() -> prestataireService.linkBootstrapUtilisateur(SLUG, utilisateur))
+                    .isInstanceOf(PrestataireInvalidStateException.class);
+            assertThat(libre.getUtilisateur()).isNull();
+            verify(prestataireRepository, never()).save(any());
+        }
+
+        @Test
         void givenUnknownSlug_whenLinkBootstrapUtilisateur_thenThrowsNotFound() {
             when(prestataireRepository.findBySlugAndDeletedAtIsNull(SLUG)).thenReturn(Optional.empty());
 
@@ -829,6 +861,18 @@ class PrestataireServiceTest {
 
             assertThatThrownBy(() -> prestataireService.updateMedias(utilisateur, medias))
                     .isInstanceOf(MediasInvalidException.class);
+            verify(prestataireRepository, never()).save(any());
+        }
+
+        @Test
+        void givenGuest_whenUpdateMedias_thenThrowsInvalidStateWithoutSaving() {
+            List<MediaDto> medias = List.of(new MediaDto(MediaType.IMAGE, "img1.jpg", 0));
+            Prestataire guest = prestataireWith(PrestataireStatus.GUEST);
+            when(prestataireRepository.findByUtilisateurAndDeletedAtIsNull(utilisateur)).thenReturn(Optional.of(guest));
+
+            assertThatThrownBy(() -> prestataireService.updateMedias(utilisateur, medias))
+                    .isInstanceOf(PrestataireInvalidStateException.class);
+            assertThat(guest.getMedias()).isNull();
             verify(prestataireRepository, never()).save(any());
         }
 

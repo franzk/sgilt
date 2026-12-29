@@ -14,6 +14,7 @@ import org.springframework.transaction.TransactionStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,6 +55,18 @@ class KeycloakProvisioningTransactionTest {
             })).isInstanceOf(IllegalStateException.class);
 
             verify(keycloakAdminService).deleteUser("kc-user-id");
+        }
+
+        @Test
+        void givenCompensationFailsToo_whenCreateEntities_thenRethrowsTheCreationErrorWithTheDeletionOneAttached() {
+            IllegalStateException creation = new IllegalStateException("erreur DB");
+            KeycloakException deletion = new KeycloakException("Keycloak indisponible");
+            doThrow(deletion).when(keycloakAdminService).deleteUser("kc-user-id");
+
+            assertThatThrownBy(() -> keycloakProvisioningTransaction.createEntities("kc-user-id", () -> {
+                throw creation;
+            })).isSameAs(creation)
+                    .satisfies(thrown -> assertThat(thrown.getSuppressed()).containsExactly(deletion));
         }
 
         @Test

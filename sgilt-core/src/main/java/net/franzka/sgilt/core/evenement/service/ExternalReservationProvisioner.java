@@ -23,6 +23,7 @@ import java.util.function.Supplier;
  * prestataire quand son email est inconnu de Sgilt, commun à l'organisateur connecté et au visiteur
  * qui vient de créer son compte :
  * <ol>
+ *   <li>vérification de l'événement (propriété) et de la rubrique, avant de créer quoi que ce soit ;</li>
  *   <li>compte Keycloak (rôle PRO, sans mot de passe utilisable), seulement pour un email inconnu,
  *       hors transaction ;</li>
  *   <li>transaction courte : utilisateur et prestataire externe si besoin, puis la réservation ;
@@ -52,6 +53,10 @@ public class ExternalReservationProvisioner {
      * @param organizer l'organisateur, résolu dans la transaction
      * @param request   la rubrique, le nom et l'email du prestataire, le statut de départ
      * @return la réservation créée
+     * @throws net.franzka.sgilt.core.evenement.exception.EvenementNotAllowedException si l'événement
+     *         n'appartient pas à l'organisateur (403), avant toute création
+     * @throws net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException si la rubrique
+     *         n'est ni une de l'événement ni « autre », avant toute création
      * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
      *         prestataire (409)
      * @throws KeycloakException si l'email est celui d'un compte Keycloak sans utilisateur en base :
@@ -93,10 +98,12 @@ public class ExternalReservationProvisioner {
         prestataireService.sendExternalInvitation(result.invitationEmail());
     }
 
-    // Étapes 1 et 2 : compte Keycloak pour un email que Sgilt ne connaît pas encore, puis les
-    // entités dans une transaction courte (compensation Keycloak en cas d'échec).
+    // Étapes 1 à 3 : l'événement et la rubrique vérifiés d'abord (aucun compte Keycloak créé, puis
+    // supprimé, pour une requête invalide), compte Keycloak pour un email que Sgilt ne connaît pas
+    // encore, puis les entités dans une transaction courte (compensation Keycloak en cas d'échec).
     private EvenementService.ExternalReservationResult create(UUID eventId, Supplier<Utilisateur> organizer,
                                                               AddExternalReservationRequest request) {
+        evenementService.checkExternalReservationTarget(eventId, organizer.get(), request.rubriqueKey());
         String email = request.normalizedPrestataireEmail();
         String kcUserId = email != null && prestataireService.requiresExternalOnboarding(email)
                 ? createProAccount(email)

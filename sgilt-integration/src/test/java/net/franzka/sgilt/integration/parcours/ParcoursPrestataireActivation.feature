@@ -114,10 +114,13 @@ Feature: Parcours activation d'un prestataire par son lien d'invitation — atte
     * match location contains 'code='
 
     # Un jeton altéré est refusé : pas de session, pas de redirection vers la page d'arrivée (sans
-    # le cookie de la session qui vient de s'ouvrir, que le flow accepterait avant tout jeton)
+    # le cookie de la session qui vient de s'ouvrir, que le flow accepterait avant tout jeton) ;
+    # refus propre, pas une erreur : retour au formulaire de connexion de Keycloak
     * configure cookies = null
     Given url loginUrl.replace('magic_token=', 'magic_token=x')
     When method GET
+    Then status 200
+    And match response contains 'kc-form-login'
     * def location = karate.response.header('location')
     * def sessionOpened = location != null && location.includes('code=')
     * match sessionOpened == false

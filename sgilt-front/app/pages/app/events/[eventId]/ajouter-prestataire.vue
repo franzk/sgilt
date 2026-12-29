@@ -58,25 +58,33 @@ const submitError = ref<string | null>(null)
 
 // La réservation créée s'ouvre dans sa rubrique, une fois l'événement rechargé (une rubrique
 // absente, « Autre » par exemple, y apparaît). `replace` : le retour arrière ne ramène pas au
-// formulaire.
+// formulaire. Seul l'échec de la création s'affiche sous le formulaire : une fois la réservation
+// créée, un échec du rechargement ne doit pas inviter à la créer une seconde fois — on l'ouvre
+// quand même.
 async function onSubmit(draft: ExternalPrestataireDraft) {
   submitting.value = true
   submitError.value = null
+  let reservationId: string
   try {
-    const reservationId = await addExternalReservation(eventId, draft)
-    await refresh()
-    await navigateTo(`/app/events/${eventId}/${draft.rubriqueKey}/${reservationId}`, {
-      replace: true,
-    })
+    reservationId = await addExternalReservation(eventId, draft)
   } catch (e) {
     console.error(e)
     submitError.value =
       toExternalReservationFailure(e) === 'EMAIL_UNAVAILABLE'
         ? t('evenement.external-form.error-email-unavailable')
         : t('evenement.external-form.error-submit')
-  } finally {
     submitting.value = false
+    return
   }
+  try {
+    await refresh()
+  } catch (e) {
+    console.error(e)
+  }
+  await navigateTo(`/app/events/${eventId}/${draft.rubriqueKey}/${reservationId}`, {
+    replace: true,
+  })
+  submitting.value = false
 }
 </script>
 

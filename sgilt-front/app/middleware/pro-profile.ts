@@ -13,6 +13,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!fiche) return
 
   const isGuest = fiche.status === 'GUEST'
-  const isGuestPage = to.path === '/pro/mon-profil'
+  // Par le nom de la route, pas son chemin : /pro/mon-profil/ (barre finale) est la même page
+  const isGuestPage = to.name === 'pro-mon-profil'
   if (isGuest !== isGuestPage) return navigateTo('/pro', { replace: true })
 })

@@ -18,12 +18,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.support.converter.SmartMessageConverter;
+import org.springframework.core.ParameterizedTypeReference;
 
 import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -50,7 +50,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
                     "Sophie", "Leroy", "Anniversaire de Paul", LocalDate.now());
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationCreatedEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_CREATED_RK);
 
@@ -63,7 +63,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
                     "Julie", "Martin", LocalDate.of(2027, 6, 12));
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationAddedBySgiltEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_ADDED_BY_SGILT_RK);
 
@@ -76,7 +76,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
                     "Camille", "Martin", LocalDate.of(2027, 1, 3));
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationAddedByOrganizerEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_ADDED_BY_ORGANIZER_RK);
 
@@ -89,7 +89,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
                     "CONFIRMED", "Studio Fleur", "PRO", "Anniversaire de Paul", LocalDate.now());
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationStatusChangedEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_STATUS_CHANGED_RK);
 
@@ -102,7 +102,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
                     "NOTE", 1, "Studio Fleur", "PRO", "Anniversaire de Paul", LocalDate.now());
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationFeedItemAddedEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_FEED_ITEM_ADDED_RK);
 
@@ -115,7 +115,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
                     "Sophie", "Studio Fleur", "Anniversaire de Paul", LocalDate.now());
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationContactReminderDueEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_CONTACT_REMINDER_DUE_RK);
 
@@ -128,7 +128,7 @@ class DomainEventListenerTest {
                     UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
                     "Sophie", "DJ Max", "Anniversaire de Paul");
             Message message = mock(Message.class);
-            when(messageConverter.fromMessage(eq(message), any())).thenReturn(event);
+            when(messageConverter.fromMessage(eq(message), eq(ParameterizedTypeReference.forType(ReservationInvitationFailedEvent.class)))).thenReturn(event);
 
             listener.onMessage(message, RabbitConfig.RESERVATION_INVITATION_FAILED_RK);
 

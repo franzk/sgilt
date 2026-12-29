@@ -14,8 +14,8 @@ import java.util.Set;
 
 /**
  * Envoie l'email correspondant à une notification in-app, quand une clé i18n connue lui est
- * associée — pour l'instant, toutes les notifications déclenchent un email (pas encore de matrice
- * de préférence par type/utilisateur, prévue dans une tâche séparée). Le contexte du mail réutilise
+ * associée — toutes les notifications déclenchent un email, sauf celles déclarées in-app seulement
+ * (pas encore de matrice de préférence par type/utilisateur, prévue dans une tâche séparée). Le contexte du mail réutilise
  * directement les {@code params} déjà construits pour l'in-app par {@code NotificationEventMapper},
  * enrichis du lien absolu vers le front — un nouveau type de notification ajoute une entrée dans
  * {@link #MAIL_TYPE_BY_MESSAGE_KEY} et un gabarit côté sgilt-mailer, pas de nouvelle méthode ici.

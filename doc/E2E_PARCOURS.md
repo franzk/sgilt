@@ -117,7 +117,7 @@ organisateur, on atterrirait en organisateur.
      `/pro/mon-profil`, pas à « Ma page » ;
    - `/pro/ma-page` et `/pro/page-edition` (et ses onglets) tapées dans l'URL le renvoient sur
      `/pro` : il n'a pas de fiche ;
-   - le menu compte (avatar) ne propose pas « Modifier ma page » ;
+   - le menu compte (avatar) ne propose pas « Modifier ma page Sgilt » ;
    - le logo mène à `/pro` (pas à l'édition de fiche) ;
    - la cloche ne contient pas la note écrite en PE-3 avant l'activation.
 4. Rouvrir le même lien du mail.
@@ -153,6 +153,11 @@ Cas limites (Karate les couvre ; à rejouer à la main si on touche à verify.vu
 6. Le même encart en bas de l'accueil `/pro`, et l'entrée « Devenir prestataire Sgilt » du menu
    compte (à la place de « Modifier ma page Sgilt ») : même page. Liste des réservations vide :
    « Aucune réservation pour l'instant » et l'encart, jamais « enrichir votre page Sgilt ».
+7. `/pro/mon-profil/` (barre oblique finale) tapée dans l'URL.
+   - Attendu : la page « Mon profil », comme sans la barre.
+8. Session prestataire Sgilt (compte pro actif avec fiche) : `/pro/mon-profil` puis
+   `/pro/mon-profil/` tapées dans l'URL.
+   - Attendu : renvoi sur `/pro` dans les deux cas, sans message.
 
 ## PE-6 — Deux organisateurs ajoutent le même prestataire externe
 
@@ -226,7 +231,7 @@ Variante clé-en-main pas encore publié : la réservation lui est rattachée, *
 *Karate : `ParcoursPrestataireActivation` (« Lien expiré »).*
 
 Pour le provoquer à la main, faire expirer le lien en base, puis ouvrir le lien :
-`UPDATE action_tokens SET expires_at = now() - interval '1 hour' WHERE payload ->> 'email' = '<email>';`
+`UPDATE action_tokens SET expires_at = now() - interval '1 hour' WHERE type = 'PRESTATAIRE_ONBOARDING' AND state = 'OPEN' AND lower(payload ->> 'email') = lower('<email>');`
 - Attendu : écran « Ce lien a expiré » (sablier), texte qui conseille « Mot de passe oublié » ; au
   BO, le prestataire reste en attente avec l'étiquette « Invité par un organisateur » (la date
   d'expiration forcée en base y apparaît antérieure à l'envoi : normal).
@@ -256,15 +261,20 @@ mot de passe de test principal).
    inconnu, un statut, une rubrique ; « Ajouter à mon événement ».
    - Attendu : récap de l'événement (`?etape=recap`), en-tête « Ajout de … » avec la vignette des
      prestataires externes, pas de conseil sur la réponse ; le lieu est obligatoire pour continuer.
+   - Attendu : les pages `/evenement`, `/evenement/ajouter-prestataire`, `/evenement/parametres` et
+     `/evenement/<rubrique>` sont servies en SPA et non indexables. À vérifier par un `fetch` de
+     chaque URL depuis la page : en-tête `X-Robots-Tag: noindex, nofollow`, et HTML sans contenu
+     rendu (aucun texte de la page dans la réponse, seulement la coquille de l'application).
 2. « Retour » dans l'en-tête du récap.
    - Attendu : le formulaire rouvert avec la saisie conservée.
 3. Continuer jusqu'aux coordonnées (`?etape=coordonnees`).
    - Attendu : « Créer votre événement », synthèse avec la rubrique, pas de section message,
      bouton « Créer mon événement » ; l'e-mail du prestataire saisi comme le sien est refusé sur
      le champ (casse comprise).
-4. Envoyer avec un e-mail jetable.
-   - Attendu : `/demande-envoyee` (« Plus qu'une étape », « … y sera ajouté. », « Votre
-     prestataire ») ; MailHog : vérification au visiteur, **rien** au prestataire.
+4. Envoyer avec un e-mail jetable, saisi avec un espace devant et derrière (prénom et nom aussi).
+   - Attendu : `/demande-envoyee` (« Plus qu'une étape ! », « … y sera ajouté. », « Votre
+     prestataire ») ; MailHog : vérification au visiteur, à l'adresse sans espaces, **rien** au
+     prestataire. Après activation (étape 5), le compte porte le prénom et le nom sans espaces.
 5. Suivre le lien du mail, choisir le mot de passe.
    - Attendu : arrivée sur l'événement, la réservation du prestataire dans sa rubrique au statut
      choisi ; MailHog : invitation au prestataire, lien vers la réservation.
@@ -276,4 +286,9 @@ mot de passe de test principal).
      et dans l'en-tête de la fiche ; notification « Invitation impossible pour … » (icône rouge)
      qui mène à la réservation, **sans** mail à l'organisateur. Aucun repère ni notification dans
      le cas e-mail inconnu (étape 5).
+7. Même contrôle des espaces sur la demande à un prestataire Sgilt (même tunnel, autre envoi) :
+   depuis une fiche publique, « Faire une demande » → `/{slug}/demande`, jusqu'aux coordonnées ;
+   e-mail jetable saisi avec un espace devant et derrière ; envoyer.
+   - Attendu : `/demande-envoyee`, pas d'erreur d'envoi ; MailHog : vérification à l'adresse sans
+     espaces.
 
