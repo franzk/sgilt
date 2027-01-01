@@ -16,7 +16,7 @@
 
 <script setup lang="ts">
 import { ShakeHandsIcon } from '@remixicons/vue/line'
-import type { ReservationStatus } from '~/types/event'
+import type { ReservationStatus } from '~/data/reservation/domain/ReservationStatus'
 
 const props = defineProps<{
   status: ReservationStatus

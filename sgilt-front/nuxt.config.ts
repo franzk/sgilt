@@ -197,6 +197,12 @@ export default defineNuxtConfig({
     },
   },
 
+  // Modules activés d'office depuis @nuxtjs/seo 6, coupés pour garder le site à l'identique :
+  // AI Ready (/llms.txt, version Markdown de chaque page) et Skew Protection (anciens assets
+  // conservés après un déploiement, stockés dans node_modules/.cache, perdu à chaque image Docker).
+  aiReady: false,
+  skewProtection: false,
+
   /**
    * ======================
    * i18n
