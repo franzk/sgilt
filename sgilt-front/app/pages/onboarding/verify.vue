@@ -167,7 +167,8 @@ const { t } = useI18n()
 
 // layout sans barre de navigation basse : la personne n'est pas encore connectée à son espace
 definePageMeta({ layout: 'account' })
-useHead(() => ({ title: t('confirmation.page-title') }))
+// titre d'onglet : celui de l'écran d'erreur quand le lien n'est pas utilisable
+useHead(() => ({ title: pageError.value?.title ?? t('confirmation.page-title') }))
 
 const token = Array.isArray(route.query.token) ? route.query.token[0] : route.query.token
 
