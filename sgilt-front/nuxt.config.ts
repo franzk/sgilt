@@ -214,6 +214,11 @@ export default defineNuxtConfig({
   aiReady: false,
   skewProtection: false,
 
+  // OG Image (génération d'images de partage) : inutilisé, les og:image sont posées à la main
+  // (useSeoMeta). Coupé : sinon il ajoute en prod les routes /_og/** et force
+  // experimental.componentIslands (surface des îlots, visée par les CVE de la montée Nuxt 4.7).
+  ogImage: { enabled: false },
+
   /**
    * ======================
    * i18n
