@@ -17,6 +17,7 @@
       <FileAddIcon v-else-if="notification.type === 'new_document'" />
       <MailSendIcon v-else-if="notification.type === 'new_request'" />
       <HourglassIcon v-else-if="notification.type === 'reminder'" />
+      <ErrorWarningIcon v-else-if="notification.type === 'invitation_failed'" />
     </div>
 
     <div class="notif-item__body">
@@ -35,7 +36,14 @@
 
 <script setup lang="ts">
 import type { AppNotification } from '~/types/notification'
-import { ExchangeIcon, Chat1Icon, FileAddIcon, MailSendIcon, HourglassIcon } from '@remixicons/vue/line'
+import {
+  ExchangeIcon,
+  Chat1Icon,
+  FileAddIcon,
+  MailSendIcon,
+  HourglassIcon,
+  ErrorWarningIcon,
+} from '@remixicons/vue/line'
 
 const props = defineProps<{ notification: AppNotification }>()
 const emit = defineEmits<{ click: [id: string] }>()
@@ -102,6 +110,10 @@ function onClick(e: Event) {
     &.reminder {
       background: rgba(#f97316, 0.1);
       color: #ea580c;
+    }
+    &.invitation_failed {
+      background: rgba($state-danger, 0.1);
+      color: $state-danger;
     }
   }
 

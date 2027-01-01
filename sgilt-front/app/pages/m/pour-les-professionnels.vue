@@ -1,3 +1,8 @@
+<!--
+  Page publique « Pour les professionnels » (/m/pour-les-professionnels) : présentation de Sgilt
+  aux prestataires (atouts, fonctionnement) et contact. Liée depuis l'en-tête et le pied de page du
+  site, et depuis les encarts « Devenir prestataire Sgilt » d'un prestataire externe.
+-->
 <template>
   <div class="pro-landing">
     <section class="hero">
@@ -51,7 +56,7 @@
 <script setup lang="ts">
 import { useKeycloak } from '~/composables/useKeycloak'
 
-useHead({ title: 'Pour les professionnels - Sgilt' })
+useHead({ title: 'Pour les professionnels' })
 
 const { login } = useKeycloak()
 

@@ -8,6 +8,7 @@ import net.franzka.sgilt.core.prestataire.dto.MediasPutRequest;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireDetailDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireSearchResponseDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireUpdateDto;
+import net.franzka.sgilt.core.prestataire.dto.RenameMaFicheRequest;
 import net.franzka.sgilt.core.prestataire.service.CategorieService;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.security.CurrentUserService;
@@ -145,6 +146,24 @@ class PrestataireControllerTest {
 
             assertThat(response.getStatusCode().value()).isEqualTo(204);
             verify(prestataireService).submitMaFiche(utilisateur);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // rename
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class Rename {
+
+        @Test
+        void givenCurrentUser_whenRename_thenDelegatesAndReturnsNoContent() {
+            when(currentUserService.get()).thenReturn(utilisateur);
+
+            ResponseEntity<Void> response = controller.rename(new RenameMaFicheRequest("Les Fleurs de Léa"));
+
+            assertThat(response.getStatusCode().value()).isEqualTo(204);
+            verify(prestataireService).renameMaFiche(utilisateur, "Les Fleurs de Léa");
         }
     }
 

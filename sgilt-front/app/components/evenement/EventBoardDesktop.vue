@@ -2,9 +2,10 @@
   Event board desktop, commun au parcours public (/evenement, événement local) et à l'espace connecté
   (/app/events/:id, événement en base) : bandeau de couverture (titre, date, ville, invités,
   « Modifier »), accueil propre à la page (slot `intro`, rempli par le parcours public),
-  « Votre organisation » (les rubriques et leur état) puis le contenu de la page.
+  « Votre organisation » (les rubriques et leur état, puis « Compléter mon organisation » : ajout
+  d'un prestataire trouvé hors Sgilt, recherche) puis le contenu de la page.
   Pendant desktop d'EventBoard ; la page fournit les données et décide de la navigation (réglages,
-  rubrique).
+  rubrique, ajout, recherche).
 -->
 <template>
   <div class="board-desktop">
@@ -47,6 +48,7 @@
           />
         </li>
       </ul>
+      <EventCompleteOrganisation @add="$emit('add-own-prestataire')" @search="$emit('search')" />
     </section>
 
     <slot />
@@ -61,6 +63,7 @@ import {
   PencilIcon,
   StackIcon,
 } from '@remixicons/vue/line'
+import EventCompleteOrganisation from '~/components/evenement/EventCompleteOrganisation.vue'
 import EventRubriqueCard from '~/components/evenement/EventRubriqueCard.vue'
 import type { BoardEventMeta } from '~/components/evenement/EventBoard.vue'
 import type { EventRubrique } from '~/data/evenement/domain/EventRubrique'
@@ -79,6 +82,10 @@ defineProps<{
 defineEmits<{
   settings: []
   rubrique: [rubriqueKey: string]
+  // Ajout d'un prestataire trouvé hors Sgilt (rubrique choisie dans le formulaire).
+  'add-own-prestataire': []
+  // Recherche dans tout le réseau Sgilt, sans passer par une rubrique.
+  search: []
 }>()
 </script>
 

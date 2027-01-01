@@ -6,6 +6,7 @@ import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.evenement.domain.EvenementRubrique;
 import net.franzka.sgilt.core.evenement.billetterie.exception.BilletterieWithSalesException;
 import net.franzka.sgilt.core.evenement.billetterie.service.BilletterieService;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.AdminEvenementFeaturesDto;
 import net.franzka.sgilt.core.evenement.dto.AdminEvenementListItemDto;
 import net.franzka.sgilt.core.evenement.dto.CoverUrlDto;
@@ -22,6 +23,7 @@ import net.franzka.sgilt.core.evenement.dto.ModificationChamp;
 import net.franzka.sgilt.core.evenement.dto.RubriqueDto;
 import net.franzka.sgilt.core.evenement.exception.EvenementNotAllowedException;
 import net.franzka.sgilt.core.evenement.exception.EvenementNotFoundException;
+import net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException;
 import net.franzka.sgilt.core.evenement.mapper.EvenementMapper;
 import net.franzka.sgilt.core.evenement.page.exception.BilletterieWithoutPageException;
 import net.franzka.sgilt.core.evenement.page.exception.PagePubliqueDisabledException;
@@ -29,7 +31,9 @@ import net.franzka.sgilt.core.evenement.page.service.PageEvenementService;
 import net.franzka.sgilt.core.evenement.repository.EvenementRepository;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.prestataire.exception.PrestataireNotFoundException;
+import jakarta.annotation.Nullable;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
+import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.dto.ReservationSummaryDto;
 import net.franzka.sgilt.core.reservation.service.ReservationService;
@@ -184,14 +188,124 @@ public class EvenementService {
      * @param message       message optionnel à destination du prestataire
      * @throws EvenementNotFoundException   si l'événement n'existe pas
      * @throws EvenementNotAllowedException si l'utilisateur n'est pas le propriétaire
+     * @throws net.franzka.sgilt.core.prestataire.exception.PrestataireNotFoundException si le
+     *         prestataire n'existe pas ou n'est pas publié (comme l'onboarding et la création d'un
+     *         événement avec une première demande)
      */
     public void addReservation(UUID eventId, Utilisateur utilisateur, UUID prestataireId, String message) {
         Evenement event = getOwnedEvent(eventId, utilisateur.getId());
+        prestataireService.ensurePublished(prestataireId);
         Prestataire prestataire = prestataireService.getById(prestataireId);
         String rubriqueKey = templateService.rubriqueOf(event.getEventType(), prestataire.getSubcatKey());
         addRubrique(event, rubriqueKey); // si la catégorie du la sous catégorie du prestataire n'a pas de rubrique correspondante dans l'événement, on l'ajoute à la fin de la liste des rubriques
         reservationService.create(event, prestataire, utilisateur, event.getDate(), message, rubriqueKey);
     }
+
+    /**
+     * Ajoute à l'événement de l'organisateur un prestataire qu'il a trouvé hors Sgilt : la
+     * réservation naît au statut qu'il a choisi, rangée dans la rubrique choisie (une de
+     * l'événement, ou « autre », ajoutée en dernier si besoin). Le prestataire est désigné par son
+     * email (voir {@link PrestataireService#designateExternalPrestataire}) : pour un email inconnu,
+     * le compte Keycloak a été créé par l'appelant. S'il n'a pas encore activé de compte, son
+     * invitation, dont le lien mène à la réservation, est préparée : l'appelant l'envoie une fois
+     * la transaction commitée (voir {@link PrestataireService#sendExternalInvitation}).
+     *
+     * @param eventId     l'identifiant de l'événement
+     * @param utilisateur l'organisateur connecté
+     * @param request     la rubrique, le nom et l'email du prestataire, le statut de départ
+     * @return la réservation créée et le mail d'invitation à envoyer
+     * @throws EvenementNotFoundException   si l'événement n'existe pas
+     * @throws EvenementNotAllowedException si l'événement n'appartient pas à l'organisateur
+     * @throws RubriqueNotInEventException  si la rubrique n'est ni une de l'événement ni « autre »
+     * @throws net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException si l'email
+     *         ne peut pas désigner un prestataire
+     */
+    public ExternalReservationResult addExternalReservation(UUID eventId, Utilisateur utilisateur, AddExternalReservationRequest request) {
+        Evenement event = getOwnedEvent(eventId, utilisateur.getId());
+        String rubriqueKey = request.rubriqueKey();
+        ensureExternalRubrique(event, rubriqueKey);
+
+        PrestataireService.ExternalDesignation designation = prestataireService.designateExternalPrestataire(
+                request.prestataireName().trim(), request.normalizedPrestataireEmail());
+        addRubrique(event, rubriqueKey);
+        Reservation reservation = reservationService.createExternal(event, designation.prestataire(), utilisateur,
+                event.getDate(), rubriqueKey, request.status().getReservationStatus(), designation.activated());
+        // une fois la réservation créée : le lien de l'invitation y mène
+        return new ExternalReservationResult(reservation, prestataireService.prepareExternalInvitation(
+                designation, utilisateur, event.getDate(), reservation.getId()));
+    }
+
+    /**
+     * Vérifie, avant toute création, qu'un prestataire trouvé hors Sgilt peut être ajouté à cet
+     * événement dans cette rubrique : les mêmes contrôles que {@link #addExternalReservation}, en
+     * lecture seule. L'appelant s'en sert pour ne pas créer de compte Keycloak sur une requête
+     * invalide (le contrôle est refait dans la transaction).
+     *
+     * @param eventId     l'identifiant de l'événement
+     * @param utilisateur l'organisateur
+     * @param rubriqueKey la rubrique choisie
+     * @throws EvenementNotFoundException   si l'événement n'existe pas
+     * @throws EvenementNotAllowedException si l'événement n'appartient pas à l'organisateur
+     * @throws RubriqueNotInEventException  si la rubrique n'est ni une de l'événement ni « autre »
+     */
+    public void checkExternalReservationTarget(UUID eventId, Utilisateur utilisateur, String rubriqueKey) {
+        ensureExternalRubrique(getOwnedEvent(eventId, utilisateur.getId()), rubriqueKey);
+    }
+
+    // Rubrique d'un prestataire externe : une de l'événement, ou « autre » (ajoutée si besoin).
+    private void ensureExternalRubrique(Evenement event, String rubriqueKey) {
+        boolean inEvent = event.getRubriques().stream().anyMatch(rubrique -> rubrique.key().equals(rubriqueKey));
+        if (!inEvent && !TemplateService.RUBRIQUE_AUTRE.equals(rubriqueKey)) {
+            throw new RubriqueNotInEventException(rubriqueKey);
+        }
+    }
+
+    /**
+     * Ajoute à l'événement un prestataire trouvé hors Sgilt sans son email, quand le prestataire n'a
+     * pas pu être créé avec (voir {@link ExternalInvitationFailure}) : la réservation, comme pour un
+     * prestataire libre, et la note qui explique à l'organisateur pourquoi personne n'est invité.
+     *
+     * @param eventId     l'identifiant de l'événement
+     * @param utilisateur l'organisateur, propriétaire de l'événement
+     * @param request     le prestataire saisi, email compris (rappelé dans la note)
+     * @param failure     la raison pour laquelle le prestataire n'a pas pu être créé avec son email
+     * @return la réservation créée
+     */
+    public Reservation addExternalReservationWithoutEmail(UUID eventId, Utilisateur utilisateur,
+                                                          AddExternalReservationRequest request,
+                                                          ExternalInvitationFailure failure) {
+        AddExternalReservationRequest withoutEmail = new AddExternalReservationRequest(
+                request.rubriqueKey(), request.prestataireName(), null, request.status());
+        Reservation reservation = addExternalReservation(eventId, utilisateur, withoutEmail).reservation();
+        reservationService.recordExternalInvitationFailure(
+                reservation, utilisateur, request.normalizedPrestataireEmail(), failure);
+        return reservation;
+    }
+
+    /**
+     * Vérifie qu'un prestataire trouvé hors Sgilt pourra être rangé dans un événement pas encore
+     * créé (onboarding) : dans une de ses rubriques, ou dans « autre ».
+     *
+     * @param evenement   l'événement construit par {@link #buildEvenement}
+     * @param rubriqueKey la rubrique choisie
+     * @throws RubriqueNotInEventException si la rubrique n'est ni une de l'événement ni « autre »
+     */
+    public void ensureRubriqueOfNewEvent(EvenementDto evenement, String rubriqueKey) {
+        boolean inEvent = evenement.rubriques().stream().anyMatch(rubrique -> rubrique.key().equals(rubriqueKey));
+        if (!inEvent && !TemplateService.RUBRIQUE_AUTRE.equals(rubriqueKey)) {
+            throw new RubriqueNotInEventException(rubriqueKey);
+        }
+    }
+
+    /**
+     * Résultat de l'ajout d'un prestataire trouvé hors Sgilt.
+     *
+     * @param reservation     la réservation créée
+     * @param invitationEmail le mail d'invitation à envoyer après le commit, ou {@code null} s'il
+     *                        n'y en a pas
+     */
+    public record ExternalReservationResult(Reservation reservation,
+                                            @Nullable PrestataireService.ExternalInvitationEmail invitationEmail) {}
 
     // Ajoute à l'événement la rubrique où entre une réservation, si elle n'y est pas encore, à la
     // position que lui donne le template. Les rubriques déjà présentes restent telles quelles.

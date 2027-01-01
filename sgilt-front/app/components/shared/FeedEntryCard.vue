@@ -1,3 +1,8 @@
+<!--
+  Coquille d'une carte de la frise « Notes & suivi » de la fiche réservation : point sur la frise,
+  pastille colorée selon le type (error : échec à signaler, ex. invitation impossible d'un
+  prestataire externe), titre, date, contenu (slot), auteur. Remplie par FeedEntry.
+-->
 <template>
   <article class="feed-entry-card">
     <!-- Point sur la ligne de la frise (ReservationFeed), de la couleur de la pastille. -->
@@ -37,7 +42,7 @@ import { formatRelativeDateTime } from '~/utils/dateUtils'
 
 const props = defineProps<{
   // Type de carte : couleur de la pastille et du point (voir les styles).
-  kind: 'initial' | 'status' | 'note-client' | 'note-prestataire' | 'document'
+  kind: 'initial' | 'status' | 'note-client' | 'note-prestataire' | 'document' | 'error'
   icon: Component
   // Couleur imposée (un changement de statut prend celle de son statut).
   pastilleStyle?: Record<string, string>
@@ -65,6 +70,7 @@ $pastille-initial: $brand-subtle;
 $pastille-note-client: $brand-accent;
 $pastille-note-prestataire: #5a8f6b;
 $pastille-document: #4a6fa5;
+$pastille-error: $state-danger;
 
 .feed-entry-card {
   position: relative;
@@ -102,6 +108,10 @@ $pastille-document: #4a6fa5;
 
     &.document {
       background: $pastille-document;
+    }
+
+    &.error {
+      background: $pastille-error;
     }
   }
 

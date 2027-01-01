@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.evenement.handler;
 
 import net.franzka.sgilt.core.evenement.exception.EvenementNotAllowedException;
 import net.franzka.sgilt.core.evenement.exception.EvenementNotFoundException;
+import net.franzka.sgilt.core.evenement.exception.RubriqueNotInEventException;
 import net.franzka.sgilt.core.storage.FileStorageException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,17 @@ public class EvenementExceptionHandler {
     @ExceptionHandler(EvenementNotAllowedException.class)
     public ResponseEntity<Void> handleNotAllowed(EvenementNotAllowedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    /**
+     * Rubrique qui n'est pas une rubrique de l'événement → 400.
+     *
+     * @param ex l'exception levée
+     * @return 400 Bad Request
+     */
+    @ExceptionHandler(RubriqueNotInEventException.class)
+    public ResponseEntity<Void> handleRubriqueNotInEvent(RubriqueNotInEventException ex) {
+        return ResponseEntity.badRequest().build();
     }
 
     /**

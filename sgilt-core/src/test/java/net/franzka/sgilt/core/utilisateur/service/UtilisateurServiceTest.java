@@ -367,38 +367,38 @@ class UtilisateurServiceTest {
     }
 
     // -------------------------------------------------------------------------
-    // activateInvitedOnLogin
+    // activateIfInvited
     // -------------------------------------------------------------------------
 
     @Nested
-    class ActivateInvitedOnLogin {
+    class ActivateIfInvited {
 
         @Test
-        void givenInvitedUtilisateur_whenActivateInvitedOnLogin_thenSavesItActive() {
+        void givenInvitedUtilisateur_whenActivateIfInvited_thenSavesItActive() {
             Utilisateur invited = Utilisateur.builder().email(EMAIL).status(UtilisateurStatus.INVITED).build();
             when(utilisateurRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(invited));
 
-            utilisateurService.activateInvitedOnLogin(EMAIL);
+            utilisateurService.activateIfInvited(EMAIL);
 
             assertThat(invited.getStatus()).isEqualTo(UtilisateurStatus.ACTIVE);
             verify(utilisateurRepository).save(invited);
         }
 
         @Test
-        void givenActiveUtilisateur_whenActivateInvitedOnLogin_thenDoesNothing() {
+        void givenActiveUtilisateur_whenActivateIfInvited_thenDoesNothing() {
             Utilisateur active = Utilisateur.builder().email(EMAIL).status(UtilisateurStatus.ACTIVE).build();
             when(utilisateurRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.of(active));
 
-            utilisateurService.activateInvitedOnLogin(EMAIL);
+            utilisateurService.activateIfInvited(EMAIL);
 
             verify(utilisateurRepository, never()).save(any());
         }
 
         @Test
-        void givenUnknownEmail_whenActivateInvitedOnLogin_thenDoesNothing() {
+        void givenUnknownEmail_whenActivateIfInvited_thenDoesNothing() {
             when(utilisateurRepository.findByEmailIgnoreCase(EMAIL)).thenReturn(Optional.empty());
 
-            utilisateurService.activateInvitedOnLogin(EMAIL);
+            utilisateurService.activateIfInvited(EMAIL);
 
             verify(utilisateurRepository, never()).save(any());
         }

@@ -1,3 +1,7 @@
+<!--
+  Tunnel public de création d'événement, étape de la date (/date) : choix au calendrier ou « je ne
+  sais pas encore », enregistré dans l'événement local (useLocalEvent), puis /commencer.
+-->
 <template>
   <LandingHeroScreen
     :eyebrow="$t('landing.date-banner.eyebrow')"
@@ -29,7 +33,7 @@
 import LandingHeroScreen from '~/components/landing/LandingHeroScreen.vue'
 import SgiltDatePicker from '~/components/basics/inputs/SgiltDatePicker.vue'
 
-useHead({ title: 'C\'est pour quand ? - Sgilt' })
+useHead({ title: 'C\'est pour quand ?' })
 
 const { localEvent } = useLocalEvent()
 

@@ -3,8 +3,10 @@ package net.franzka.sgilt.notifications.notification.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.notifications.notification.domain.Notification;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -55,6 +57,8 @@ public class NotificationService {
             case ReservationFeedItemAddedEvent e -> notificationEventMapper.toNotification(e);
             case ReservationContactReminderDueEvent e -> notificationEventMapper.toNotification(e);
             case ReservationAddedBySgiltEvent e -> notificationEventMapper.toNotification(e);
+            case ReservationAddedByOrganizerEvent e -> notificationEventMapper.toNotification(e);
+            case ReservationInvitationFailedEvent e -> notificationEventMapper.toNotification(e);
             default -> throw new IllegalArgumentException("Type d'évènement de notification inconnu : " + event.getClass());
         };
 

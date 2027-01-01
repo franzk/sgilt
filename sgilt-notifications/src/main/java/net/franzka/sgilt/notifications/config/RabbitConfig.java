@@ -1,7 +1,9 @@
 package net.franzka.sgilt.notifications.config;
 
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -66,6 +68,18 @@ public class RabbitConfig {
      * directement confirmée pour un client invité — notification au prestataire.
      */
     public static final String RESERVATION_ADDED_BY_SGILT_RK = "reservation.added_by_sgilt";
+
+    /**
+     * Routing key publiée par {@code sgilt-core} quand un organisateur ajoute à son événement un
+     * prestataire déjà activé sur Sgilt — notification au prestataire.
+     */
+    public static final String RESERVATION_ADDED_BY_ORGANIZER_RK = "reservation.added_by_organizer";
+
+    /**
+     * Routing key publiée par {@code sgilt-core} quand un prestataire externe, saisi à la création
+     * de l'événement, n'a pas pu être invité — avertissement à l'organisateur.
+     */
+    public static final String RESERVATION_INVITATION_FAILED_RK = "reservation.invitation_failed";
 
     private static final String DOMAIN_EVENTS_DLQ = "notifications.domain-events.dlq";
 
@@ -171,6 +185,32 @@ public class RabbitConfig {
     }
 
     /**
+     * Lie la queue partagée à l'exchange des évènements de domaine sur la routing key
+     * {@value #RESERVATION_ADDED_BY_ORGANIZER_RK}.
+     *
+     * @return le binding
+     */
+    @Bean
+    public Binding reservationAddedByOrganizerBinding() {
+        return BindingBuilder.bind(domainEventsQueue())
+                .to(domainEventsExchange())
+                .with(RESERVATION_ADDED_BY_ORGANIZER_RK);
+    }
+
+    /**
+     * Lie la queue partagée à l'exchange des évènements de domaine sur la routing key
+     * {@value #RESERVATION_INVITATION_FAILED_RK}.
+     *
+     * @return le binding
+     */
+    @Bean
+    public Binding reservationInvitationFailedBinding() {
+        return BindingBuilder.bind(domainEventsQueue())
+                .to(domainEventsExchange())
+                .with(RESERVATION_INVITATION_FAILED_RK);
+    }
+
+    /**
      * Convertisseur JSON pour les messages RabbitMQ. Le dispatch se fait manuellement sur la routing
      * key dans {@code DomainEventListener.onMessage(Message, ...)}, qui reçoit un {@code Message} brut
      * — Spring ne peut donc pas déduire de type depuis la signature de la méthode et retombe sur le
@@ -202,7 +242,9 @@ public class RabbitConfig {
                 RESERVATION_STATUS_CHANGED_RK, ReservationStatusChangedEvent.class,
                 RESERVATION_FEED_ITEM_ADDED_RK, ReservationFeedItemAddedEvent.class,
                 RESERVATION_CONTACT_REMINDER_DUE_RK, ReservationContactReminderDueEvent.class,
-                RESERVATION_ADDED_BY_SGILT_RK, ReservationAddedBySgiltEvent.class));
+                RESERVATION_ADDED_BY_SGILT_RK, ReservationAddedBySgiltEvent.class,
+                RESERVATION_ADDED_BY_ORGANIZER_RK, ReservationAddedByOrganizerEvent.class,
+                RESERVATION_INVITATION_FAILED_RK, ReservationInvitationFailedEvent.class));
         return typeMapper;
     }
 }

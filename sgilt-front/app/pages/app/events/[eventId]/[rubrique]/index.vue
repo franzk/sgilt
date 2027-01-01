@@ -1,3 +1,8 @@
+<!--
+  Page d'une rubrique de l'événement (/app/events/:eventId/:rubrique, ex. « Lieu ») : présentation,
+  réservations de la rubrique, inspirations. Une réservation s'ouvre dans
+  [rubrique]/[reservationId]/[[onglet]].vue.
+-->
 <template>
   <EventRubriqueDetail
     v-if="event && rubrique"
@@ -6,6 +11,9 @@
     @back="backToBoard"
     @search="(path) => startAddPrestataireFlow(path)"
     @open-provider="(slug) => startAddPrestataireFlow(`/${slug}`)"
+    @add-own-prestataire="
+      navigateTo(`/app/events/${eventId}/ajouter-prestataire?rubrique=${rubrique.key}`)
+    "
   >
     <template v-if="rubrique.reservations.length > 0" #reservations>
       <ReservationList
@@ -18,9 +26,6 @@
 </template>
 
 <script setup lang="ts">
-// Page d'une rubrique de l'événement (/app/events/:eventId/:rubrique, ex. « Lieu ») : présentation,
-// réservations de la rubrique, inspirations. Une réservation s'ouvre dans
-// [rubrique]/[reservationId]/[[onglet]].vue.
 import ReservationList from '~/components/app/ReservationList.vue'
 import Sk from '~/components/basics/Sk.vue'
 import EventRubriqueDetail from '~/components/evenement/EventRubriqueDetail.vue'

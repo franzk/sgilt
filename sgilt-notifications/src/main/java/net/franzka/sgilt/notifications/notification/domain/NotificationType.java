@@ -9,5 +9,6 @@ public enum NotificationType {
     NEW_NOTE,
     NEW_DOCUMENT,
     NEW_REQUEST,
-    REMINDER
+    REMINDER,
+    INVITATION_FAILED
 }

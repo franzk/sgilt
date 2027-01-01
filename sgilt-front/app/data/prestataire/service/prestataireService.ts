@@ -10,6 +10,7 @@ import {
   putPrestataireMediasApi,
   uploadPrestataireMediaApi,
   submitPrestataireApi,
+  putMaFicheNameApi,
 } from '../api/prestataireApi'
 import { mapCategory, mapPrestataireCard, mapPrestataireDetail } from '../mapper/prestataireMapper'
 import type { Category } from '../domain/Category'
@@ -60,6 +61,14 @@ export async function fetchMaFiche(): Promise<PrestataireDetail | null> {
   } catch {
     return null
   }
+}
+
+/**
+ * Renomme le prestataire connecté. Réservé au prestataire externe (GUEST), dont le nom a été saisi
+ * par un organisateur : celui des autres prestataires est géré par Sgilt.
+ */
+export async function renameMaFiche(name: string): Promise<void> {
+  await putMaFicheNameApi(name)
 }
 
 export async function submitPrestataire(): Promise<void> {

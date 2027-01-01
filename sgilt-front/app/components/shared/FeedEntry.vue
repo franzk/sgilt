@@ -1,9 +1,10 @@
 <!--
   Carte d'un élément du fil d'une réservation (frise « Notes & suivi »), commune au client et au
   prestataire. Trois blocs distincts dans le template, chacun dans la coquille FeedEntryCard
-  (pastille, titre, date, auteur) : une note (de l'organisateur, du prestataire ou d'un changement de
-  statut), la demande initiale, un envoi de documents (ses fichiers, chacun avec son menu : télécharger,
-  supprimer le sien).
+  (pastille, titre, date, auteur) : une note (de l'organisateur, du prestataire, d'un changement de
+  statut ou de la création d'une réservation sans demande), la demande initiale, un envoi de documents (ses fichiers, chacun avec son menu : télécharger,
+  supprimer le sien). Note système « invitation impossible » : prestataire externe saisi à la
+  création de l'événement mais ajouté sans son e-mail (titre = son nom, contenu = l'e-mail saisi).
 -->
 <template>
   <!-- ══ Note (de l'organisateur, du prestataire, ou d'un changement de statut) ══ -->
@@ -17,7 +18,7 @@
     :author="item.author"
     :is-own="isOwn"
   >
-    <p v-if="item.content" class="content">{{ item.content }}</p>
+    <p v-if="noteContent" class="content">{{ noteContent }}</p>
     <template #foot>
       <span class="visibility" :class="{ private: item.isPersonal }">
         <LockIcon v-if="item.isPersonal" class="icon" aria-hidden="true" />
@@ -65,10 +66,12 @@
 
 <script setup lang="ts">
 import {
+  AddCircleIcon,
   AttachmentIcon,
   ArrowRightCircleIcon,
   CheckboxCircleIcon,
   CloseCircleIcon,
+  ErrorWarningIcon,
   FileTextIcon,
   FileUploadIcon,
   LockIcon,
@@ -93,23 +96,35 @@ defineEmits<{
 const { t } = useI18n()
 
 // ── Type de carte ─────────────────────────────────────────────────────────────
-type EntryKind = 'initial' | 'status' | 'note-client' | 'note-prestataire' | 'document'
+type EntryKind = 'initial' | 'status' | 'note-client' | 'note-prestataire' | 'document' | 'error'
+
+// Invitation impossible d'un prestataire externe (voir plus bas) : un échec, en rouge.
+const INVITATION_FAILED_KEY_PREFIX = 'feed.system.invitation-failed.'
+const isInvitationFailedNote = computed(
+  () => !!props.item.generatedKey?.startsWith(INVITATION_FAILED_KEY_PREFIX),
+)
 
 const kind = computed<EntryKind>(() => {
   if (props.item.type === 'document') return 'document'
   if (props.item.isMessageInitial) return 'initial'
+  if (isInvitationFailedNote.value) return 'error'
   if (props.item.generatedKey) return 'status'
   return props.item.author.role === 'prestataire' ? 'note-prestataire' : 'note-client'
 })
 
-// Changement de statut : la note système et le statut qu'elle annonce (couleur, icône).
+// Note système (changement de statut, création d'une réservation externe) et le statut qu'elle
+// annonce (couleur, icône).
 const STATUS_OF_SYSTEM_NOTE: Record<string, ReservationStatus> = {
+  'feed.system.added.nouvelle': 'nouvelle',
+  'feed.system.added.en_discussion': 'en_discussion',
+  'feed.system.added.confirmee': 'confirmee',
   'feed.system.contacted': 'en_discussion',
   'feed.system.confirmed': 'confirmee',
   'feed.system.cancelled': 'annulee',
   'feed.system.refused': 'refusee',
 }
 const STATUS_ICONS: Partial<Record<ReservationStatus, Component>> = {
+  nouvelle: AddCircleIcon,
   en_discussion: ArrowRightCircleIcon,
   confirmee: CheckboxCircleIcon,
   annulee: CloseCircleIcon,
@@ -124,6 +139,7 @@ const ICONS: Record<Exclude<EntryKind, 'status'>, Component> = {
   'note-client': FileTextIcon,
   'note-prestataire': FileTextIcon,
   document: AttachmentIcon,
+  error: ErrorWarningIcon,
 }
 const icon = computed(() =>
   kind.value === 'status'
@@ -140,12 +156,39 @@ const pastilleStyle = computed(() =>
 )
 
 // ── Contenu ───────────────────────────────────────────────────────────────────
-// Note : le titre saisi par l'auteur, ou celui du changement de statut.
-const noteTitle = computed(() =>
-  props.item.generatedKey
+// Création d'une réservation externe : note système dont le titre (côté back) porte le nom du
+// prestataire tel qu'à l'ajout ; la carte a un titre fixe et une phrase en contenu.
+const ADDED_KEY_PREFIX = 'feed.system.added.'
+const isCreationNote = computed(() => !!props.item.generatedKey?.startsWith(ADDED_KEY_PREFIX))
+
+// Note : le titre saisi par l'auteur, ou celui de la note système.
+const noteTitle = computed(() => {
+  if (isCreationNote.value) return t('feed.system.added.title')
+  if (isInvitationFailedNote.value) return t('feed.system.invitation-failed.title')
+  return props.item.generatedKey
     ? t(props.item.generatedKey, { name: props.item.author.name })
-    : props.item.title,
-)
+    : props.item.title
+})
+
+// Note : le texte saisi, ou, pour la création d'une réservation externe, la phrase de l'ajout
+// (« X a ajouté Y à son événement : statut »).
+// Invitation impossible : la phrase qui l'explique, avec le nom du prestataire (titre de la note)
+// et l'e-mail saisi (contenu de la note).
+const noteContent = computed(() => {
+  if (isCreationNote.value && status.value) {
+    return t(`feed.system.added.content.${status.value}`, {
+      name: props.item.author.name,
+      prestataire: props.item.title,
+    })
+  }
+  if (isInvitationFailedNote.value && props.item.generatedKey) {
+    return t(props.item.generatedKey, {
+      prestataire: props.item.title,
+      email: props.item.content ?? '',
+    })
+  }
+  return props.item.content
+})
 
 // Envoi de documents : ses fichiers.
 const files = computed(() => props.item.files ?? [])

@@ -1,7 +1,10 @@
 package net.franzka.sgilt.core.evenement.controller;
 
 import net.franzka.sgilt.core.evenement.dto.EventHorairesDto;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationResponse;
 import net.franzka.sgilt.core.evenement.dto.AddReservationRequest;
+import net.franzka.sgilt.core.evenement.dto.ExternalReservationStartStatus;
 import net.franzka.sgilt.core.evenement.dto.CoverSelectDto;
 import net.franzka.sgilt.core.evenement.dto.CoverUrlDto;
 import net.franzka.sgilt.core.evenement.dto.CreateEventRequest;
@@ -12,7 +15,9 @@ import net.franzka.sgilt.core.evenement.dto.EventMetaDto;
 import net.franzka.sgilt.core.evenement.dto.EventMetaPatchDto;
 import net.franzka.sgilt.core.evenement.dto.JournalEvenementDto;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
+import net.franzka.sgilt.core.evenement.service.ExternalReservationProvisioner;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
+import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.junit.jupiter.api.Nested;
@@ -29,8 +34,11 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.util.List;
 import java.time.LocalTime;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,6 +54,9 @@ class EvenementControllerTest {
 
     @Mock
     private CurrentUserService currentUserService;
+
+    @Mock
+    private ExternalReservationProvisioner externalReservationProvisioner;
 
     @InjectMocks
     private EvenementController controller;
@@ -219,6 +230,43 @@ class EvenementControllerTest {
             when(evenementService.replaceOwnedHoraires(eventId, userId, horaires)).thenReturn(meta);
 
             assertThat(controller.putHoraires(eventId, horaires).getBody()).isSameAs(meta);
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // addExternalReservation
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class AddExternalReservation {
+
+        @Test
+        void givenRequest_whenAddExternalReservation_thenDelegatesToTheProvisionerAndReturnsTheReservationId() {
+            AddExternalReservationRequest body = new AddExternalReservationRequest(
+                    "musique-animation", "DJ Max", "dj@exemple.fr", ExternalReservationStartStatus.CONFIRMEE);
+            UUID reservationId = UUID.randomUUID();
+            when(externalReservationProvisioner.add(eq(eventId), any(), eq(body)))
+                    .thenReturn(Reservation.builder().id(reservationId).build());
+
+            ResponseEntity<AddExternalReservationResponse> response = controller.addExternalReservation(eventId, body);
+
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            assertThat(response.getBody()).isEqualTo(new AddExternalReservationResponse(reservationId));
+        }
+
+        @Test
+        void givenRequest_whenAddExternalReservation_thenResolvesTheOrganizerAsTheCurrentUser() {
+            AddExternalReservationRequest body = new AddExternalReservationRequest(
+                    "musique-animation", "DJ Max", null, ExternalReservationStartStatus.NOUVELLE);
+            when(currentUserService.get()).thenReturn(utilisateur);
+            when(externalReservationProvisioner.add(eq(eventId), any(), eq(body))).thenAnswer(invocation -> {
+                assertThat(invocation.<Supplier<Utilisateur>>getArgument(1).get()).isSameAs(utilisateur);
+                return Reservation.builder().id(UUID.randomUUID()).build();
+            });
+
+            controller.addExternalReservation(eventId, body);
+
+            verify(currentUserService).get();
         }
     }
 }

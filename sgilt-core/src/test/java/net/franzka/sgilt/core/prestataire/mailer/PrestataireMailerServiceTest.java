@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpException;
 
+import java.time.LocalDate;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -114,6 +115,50 @@ class PrestataireMailerServiceTest {
 
             boolean result = prestataireMailerService.sendPrestatairePageReadyEmail(
                     "pro@sgilt.fr", "Jean", "https://sgilt.fr/verify?token=abc", "studio-fleur");
+
+            assertThat(result).isFalse();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // sendPrestataireInvitationEmail
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class SendPrestataireInvitationEmail {
+
+        private static final String ACTION_URL = "https://sgilt.fr/onboarding/verify?token=abc&reservation=r1";
+
+        @Test
+        void givenFirstInvitationWithDate_whenSendPrestataireInvitationEmail_thenSendsTheInvitationWithTheDateLabel() {
+            boolean result = prestataireMailerService.sendPrestataireInvitationEmail(
+                    "dj@exemple.fr", false, "Camille", "Camille Martin", LocalDate.of(2027, 1, 3), ACTION_URL);
+
+            assertThat(result).isTrue();
+            verify(mailerClient).sendMail(new MailRequest(
+                    "dj@exemple.fr", MailType.PRESTATAIRE_INVITATION_EMAIL,
+                    Map.of("organizerFirstName", "Camille", "organizerFullName", "Camille Martin",
+                            "eventDateLabel", " du 3 janvier 2027", "actionUrl", ACTION_URL), null));
+        }
+
+        @Test
+        void givenReminderWithoutDate_whenSendPrestataireInvitationEmail_thenSendsTheReminderWithAnEmptyDateLabel() {
+            boolean result = prestataireMailerService.sendPrestataireInvitationEmail(
+                    "dj@exemple.fr", true, "Camille", "Camille Martin", null, ACTION_URL);
+
+            assertThat(result).isTrue();
+            verify(mailerClient).sendMail(new MailRequest(
+                    "dj@exemple.fr", MailType.PRESTATAIRE_INVITATION_REMINDER_EMAIL,
+                    Map.of("organizerFirstName", "Camille", "organizerFullName", "Camille Martin",
+                            "eventDateLabel", "", "actionUrl", ACTION_URL), null));
+        }
+
+        @Test
+        void givenMailerFailure_whenSendPrestataireInvitationEmail_thenReturnsFalse() {
+            doThrow(new AmqpException("broker down")).when(mailerClient).sendMail(any());
+
+            boolean result = prestataireMailerService.sendPrestataireInvitationEmail(
+                    "dj@exemple.fr", false, "Camille", "Camille Martin", null, ACTION_URL);
 
             assertThat(result).isFalse();
         }

@@ -2,7 +2,10 @@ package net.franzka.sgilt.notifications.notification.service;
 
 import net.franzka.sgilt.notifications.notification.domain.Notification;
 import net.franzka.sgilt.notifications.notification.domain.NotificationType;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedByOrganizerEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.notifications.notification.event.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationCreatedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.notifications.notification.event.ReservationStatusChangedEvent;
@@ -100,6 +103,48 @@ class NotificationServiceTest {
                     UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
                     "Sophie", "Studio Fleur", "Anniversaire de Paul", LocalDate.now());
             Notification mapped = Notification.builder().type(NotificationType.REMINDER).build();
+            when(notificationEventMapper.toNotification(event)).thenReturn(mapped);
+
+            notificationService.createFromEvent(event);
+
+            verify(notificationRepository).save(mapped);
+            verify(notificationMailerService).sendNotificationEmail(mapped);
+        }
+
+        @Test
+        void givenReservationAddedBySgiltEvent_whenCreateFromEvent_thenSavesMappedNotificationAndSendsEmail() {
+            ReservationAddedBySgiltEvent event = new ReservationAddedBySgiltEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
+                    "Julie", "Martin", LocalDate.of(2027, 6, 12));
+            Notification mapped = Notification.builder().type(NotificationType.STATE_CHANGE).build();
+            when(notificationEventMapper.toNotification(event)).thenReturn(mapped);
+
+            notificationService.createFromEvent(event);
+
+            verify(notificationRepository).save(mapped);
+            verify(notificationMailerService).sendNotificationEmail(mapped);
+        }
+
+        @Test
+        void givenReservationAddedByOrganizerEvent_whenCreateFromEvent_thenSavesMappedNotificationAndSendsEmail() {
+            ReservationAddedByOrganizerEvent event = new ReservationAddedByOrganizerEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), "presta@example.com",
+                    "Camille", "Martin", LocalDate.of(2027, 1, 3));
+            Notification mapped = Notification.builder().type(NotificationType.STATE_CHANGE).build();
+            when(notificationEventMapper.toNotification(event)).thenReturn(mapped);
+
+            notificationService.createFromEvent(event);
+
+            verify(notificationRepository).save(mapped);
+            verify(notificationMailerService).sendNotificationEmail(mapped);
+        }
+
+        @Test
+        void givenReservationInvitationFailedEvent_whenCreateFromEvent_thenSavesMappedNotificationAndHandsItToTheMailer() {
+            ReservationInvitationFailedEvent event = new ReservationInvitationFailedEvent(
+                    UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "client@example.com",
+                    "Sophie", "DJ Max", "Anniversaire de Paul");
+            Notification mapped = Notification.builder().type(NotificationType.INVITATION_FAILED).build();
             when(notificationEventMapper.toNotification(event)).thenReturn(mapped);
 
             notificationService.createFromEvent(event);

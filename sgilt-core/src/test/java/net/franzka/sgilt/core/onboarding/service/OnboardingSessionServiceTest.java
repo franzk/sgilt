@@ -501,6 +501,6 @@ class OnboardingSessionServiceTest {
                                 List.of(new DemandeInitieeDto(TRAITEUR_ID, "Pour 80 personnes ?"))),
                         new RubriqueDto("musique-animation",
                                 List.of(new DemandeInitieeDto(DJ_ID, "Pour la soirée ?"))),
-                        new RubriqueDto("lieu", List.of()))));
+                        new RubriqueDto("lieu", List.of()))), null);
     }
 }

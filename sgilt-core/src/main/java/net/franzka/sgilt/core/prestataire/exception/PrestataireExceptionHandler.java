@@ -40,6 +40,12 @@ public class PrestataireExceptionHandler {
         return ResponseEntity.badRequest().build();
     }
 
+    @ExceptionHandler(GuestEmailUnavailableException.class)
+    public ResponseEntity<Void> handleGuestEmailUnavailable(GuestEmailUnavailableException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+
     @ExceptionHandler(PrestataireInvalidStateException.class)
     public ResponseEntity<Void> handleInvalidState(PrestataireInvalidStateException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).build();

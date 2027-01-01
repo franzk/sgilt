@@ -1,3 +1,8 @@
+<!--
+  Back-office — onboardings prestataires en attente (/admin/onboarding) : lien d'activation pas
+  encore utilisé, avec relance du mail. Un prestataire externe invité par un organisateur (guest)
+  est listé avec une étiquette, sans relance : elle revient à l'organisateur.
+-->
 <template>
   <div class="admin-page">
     <div class="page-header">
@@ -25,7 +30,9 @@
           </div>
         </div>
         <template #cta>
+          <span v-if="row.guest" class="guest-label">{{ $t('admin.onboarding.guest') }}</span>
           <SgiltButton
+            v-else
             variant="secondary"
             :loading="resendingId === row.prestataireId"
             @click="resend(row.prestataireId)"
@@ -125,6 +132,12 @@ onMounted(() => load())
       font-size: 0.75rem;
       color: $text-secondary;
     }
+  }
+
+  .guest-label {
+    font-size: 0.8rem;
+    color: $text-secondary;
+    white-space: nowrap;
   }
 
   .success {

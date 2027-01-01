@@ -64,6 +64,13 @@ public enum MailType {
      */
     RESERVATION_ADDED_BY_SGILT_EMAIL,
 
+    /**
+     * Mail envoyé au prestataire déjà activé quand un organisateur l'ajoute à son événement (un
+     * prestataire pas encore activé reçoit à la place {@link #PRESTATAIRE_INVITATION_EMAIL}).
+     * Producteur : {@code sgilt-notifications}.
+     */
+    RESERVATION_ADDED_BY_ORGANIZER_EMAIL,
+
     /** Mail envoyé au prestataire quand le client déclare avoir été contacté (NEW → IN_DISCUSSION). */
     RESERVATION_STATUS_IN_DISCUSSION_EMAIL,
 
@@ -116,5 +123,19 @@ public enum MailType {
      * Mail d'invitation envoyé depuis le BO à un client dont le deal s'est conclu hors Sgilt : sa
      * réservation confirmée l'attend, avec le lien d'activation de son compte.
      */
-    CLIENT_INVITATION_EMAIL
+    CLIENT_INVITATION_EMAIL,
+
+    /**
+     * Invitation d'un prestataire ajouté par un organisateur à son événement (prestataire trouvé
+     * hors Sgilt), qui n'a jamais été invité : présente Sgilt, avec le lien d'activation qui mène à
+     * la réservation.
+     */
+    PRESTATAIRE_INVITATION_EMAIL,
+
+    /**
+     * Invitation d'un prestataire ajouté par un organisateur à son événement, quand il a déjà été
+     * invité sans avoir activé son compte (lien d'activation en attente) : rappelle l'invitation,
+     * avec le même lien renouvelé, qui mène à cette nouvelle réservation.
+     */
+    PRESTATAIRE_INVITATION_REMINDER_EMAIL
 }

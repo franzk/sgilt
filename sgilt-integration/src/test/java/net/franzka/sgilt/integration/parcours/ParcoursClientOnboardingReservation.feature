@@ -149,14 +149,17 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
 
     # Conséquence côté sgilt-notifications : le prestataire (pas le client, qui est l'auteur de
     # l'action) est notifié du changement de statut
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.in_discussion' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.status.in_discussion'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'state_change'
-    And match response.items[0].read == false
+    * def notif = notifOf(response.items)
+    And match notif.type == 'state_change'
+    And match notif.read == false
 
     # Un pro tiers (pas propriétaire de cette fiche) ne peut ni voir ni agir sur cette réservation
     Given url baseUrl
@@ -178,10 +181,12 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     And match response.hasConfirmed == true
 
     # Conséquence côté sgilt-notifications : le prestataire est notifié de la confirmation
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.confirmed' && n.href.includes(reservationId))
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.status.confirmed'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 
@@ -212,10 +217,11 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + clientToken
-    And retry until response.items[0].messageKey == 'notification.reservation.note_added'
+    * def noteNotifOf = items => items.find(n => n.messageKey == 'notification.reservation.note_added' && n.href.includes(reservationId))
+    And retry until noteNotifOf(response.items) != null
     When method GET
     Then status 200
-    And match response.items[0].type == 'new_note'
+    And match noteNotifOf(response.items).type == 'new_note'
 
     # ── 9. Le prestataire annule après confirmation : CONFIRMED -> CANCELED_BY_PRO_POST_CONFIRMATION
     Given url baseUrl
@@ -235,7 +241,8 @@ Feature: Parcours client — de la demande d'onboarding au cycle de vie complet 
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + clientToken
-    And retry until response.items[0].messageKey == 'notification.reservation.status.canceled_by_pro_post_confirmation'
+    * def cancelNotifOf = items => items.find(n => n.messageKey == 'notification.reservation.status.canceled_by_pro_post_confirmation' && n.href.includes(reservationId))
+    And retry until cancelNotifOf(response.items) != null
     When method GET
     Then status 200
 

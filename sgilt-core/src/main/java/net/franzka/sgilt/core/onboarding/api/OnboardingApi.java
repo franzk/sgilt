@@ -12,6 +12,10 @@ public interface OnboardingApi {
     @PostMapping("/demande")
     ResponseEntity<InitOnboardingResponse> initOnboardingDemande(@RequestBody @Valid InitOnboardingDemandeRequest request);
 
+    // Etape 1 bis : un visiteur crée un événement en y ajoutant son propre prestataire (prestataire externe)
+    @PostMapping("/externe")
+    ResponseEntity<InitOnboardingResponse> initOnboardingExterne(@RequestBody @Valid InitOnboardingExterneRequest request);
+
     // Etape 2 : vérification de l'email du client
     @GetMapping("/verify")
     ResponseEntity<SetPasswordTokenDto> verifyToken(@RequestParam String token);

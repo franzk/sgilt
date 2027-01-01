@@ -285,6 +285,16 @@ class ActionTokenServiceTest {
         }
 
         @Test
+        void givenTokenForEmailWithAnotherCase_whenFindOptionalPendingByEmail_thenReturnsIt() {
+            ActionToken token = tokenFor("Jean.Dupont@Exemple.fr");
+            when(actionTokenRepository.findByTypeAndState(ActionType.PRESTATAIRE_ONBOARDING, ActionTokenState.OPEN)).thenReturn(List.of(token));
+            when(objectMapper.readValue(eq(token.getPayload()), eq(Map.class))).thenReturn(Map.of("email", "Jean.Dupont@Exemple.fr"));
+
+            assertThat(actionTokenService.findOptionalPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, "jean.dupont@exemple.fr"))
+                    .contains(token);
+        }
+
+        @Test
         void givenNoTokenForEmail_whenFindOptionalPendingByEmail_thenReturnsEmpty() {
             when(actionTokenRepository.findByTypeAndState(ActionType.CLIENT_INVITATION, ActionTokenState.OPEN)).thenReturn(List.of());
 

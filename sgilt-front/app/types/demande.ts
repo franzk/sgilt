@@ -1,6 +1,12 @@
-// app/types/demande.ts
-
+/**
+ * Types du tunnel public de demande : demande à un prestataire Sgilt (fiche → récap → coordonnées)
+ * et ajout de son propre prestataire, trouvé hors Sgilt (prestataire externe), par les mêmes écrans.
+ */
 import type { EvenementRequest } from '~/types/evenement'
+import type {
+  ExternalPrestataireDraft,
+  ExternalReservationStartStatus,
+} from '~/data/evenement/domain/ExternalPrestataireDraft'
 
 // Demande à un prestataire : le prestataire visé, le message qui lui est adressé et l'événement
 // concerné. Le payload reste plat : les champs de l'événement sont au même niveau.
@@ -15,6 +21,21 @@ export interface OnboardingDemandeRequest extends DemandeRequest {
   lastName: string
   email: string
   telephone: string | null
+}
+
+// Ajout d'un prestataire externe par un visiteur sans compte : l'événement, ses coordonnées et le
+// prestataire (comme POST /user/events/{eventId}/reservations/externe en connecté). Rien n'est créé
+// avant la confirmation du compte ; l'invitation du prestataire part après.
+export interface OnboardingExterneRequest extends EvenementRequest {
+  firstName: string
+  lastName: string
+  email: string
+  telephone: string | null
+  rubriqueKey: string
+  prestataireName: string
+  // null : prestataire libre (pas d'invitation).
+  prestataireEmail: string | null
+  status: ExternalReservationStartStatus
 }
 
 // Résumé de l'événement concerné par une demande.
@@ -34,6 +55,9 @@ export interface DemandeSummary {
   // Ex. « Restauration · Traiteur ».
   prestataireCategoryLine: string
   evenement: EvenementSummary
+  // Prestataire externe : pas de fiche, la vignette est celle du front (EXTERNAL_PRESTATAIRE_COVER)
+  // et les textes parlent d'un ajout à l'événement, pas d'une demande.
+  external?: boolean
 }
 
 // Ce qu'affiche l'écran de confirmation après l'envoi (copie figée, en mémoire seulement).
@@ -52,4 +76,6 @@ export interface DemandeState {
   email: string
   telephone: string
   prestataireMessage?: string
+  // Prestataire externe saisi dans le formulaire d'ajout : à la place de prestataireId.
+  externe: ExternalPrestataireDraft | null
 }

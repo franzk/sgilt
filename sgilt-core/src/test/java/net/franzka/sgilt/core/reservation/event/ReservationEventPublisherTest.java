@@ -1,11 +1,14 @@
 package net.franzka.sgilt.core.reservation.event;
 
+import net.franzka.sgilt.core.prestataire.domain.Prestataire;
 import net.franzka.sgilt.core.reservation.domain.FeedCaller;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.event.mapper.ReservationEventMapper;
+import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.core.reservation.event.reservationinvitationfailed.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationfeeditemadded.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationstatuschanged.ReservationStatusChangedEvent;
@@ -38,12 +41,35 @@ class ReservationEventPublisherTest {
     @InjectMocks
     private ReservationEventPublisher reservationEventPublisher;
 
-    // réservation dont le client est dans le statut donné, au statut CONFIRMED
+    // réservation dont le client est dans le statut donné, au statut CONFIRMED, chez un prestataire au compte actif
     private Reservation reservationWithClient(UtilisateurStatus clientStatus) {
         return Reservation.builder()
                 .id(UUID.randomUUID())
                 .status(ReservationStatus.CONFIRMED)
                 .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(clientStatus).build())
+                .prestataire(Prestataire.builder().utilisateur(
+                        Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build()).build())
+                .build();
+    }
+
+    // réservation d'un client actif chez un prestataire dont le compte n'est pas encore activé
+    private Reservation reservationWithProNotActivated() {
+        return Reservation.builder()
+                .id(UUID.randomUUID())
+                .status(ReservationStatus.CONFIRMED)
+                .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build())
+                .prestataire(Prestataire.builder().utilisateur(
+                        Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.INVITED).build()).build())
+                .build();
+    }
+
+    // réservation d'un client actif chez un prestataire externe pas encore sur Sgilt (sans utilisateur)
+    private Reservation reservationWithGuestNotJoined() {
+        return Reservation.builder()
+                .id(UUID.randomUUID())
+                .status(ReservationStatus.CONFIRMED)
+                .utilisateur(Utilisateur.builder().id(UUID.randomUUID()).status(UtilisateurStatus.ACTIVE).build())
+                .prestataire(Prestataire.builder().build())
                 .build();
     }
 
@@ -64,6 +90,13 @@ class ReservationEventPublisherTest {
 
             verify(applicationEventPublisher).publishEvent(event);
         }
+
+        @Test
+        void givenGuestNotJoined_whenPublishCreated_thenPublishesNothing() {
+            reservationEventPublisher.publishCreated(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
     }
 
     @Nested
@@ -82,6 +115,35 @@ class ReservationEventPublisherTest {
     }
 
     @Nested
+    class PublishAddedByOrganizer {
+
+        @Test
+        void givenPrestataireOnSgilt_whenPublishAddedByOrganizer_thenPublishesMappedEventToPro() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.ACTIVE);
+            ReservationAddedByOrganizerEvent event = mock(ReservationAddedByOrganizerEvent.class);
+            when(reservationEventMapper.toReservationAddedByOrganizerEvent(reservation)).thenReturn(event);
+
+            reservationEventPublisher.publishAddedByOrganizer(reservation);
+
+            verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenProNotActivated_whenPublishAddedByOrganizer_thenPublishesNothing() {
+            reservationEventPublisher.publishAddedByOrganizer(reservationWithProNotActivated());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+
+        @Test
+        void givenGuestNotJoined_whenPublishAddedByOrganizer_thenPublishesNothing() {
+            reservationEventPublisher.publishAddedByOrganizer(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+    }
+
+    @Nested
     class PublishStatusChangedToPro {
 
         @Test
@@ -93,6 +155,13 @@ class ReservationEventPublisherTest {
             reservationEventPublisher.publishStatusChangedToPro(reservation);
 
             verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenGuestNotJoined_whenPublishStatusChangedToPro_thenPublishesNothing() {
+            reservationEventPublisher.publishStatusChangedToPro(reservationWithGuestNotJoined());
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }
     }
 
@@ -148,6 +217,14 @@ class ReservationEventPublisherTest {
         }
 
         @Test
+        void givenNonPersonalItemFromClientAndProNotActivated_whenPublishFeedItemAdded_thenPublishesNothing() {
+            reservationEventPublisher.publishFeedItemAdded(
+                    reservationWithProNotActivated(), FeedCaller.CLIENT, FeedItemType.NOTE, false, 1);
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+
+        @Test
         void givenNonPersonalItemFromClient_whenPublishFeedItemAdded_thenPublishesEventForPro() {
             Reservation reservation = reservationWithClient(UtilisateurStatus.ACTIVE);
             ReservationFeedItemAddedEvent event = mock(ReservationFeedItemAddedEvent.class);
@@ -187,6 +264,30 @@ class ReservationEventPublisherTest {
             Reservation reservation = reservationWithClient(UtilisateurStatus.INVITED);
 
             reservationEventPublisher.publishContactReminderDue(reservation);
+
+            verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
+        }
+    }
+
+    @Nested
+    class PublishInvitationFailed {
+
+        @Test
+        void givenActiveClient_whenPublishInvitationFailed_thenPublishesMappedEvent() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.ACTIVE);
+            ReservationInvitationFailedEvent event = mock(ReservationInvitationFailedEvent.class);
+            when(reservationEventMapper.toInvitationFailedEvent(reservation)).thenReturn(event);
+
+            reservationEventPublisher.publishInvitationFailed(reservation);
+
+            verify(applicationEventPublisher).publishEvent(event);
+        }
+
+        @Test
+        void givenInvitedClient_whenPublishInvitationFailed_thenPublishesNothing() {
+            Reservation reservation = reservationWithClient(UtilisateurStatus.INVITED);
+
+            reservationEventPublisher.publishInvitationFailed(reservation);
 
             verifyNoInteractions(reservationEventMapper, applicationEventPublisher);
         }

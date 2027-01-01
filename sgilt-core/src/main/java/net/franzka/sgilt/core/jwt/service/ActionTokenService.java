@@ -160,15 +160,17 @@ public class ActionTokenService {
     /**
      * Cherche le token d'action en attente correspondant à l'email donné, pour un flow donné —
      * variante de {@link #findPendingByEmail} pour les appelants qui traitent l'absence de token
-     * comme un cas normal (ex. premier envoi d'une invitation, à distinguer d'une relance).
+     * comme un cas normal (ex. premier envoi d'une invitation, à distinguer d'une relance). L'email
+     * est comparé sans tenir compte de la casse : celui du payload est stocké tel que saisi à la
+     * création (ex. provisionnement BO), l'appelant peut fournir un email normalisé.
      *
      * @param type  le type d'action recherché
-     * @param email l'email du destinataire, tel que stocké dans le payload à la création
+     * @param email l'email du destinataire, casse indifférente
      * @return le token correspondant, ou vide si aucun n'est en attente
      */
     public Optional<ActionToken> findOptionalPendingByEmail(ActionType type, String email) {
         return findAllByType(type).stream()
-                .filter(token -> email.equals(readPayload(token).get("email")))
+                .filter(token -> email.equalsIgnoreCase((String) readPayload(token).get("email")))
                 .findFirst();
     }
 

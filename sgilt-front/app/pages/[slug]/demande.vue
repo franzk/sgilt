@@ -24,7 +24,7 @@
       v-else
       :prestataire-name="prestataire.name"
       :prestataire-image="heroRef(prestataire.medias) ?? ''"
-      :slug="slug"
+      :back-to="`/${slug}`"
       @continue="goToPublicStep('coordonnees')"
     />
   </template>
@@ -45,8 +45,15 @@ const { state, confirmation, submitted, initDemande, submit, reset: resetDemande
 const { prestataire, load } = usePrestataire()
 
 // Slug inconnu : 404, la page d'erreur de l'application (error.vue) prend le relais.
-await useAsyncData(`prestataire-${slug}`, () => load(slug))
-if (!prestataire.value) throw createError({ statusCode: 404 })
+// La fiche passe par les données de useAsyncData, transmises du rendu serveur au client : sans
+// valeur renvoyée, le client relance le chargement après l'affichage et lève la 404 ci-dessous
+// avant d'avoir reçu la fiche.
+const { data } = await useAsyncData(`prestataire-${slug}`, async () => {
+  await load(slug)
+  return prestataire.value
+})
+if (!data.value) throw createError({ statusCode: 404 })
+prestataire.value = data.value
 
 // Le prestataire visé vient de la route : la page le charge, la demande n'en garde qu'une référence.
 watch(

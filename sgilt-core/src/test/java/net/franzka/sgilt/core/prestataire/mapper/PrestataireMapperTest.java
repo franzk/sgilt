@@ -114,7 +114,21 @@ class PrestataireMapperTest {
             PrestataireOnboardingPendingDto dto = mapper.toOnboardingPendingDto(prestataire, sentAt, expiresAt);
 
             assertThat(dto).isEqualTo(new PrestataireOnboardingPendingDto(
-                    prestataire.getId(), "Studio Fleur", "pro@sgilt.fr", sentAt, expiresAt));
+                    prestataire.getId(), "Studio Fleur", "pro@sgilt.fr", sentAt, expiresAt, false));
+        }
+
+        @Test
+        void givenGuestPrestataire_whenToOnboardingPendingDto_thenFlagsGuest() {
+            Utilisateur utilisateur = Utilisateur.builder().email("guest@sgilt.fr").build();
+            Prestataire prestataire = Prestataire.builder()
+                    .id(UUID.randomUUID()).name("DJ beau-frère").utilisateur(utilisateur)
+                    .status(PrestataireStatus.GUEST).build();
+            Instant sentAt = Instant.parse("2027-01-01T10:00:00Z");
+            Instant expiresAt = Instant.parse("2027-01-08T10:00:00Z");
+
+            PrestataireOnboardingPendingDto dto = mapper.toOnboardingPendingDto(prestataire, sentAt, expiresAt);
+
+            assertThat(dto.guest()).isTrue();
         }
     }
 

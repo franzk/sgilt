@@ -44,6 +44,23 @@ public class OnboardingController implements OnboardingApi {
     }
 
     /**
+     * ETAPE 1 bis : initialisation de l'onboarding par l'ajout de son propre prestataire, trouvé
+     * hors Sgilt. Le back construit l'événement, le stocke avec le prestataire et envoie le mail de
+     * vérification ; le prestataire n'est ajouté (et invité) qu'à la confirmation du compte.
+     *
+     * @param request les coordonnées, l'événement et le prestataire externe
+     * @return 202 Accepted avec l'email en réponse
+     */
+    @Override
+    @Transactional
+    public ResponseEntity<InitOnboardingResponse> initOnboardingExterne(
+            @RequestBody @Valid InitOnboardingExterneRequest request
+    ) {
+        log.info("POST /onboarding/externe — email={} rubrique={}", request.email(), request.rubriqueKey());
+        return ResponseEntity.accepted().body(onboardingService.initOnboardingExterne(request));
+    }
+
+    /**
      * ETAPE 2 : vérification de l'email du client, ou du token d'action prestataire.
      * Effectue les actions en rapport avec le flow (onboarding client ou prestataire)
      * et retourne un JWT set-password valide 5 minutes.

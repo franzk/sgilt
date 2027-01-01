@@ -10,14 +10,17 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Envoie l'email correspondant à une notification in-app, quand une clé i18n connue lui est
- * associée — pour l'instant, toutes les notifications déclenchent un email (pas encore de matrice
- * de préférence par type/utilisateur, prévue dans une tâche séparée). Le contexte du mail réutilise
+ * associée — toutes les notifications déclenchent un email, sauf celles déclarées in-app seulement
+ * (pas encore de matrice de préférence par type/utilisateur, prévue dans une tâche séparée). Le contexte du mail réutilise
  * directement les {@code params} déjà construits pour l'in-app par {@code NotificationEventMapper},
  * enrichis du lien absolu vers le front — un nouveau type de notification ajoute une entrée dans
  * {@link #MAIL_TYPE_BY_MESSAGE_KEY} et un gabarit côté sgilt-mailer, pas de nouvelle méthode ici.
+ * Une notification voulue sans mail (in-app seulement) se déclare dans
+ * {@link #IN_APP_ONLY_MESSAGE_KEYS}.
  */
 @Service
 @Slf4j
@@ -37,7 +40,13 @@ public class NotificationMailerService {
             Map.entry("notification.reservation.document_added", MailType.RESERVATION_DOCUMENT_ADDED_EMAIL),
             Map.entry("notification.reservation.documents_added", MailType.RESERVATION_DOCUMENTS_ADDED_EMAIL),
             Map.entry("notification.reservation.contact_reminder", MailType.RESERVATION_CONTACT_REMINDER_EMAIL),
-            Map.entry("notification.reservation.added_by_sgilt", MailType.RESERVATION_ADDED_BY_SGILT_EMAIL)
+            Map.entry("notification.reservation.added_by_sgilt", MailType.RESERVATION_ADDED_BY_SGILT_EMAIL),
+            Map.entry("notification.reservation.added_by_organizer", MailType.RESERVATION_ADDED_BY_ORGANIZER_EMAIL)
+    );
+
+    // Notifications in-app seulement, sans mail : pas de gabarit, et pas d'avertissement « clé inconnue »
+    private static final Set<String> IN_APP_ONLY_MESSAGE_KEYS = Set.of(
+            "notification.reservation.invitation_failed"
     );
 
     private final MailerClient mailerClient;
@@ -50,11 +59,14 @@ public class NotificationMailerService {
 
     /**
      * Envoie l'email correspondant à la notification, si sa clé i18n est connue de
-     * {@link #MAIL_TYPE_BY_MESSAGE_KEY}.
+     * {@link #MAIL_TYPE_BY_MESSAGE_KEY} — rien pour une notification in-app seulement.
      *
      * @param notification la notification déjà construite et persistée
      */
     public void sendNotificationEmail(Notification notification) {
+        if (IN_APP_ONLY_MESSAGE_KEYS.contains(notification.getMessageKey())) {
+            return;
+        }
         MailType mailType = MAIL_TYPE_BY_MESSAGE_KEY.get(notification.getMessageKey());
         if (mailType == null) {
             log.warn("Pas de MailType associé à la clé {} — email non envoyé", notification.getMessageKey());

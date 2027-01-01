@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.pro.controller;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.franzka.sgilt.core.onboarding.service.OnboardingService;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.pro.api.ProApi;
 import net.franzka.sgilt.core.pro.dto.ProMeDto;
@@ -22,6 +23,7 @@ public class ProController implements ProApi {
     private final CurrentUserService currentUserService;
     private final ProProvisioningService proProvisioningService;
     private final PrestataireService prestataireService;
+    private final OnboardingService onboardingService;
 
     @Override
     @Transactional
@@ -29,7 +31,12 @@ public class ProController implements ProApi {
         // 1 - check du jwt pour voir si on est dans le cas d'une création de prestataire (claim bootstrap_prestataire_slug)
         proProvisioningService.provisionIfNeeded();
 
-        // 2 - récupération de l'utilisateur
+        // 2 - prestataire connecté sans être passé par le lien de son onboarding (lien expiré, puis
+        // « mot de passe oublié » sur Keycloak) : son compte est activé, ses notifications
+        // rétablies, et son lien encore ouvert est clos
+        onboardingService.completePrestataireOnboardingAtLogin(currentUserService.getEmail());
+
+        // 3 - récupération de l'utilisateur
         Utilisateur utilisateur = currentUserService.get();
         log.info("GET /pro/me — email={}", utilisateur.getEmail());
 

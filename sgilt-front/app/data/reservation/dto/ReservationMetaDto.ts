@@ -5,9 +5,11 @@ export interface ReservationMetaDto {
   id: string
   prestataireId: string
   prestataireName: string
-  prestataireSlug: string
+  // null : prestataire externe, sans fiche publique
+  prestataireSlug: string | null
   prestatairePhoto?: string | null
   category: string
   status: string
   unreadNotesCount: number
+  invitationFailed: boolean
 }

@@ -66,7 +66,7 @@ import PhotoCurveClipPath from '~/components/commencer/PhotoCurveClipPath.vue'
 import { eventTypeDefinition } from '~/utils/eventTypes'
 import { eventTypeKey } from '~/types/evenement'
 
-useHead({ title: "Vous avez l'idée - Sgilt" })
+useHead({ title: "Vous avez l'idée" })
 
 const { t } = useI18n()
 const { localEvent } = useLocalEvent()

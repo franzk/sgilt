@@ -22,8 +22,10 @@ import java.util.UUID;
 public class ReservationFeedMapper {
 
     /**
-     * Convertit une liste d'items de feed, en marquant le premier comme message initial. Les
-     * documents d'un même envoi ({@code uploadId} commun) forment un seul élément, à la place de
+     * Convertit une liste d'items de feed, en marquant le premier comme message initial (la demande
+     * initiale) — sauf si c'est une note système : une réservation créée sans demande (ajout d'un
+     * prestataire externe, invitation client depuis le BO) s'ouvre sur une note système de création.
+     * Les documents d'un même envoi ({@code uploadId} commun) forment un seul élément, à la place de
      * son premier document ; un document sans {@code uploadId} est un envoi à lui seul.
      *
      * @param items         la liste d'entités feed, dans l'ordre d'affichage
@@ -40,7 +42,7 @@ public class ReservationFeedMapper {
         boolean first = true;
         List<FeedItemDto> result = new ArrayList<>();
         for (List<ReservationFeed> group : groups.values()) {
-            result.add(toFeedItem(group, first, reservationId));
+            result.add(toFeedItem(group, first && !isSystemNote(group.getFirst()), reservationId));
             first = false;
         }
         return result;
@@ -99,6 +101,11 @@ public class ReservationFeedMapper {
             default -> throw new IllegalArgumentException(
                     "Type de feed item inconnu : " + item.getClass().getSimpleName());
         };
+    }
+
+    // Note système : son texte vient d'une clé (changement de statut, création sans demande).
+    private boolean isSystemNote(ReservationFeed item) {
+        return item instanceof Note note && note.getGeneratedKey() != null;
     }
 
     private FeedFileDto toFeedFile(Document doc, UUID reservationId) {

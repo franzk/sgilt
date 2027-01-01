@@ -5,6 +5,7 @@ import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import lombok.RequiredArgsConstructor;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Note;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
@@ -185,6 +186,89 @@ public class ReservationService {
         return reservation;
     }
 
+    /**
+     * Crée et persiste la réservation d'un prestataire trouvé hors Sgilt par l'organisateur, dans le
+     * statut de départ qu'il a choisi (la réservation lui est utile dès la saisie, qu'il pilote
+     * seul tant que le prestataire n'est pas sur Sgilt). Pas de demande initiale : le fil s'ouvre sur
+     * une note système de création (« X a ajouté Y à son événement : statut »), visible des deux
+     * côtés, qui garde le nom du prestataire tel qu'à l'ajout. Un prestataire déjà activé sur Sgilt
+     * est notifié de l'ajout ; les autres ne le sont pas (un prestataire pas encore activé reçoit
+     * son invitation à la place, un prestataire libre n'a pas de compte).
+     *
+     * @param evenement            l'événement associé
+     * @param prestataire          le prestataire, externe ou déjà sur Sgilt
+     * @param utilisateur          l'organisateur
+     * @param date                 la date de la prestation
+     * @param rubriqueKey          la rubrique de l'événement où la réservation est rangée
+     * @param status               le statut de départ (NEW, IN_DISCUSSION ou CONFIRMED)
+     * @param prestataireActivated si le prestataire a déjà activé son compte Sgilt (il est alors notifié)
+     * @return la réservation sauvegardée
+     */
+    public Reservation createExternal(Evenement evenement,
+                                      Prestataire prestataire,
+                                      Utilisateur utilisateur,
+                                      LocalDate date,
+                                      String rubriqueKey,
+                                      ReservationStatus status,
+                                      boolean prestataireActivated
+    ) {
+        Reservation reservation = buildAndSave(evenement, prestataire, utilisateur, date, rubriqueKey, status);
+
+        // note système de création : ouvre le fil, à la place de la demande initiale qu'il n'y a pas
+        noteRepository.save(Note.builder()
+                .reservation(reservation)
+                .utilisateur(utilisateur)
+                .generatedKey(externalCreationKey(status))
+                .title(prestataire.getName())
+                .isPersonal(false)
+                .build());
+
+        if (prestataireActivated) {
+            reservationEventPublisher.publishAddedByOrganizer(reservation);
+        }
+
+        return reservation;
+    }
+
+    /**
+     * Enregistre qu'une réservation externe a été créée sans l'email de son prestataire, faute
+     * d'avoir pu l'inviter (à la création de l'événement) : repère « invitation impossible » sur la
+     * réservation, note qui en explique la raison à l'organisateur — personnelle : elle parle d'un
+     * autre compte Sgilt — et avertissement de l'organisateur (notification).
+     *
+     * @param reservation      la réservation, créée sans email
+     * @param utilisateur      l'organisateur
+     * @param prestataireEmail l'email saisi pour le prestataire, rappelé dans la note
+     * @param failure          la raison de l'échec
+     */
+    public void recordExternalInvitationFailure(Reservation reservation, Utilisateur utilisateur,
+                                                String prestataireEmail, ExternalInvitationFailure failure) {
+        reservation.setInvitationFailed(true);
+        reservationRepository.save(reservation);
+
+        noteRepository.save(Note.builder()
+                .reservation(reservation)
+                .utilisateur(utilisateur)
+                .generatedKey(failure.getGeneratedKey())
+                .title(reservation.getPrestataire().getName())
+                .content(prestataireEmail)
+                .isPersonal(true)
+                .build());
+
+        reservationEventPublisher.publishInvitationFailed(reservation);
+    }
+
+    // Clé du texte de la note de création d'une réservation externe, selon son statut de départ.
+    private String externalCreationKey(ReservationStatus status) {
+        return switch (status) {
+            case NEW           -> "feed.system.added.nouvelle";
+            case IN_DISCUSSION -> "feed.system.added.en_discussion";
+            case CONFIRMED     -> "feed.system.added.confirmee";
+            default -> throw new IllegalArgumentException(
+                    "Statut de départ invalide pour une réservation externe : " + status);
+        };
+    }
+
     // Construit et persiste une réservation dans le statut initial donné.
     private Reservation buildAndSave(Evenement evenement, Prestataire prestataire, Utilisateur utilisateur,
                                      LocalDate date, String rubriqueKey, ReservationStatus status) {
@@ -304,6 +388,20 @@ public class ReservationService {
     }
 
     /**
+     * Indique si une réservation est celle d'un prestataire donné, sans rien lever : une réservation
+     * inexistante ou d'un autre prestataire donne {@code false}.
+     *
+     * @param reservationId l'identifiant de la réservation
+     * @param prestataireId l'identifiant du prestataire
+     * @return {@code true} si la réservation existe et appartient à ce prestataire
+     */
+    public boolean isReservationOfPrestataire(UUID reservationId, UUID prestataireId) {
+        return reservationRepository.findById(reservationId)
+                .map(reservation -> reservation.getPrestataire().getId().equals(prestataireId))
+                .orElse(false);
+    }
+
+    /**
      * Vérifie que l'utilisateur est le prestataire lié à la réservation.
      * Appelée par le controller avant toute opération métier sur une réservation pro.
      *
@@ -315,7 +413,9 @@ public class ReservationService {
     public void verifyProOwnershipByReservationId(UUID reservationId, UUID utilisateurId) {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(ReservationNotFoundException::new);
-        if (!reservation.getPrestataire().getUtilisateur().getId().equals(utilisateurId)) {
+        // un prestataire externe pas encore rejoint n'a pas d'utilisateur : aucun pro n'y a accès
+        Utilisateur proUtilisateur = reservation.getPrestataire().getUtilisateur();
+        if (proUtilisateur == null || !proUtilisateur.getId().equals(utilisateurId)) {
             throw new ReservationNotAllowedException();
         }
     }

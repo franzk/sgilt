@@ -3,7 +3,8 @@
   condensés de réservations (3 chacun, la date la plus proche d'abord) avec un lien vers la liste
   complète — À contacter et À conclure vers l'onglet Réservations filtré, Vos prochaines
   prestations vers le Calendrier — et un bloc Activité récente (3 dernières notifications, lien
-  vers la page des notifications).
+  vers la page des notifications). Pour un prestataire externe (GUEST), l'encart « Devenir
+  prestataire Sgilt » en bas.
 -->
 <template>
   <div class="pro-home">
@@ -73,6 +74,8 @@
           @click="onNotificationClick"
         />
       </ProHomeBlock>
+
+      <BecomeSgiltCard v-if="isGuest" />
     </div>
   </div>
 </template>
@@ -80,6 +83,7 @@
 <script setup lang="ts">
 import ProBoardGreeting from '~/components/pro/ProBoardGreeting.vue'
 import ProHomeBlock from '~/components/pro/ProHomeBlock.vue'
+import BecomeSgiltCard from '~/components/pro/BecomeSgiltCard.vue'
 import ProReservationRow from '~/components/pro/ProReservationRow.vue'
 import NotificationItem from '~/components/notifications/NotificationItem.vue'
 import { useNotifications } from '~/data/notification/useNotifications'
@@ -98,7 +102,7 @@ const MAX_ITEMS = 3
 
 // ── Image de la fiche (filigrane du header) ─────────────────────────────────────
 const currentUser = useCurrentUser()
-const { fiche: prestataire, loadMaFiche } = useMaFiche()
+const { fiche: prestataire, isGuest, loadMaFiche } = useMaFiche()
 const { toUrl } = useImageUrl()
 
 watch(

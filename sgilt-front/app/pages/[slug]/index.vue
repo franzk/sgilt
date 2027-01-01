@@ -34,8 +34,15 @@ const { prestataire, load } = usePrestataire()
 
 // Slug inconnu : 404, la page d'erreur de l'application (error.vue) prend le relais. Cette route
 // attrape toute URL à un segment : c'est aussi la 404 de toute adresse inconnue du type /xxx.
-await useAsyncData(`prestataire-${slug}`, () => load(slug))
-if (!prestataire.value) throw createError({ statusCode: 404 })
+// La fiche passe par les données de useAsyncData, transmises du rendu serveur au client : sans
+// valeur renvoyée, le client relance le chargement après l'affichage et lève la 404 ci-dessous
+// avant d'avoir reçu la fiche.
+const { data } = await useAsyncData(`prestataire-${slug}`, async () => {
+  await load(slug)
+  return prestataire.value
+})
+if (!data.value) throw createError({ statusCode: 404 })
+prestataire.value = data.value
 
 /**
  * Indexation conditionnée à la présence des deux champs SEO — pas de génération de repli, une
@@ -43,13 +50,12 @@ if (!prestataire.value) throw createError({ statusCode: 404 })
  */
 const isIndexable = computed(() => !!prestataire.value?.metaTitle && !!prestataire.value?.metaDescription)
 
-// titleTemplate désactivé : le meta title custom est un override complet, sans suffixe. Le nom en
-// repli (pas de meta title renseigné) garde « · Sgilt » par simple concaténation, pas par le
-// template global.
+// Le meta title custom est un override complet : titleTemplate désactivé, sans suffixe. Le nom en
+// repli (pas de meta title renseigné) passe par le template global (« · Sgilt »). og:title est
+// déduit du titre complet par le module SEO.
 useHead({
-  title: () =>
-    prestataire.value?.metaTitle || (prestataire.value?.name ? `${prestataire.value.name} · Sgilt` : ''),
-  titleTemplate: null,
+  title: () => prestataire.value?.metaTitle || prestataire.value?.name || '',
+  titleTemplate: computed(() => (prestataire.value?.metaTitle ? null : undefined)),
 })
 
 const { toUrl } = useImageUrl()
@@ -60,7 +66,6 @@ const ogImage = computed(() => {
 
 useSeoMeta({
   description: () => prestataire.value?.metaDescription || undefined,
-  ogTitle: () => prestataire.value?.metaTitle || prestataire.value?.name || undefined,
   ogDescription: () => prestataire.value?.metaDescription || undefined,
   ogImage: () => ogImage.value,
   robots: () => (isIndexable.value ? undefined : 'noindex, nofollow'),

@@ -2,7 +2,6 @@ package net.franzka.sgilt.core.admin.service;
 
 import net.franzka.sgilt.core.jwt.domain.ActionToken;
 import net.franzka.sgilt.core.jwt.domain.ActionType;
-import net.franzka.sgilt.core.jwt.service.ActionLinkService;
 import net.franzka.sgilt.core.jwt.service.ActionTokenService;
 import net.franzka.sgilt.core.onboarding.domain.Onboarding;
 import net.franzka.sgilt.core.onboarding.domain.OnboardingState;
@@ -11,6 +10,8 @@ import net.franzka.sgilt.core.onboarding.dto.OnboardingPendingDto;
 import net.franzka.sgilt.core.onboarding.mapper.OnboardingMapper;
 import net.franzka.sgilt.core.onboarding.service.OnboardingSessionService;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
+import net.franzka.sgilt.core.prestataire.exception.PrestataireInvalidStateException;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireOnboardingPendingDto;
 import net.franzka.sgilt.core.prestataire.mapper.PrestataireMapper;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
@@ -31,7 +32,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,9 +44,6 @@ class AdminOnboardingServiceTest {
 
     @Mock
     private ActionTokenService actionTokenService;
-
-    @Mock
-    private ActionLinkService actionLinkService;
 
     @Mock
     private PrestataireService prestataireService;
@@ -92,7 +94,7 @@ class AdminOnboardingServiceTest {
                     .expiresAt(Instant.now().plus(Duration.ofDays(6)))
                     .build();
             PrestataireOnboardingPendingDto dto = new PrestataireOnboardingPendingDto(
-                    prestataire.getId(), prestataire.getName(), EMAIL, token.getCreatedAt(), token.getExpiresAt());
+                    prestataire.getId(), prestataire.getName(), EMAIL, token.getCreatedAt(), token.getExpiresAt(), false);
             when(actionTokenService.findAllByType(ActionType.PRESTATAIRE_ONBOARDING)).thenReturn(List.of(token));
             when(actionTokenService.readPayload(token)).thenReturn(Map.of("email", EMAIL));
             when(prestataireService.getByUtilisateurEmail(EMAIL)).thenReturn(prestataire);
@@ -120,13 +122,9 @@ class AdminOnboardingServiceTest {
     class ResendOnboardingEmail {
 
         @Test
-        void givenPendingOnboarding_whenResendOnboardingEmail_thenRebuildsLinkAndDelegatesToPrestataireService() {
-            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
+        void givenPendingOnboarding_whenResendOnboardingEmail_thenDelegatesTheRelaunchToPrestataireService() {
             when(prestataireService.getById(prestataire.getId())).thenReturn(prestataire);
-            when(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(token);
-            when(actionLinkService.rebuildLink(token)).thenReturn("https://sgilt.fr/onboarding/verify?token=abc");
-            when(prestataireService.resendOnboardingEmail(prestataire, "https://sgilt.fr/onboarding/verify?token=abc"))
-                    .thenReturn(true);
+            when(prestataireService.relaunchOnboarding(prestataire)).thenReturn(true);
 
             boolean result = adminOnboardingService.resendOnboardingEmail(prestataire.getId());
 
@@ -135,14 +133,25 @@ class AdminOnboardingServiceTest {
 
         @Test
         void givenDelegateFailure_whenResendOnboardingEmail_thenReturnsFalse() {
-            ActionToken token = ActionToken.builder().id(UUID.randomUUID()).build();
             when(prestataireService.getById(prestataire.getId())).thenReturn(prestataire);
-            when(actionTokenService.findPendingByEmail(ActionType.PRESTATAIRE_ONBOARDING, EMAIL)).thenReturn(token);
-            when(actionLinkService.rebuildLink(token)).thenReturn("https://sgilt.fr/onboarding/verify?token=abc");
-            when(prestataireService.resendOnboardingEmail(prestataire, "https://sgilt.fr/onboarding/verify?token=abc"))
-                    .thenReturn(false);
+            when(prestataireService.relaunchOnboarding(prestataire)).thenReturn(false);
 
             assertThat(adminOnboardingService.resendOnboardingEmail(prestataire.getId())).isFalse();
+        }
+
+        @Test
+        void givenGuestPrestataire_whenResendOnboardingEmail_thenThrowsInvalidStateWithoutRelaunching() {
+            Prestataire guest = Prestataire.builder()
+                    .id(UUID.randomUUID())
+                    .utilisateur(utilisateur)
+                    .name("DJ beau-frère")
+                    .status(PrestataireStatus.GUEST)
+                    .build();
+            when(prestataireService.getById(guest.getId())).thenReturn(guest);
+
+            assertThatThrownBy(() -> adminOnboardingService.resendOnboardingEmail(guest.getId()))
+                    .isInstanceOf(PrestataireInvalidStateException.class);
+            verify(prestataireService, never()).relaunchOnboarding(any());
         }
     }
 

@@ -1,6 +1,8 @@
 <!--
   Édition plein écran de la fiche du prestataire (/pro/page-edition, onglets edition / preview / ia),
-  ouverte depuis le récap /pro/ma-page ; le bouton retour du hero y ramène.
+  ouverte depuis le récap /pro/ma-page ; le bouton retour du hero y ramène. Réservée au
+  prestataire Sgilt (middleware pro-profile, qui couvre aussi les onglets) : interdite au
+  prestataire externe (GUEST), sans fiche publique.
 -->
 <template>
   <!-- Fiche entièrement vide : fork plein écran, aucun onglet n'a de sens tant qu'elle n'existe pas. -->
@@ -34,7 +36,7 @@ import FicheOnboardingFork from '~/components/prestataire/FicheOnboardingFork.vu
 import { isEmptyPrestataireFiche } from '~/data/prestataire/ficheUtils'
 import type { DisplayMode } from '~/types/prestataire'
 
-definePageMeta({ layout: 'default' })
+definePageMeta({ layout: 'default', middleware: 'pro-profile' })
 
 const route = useRoute()
 const currentUser = useCurrentUser()

@@ -3,8 +3,10 @@ package net.franzka.sgilt.core.reservation.event.mapper;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.event.FeedItemType;
+import net.franzka.sgilt.core.reservation.event.reservationaddedbyorganizer.ReservationAddedByOrganizerEvent;
 import net.franzka.sgilt.core.reservation.event.reservationaddedbysgilt.ReservationAddedBySgiltEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcontactreminderdue.ReservationContactReminderDueEvent;
+import net.franzka.sgilt.core.reservation.event.reservationinvitationfailed.ReservationInvitationFailedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationcreated.ReservationCreatedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationfeeditemadded.ReservationFeedItemAddedEvent;
 import net.franzka.sgilt.core.reservation.event.reservationstatuschanged.ReservationStatusChangedEvent;
@@ -42,6 +44,21 @@ public interface ReservationEventMapper {
     @Mapping(source = "utilisateur.lastName",           target = "clientLastName")
     @Mapping(source = "date",                           target = "eventDate")
     ReservationAddedBySgiltEvent toReservationAddedBySgiltEvent(Reservation reservation);
+
+    /**
+     * Construit l'évènement « réservation ajoutée par l'organisateur » à destination du prestataire :
+     * une réservation créée par l'organisateur pour un prestataire déjà activé sur Sgilt.
+     *
+     * @param reservation la réservation qui vient d'être créée
+     * @return l'évènement à publier
+     */
+    @Mapping(source = "id",                            target = "reservationId")
+    @Mapping(source = "prestataire.utilisateur.id",    target = "recipientUserId")
+    @Mapping(source = "prestataire.utilisateur.email", target = "recipientEmail")
+    @Mapping(source = "utilisateur.firstName",          target = "organizerFirstName")
+    @Mapping(source = "utilisateur.lastName",           target = "organizerLastName")
+    @Mapping(source = "date",                           target = "eventDate")
+    ReservationAddedByOrganizerEvent toReservationAddedByOrganizerEvent(Reservation reservation);
 
     /**
      * Construit l'évènement générique de changement de statut à destination du client, pour toute
@@ -146,4 +163,20 @@ public interface ReservationEventMapper {
     @Mapping(source = "evenement.title",       target = "eventTitle")
     @Mapping(source = "date",                  target = "eventDate")
     ReservationContactReminderDueEvent toContactReminderDueEvent(Reservation reservation);
+
+    /**
+     * Construit l'évènement « invitation impossible » à destination de l'organisateur : son
+     * prestataire externe a été ajouté sans son e-mail, faute d'avoir pu l'inviter.
+     *
+     * @param reservation la réservation, créée sans e-mail
+     * @return l'évènement à publier
+     */
+    @Mapping(source = "id",                    target = "reservationId")
+    @Mapping(source = "evenement.id",          target = "eventId")
+    @Mapping(source = "utilisateur.id",        target = "recipientUserId")
+    @Mapping(source = "utilisateur.email",     target = "recipientEmail")
+    @Mapping(source = "utilisateur.firstName", target = "recipientFirstName")
+    @Mapping(source = "prestataire.name",      target = "prestataireName")
+    @Mapping(source = "evenement.title",       target = "eventTitle")
+    ReservationInvitationFailedEvent toInvitationFailedEvent(Reservation reservation);
 }

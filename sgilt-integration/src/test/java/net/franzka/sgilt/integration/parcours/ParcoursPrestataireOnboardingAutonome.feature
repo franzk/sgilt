@@ -87,6 +87,9 @@ Feature: Parcours prestataire (flow autonome) — provisionnement, activation, �
     When method POST
     Then status 200
     And match response.loginUrl == '#present'
+    # Sans réservation dans son lien, un prestataire du back-office arrive sur sa fiche à compléter
+    * def redirectUri = decodeURIComponent(response.loginUrl.split('redirect_uri=')[1].split('&')[0])
+    * match redirectUri.endsWith('/pro/page-edition') == true
 
     # Conséquence : le token consommé, le prestataire ne figure plus dans les onboardings en attente
     Given path '/api/v1/admin/prestataires/onboarding-pending'

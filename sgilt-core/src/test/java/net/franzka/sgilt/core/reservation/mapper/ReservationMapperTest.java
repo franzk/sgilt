@@ -2,6 +2,7 @@ package net.franzka.sgilt.core.reservation.mapper;
 
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.prestataire.domain.PrestataireStatus;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
 import net.franzka.sgilt.core.reservation.dto.ActiveReservationItemDto;
@@ -112,8 +113,24 @@ class ReservationMapperTest {
             ReservationSummaryDto dto = mapper.toSummaryDto(reservation);
 
             assertThat(dto).isEqualTo(new ReservationSummaryDto(
-                    reservationId, prestataire.getId(), "Studio Fleur", "avatar.jpg", "photo", "photographe", "photo-video",
-                    "confirmee", 0));
+                    reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo", "photographe",
+                    "photo-video", "confirmee", 0, false));
+        }
+
+        @Test
+        void givenInvitationFailed_whenToSummaryDto_thenFlagsIt() {
+            reservation.setInvitationFailed(true);
+
+            assertThat(mapper.toSummaryDto(reservation).invitationFailed()).isTrue();
+        }
+
+        @Test
+        void givenGuestPrestataire_whenToSummaryDto_thenHidesItsTechnicalSlug() {
+            prestataire.setStatus(PrestataireStatus.GUEST);
+
+            ReservationSummaryDto dto = mapper.toSummaryDto(reservation);
+
+            assertThat(dto.prestataireSlug()).isNull();
         }
     }
 
@@ -186,7 +203,23 @@ class ReservationMapperTest {
 
             assertThat(dto).isEqualTo(new ReservationMetaDto(
                     reservationId, prestataire.getId(), "Studio Fleur", "studio-fleur", "avatar.jpg", "photo",
-                    "confirmee", 0));
+                    "confirmee", 0, false));
+        }
+
+        @Test
+        void givenInvitationFailed_whenToReservationMetaDto_thenFlagsIt() {
+            reservation.setInvitationFailed(true);
+
+            assertThat(mapper.toReservationMetaDto(reservation).invitationFailed()).isTrue();
+        }
+
+        @Test
+        void givenGuestPrestataire_whenToReservationMetaDto_thenHidesItsTechnicalSlug() {
+            prestataire.setStatus(PrestataireStatus.GUEST);
+
+            ReservationMetaDto dto = mapper.toReservationMetaDto(reservation);
+
+            assertThat(dto.prestataireSlug()).isNull();
         }
     }
 

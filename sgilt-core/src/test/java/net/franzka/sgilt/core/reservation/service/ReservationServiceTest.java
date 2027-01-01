@@ -3,6 +3,7 @@ package net.franzka.sgilt.core.reservation.service;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
 import net.franzka.sgilt.core.evenement.domain.Evenement;
 import net.franzka.sgilt.core.prestataire.domain.Prestataire;
+import net.franzka.sgilt.core.reservation.domain.ExternalInvitationFailure;
 import net.franzka.sgilt.core.reservation.domain.Note;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.domain.ReservationStatus;
@@ -43,7 +44,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -232,6 +235,123 @@ class ReservationServiceTest {
             assertThat(reservationCaptor.getValue().getUtilisateur()).isEqualTo(client);
             assertThat(reservationCaptor.getValue().getEvenement()).isEqualTo(evenement);
             assertThat(reservationCaptor.getValue().getRubriqueKey()).isEqualTo("musique-animation");
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // createExternal
+    // -------------------------------------------------------------------------
+
+    @Nested
+    class CreateExternal {
+
+        @Test
+        void givenStartStatus_whenCreateExternal_thenSavesReservationAndOpensFeedWithCreationNote() {
+            Prestataire prestataire = Prestataire.builder().id(UUID.randomUUID()).name("DJ Toto").build();
+            Utilisateur organisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            Reservation reservation = reservationService.createExternal(Evenement.builder().build(), prestataire,
+                    organisateur, LocalDate.now(), "autre", ReservationStatus.CONFIRMED, false);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            Note note = noteCaptor.getValue();
+            assertThat(note.getGeneratedKey()).isEqualTo("feed.system.added.confirmee");
+            assertThat(note.getTitle()).isEqualTo("DJ Toto");
+            assertThat(note.getUtilisateur()).isEqualTo(organisateur);
+            assertThat(note.getReservation()).isEqualTo(reservation);
+            assertThat(note.getIsPersonal()).isFalse();
+            verifyNoInteractions(reservationEventPublisher);
+        }
+
+        @Test
+        void givenEachStartStatus_whenCreateExternal_thenCreationNoteKeyFollowsTheStatus() {
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            Prestataire prestataire = Prestataire.builder().name("DJ Toto").build();
+
+            reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
+                    LocalDate.now(), "autre", ReservationStatus.NEW, false);
+            reservationService.createExternal(Evenement.builder().build(), prestataire, Utilisateur.builder().build(),
+                    LocalDate.now(), "autre", ReservationStatus.IN_DISCUSSION, false);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository, times(2)).save(noteCaptor.capture());
+            assertThat(noteCaptor.getAllValues()).extracting(Note::getGeneratedKey)
+                    .containsExactly("feed.system.added.nouvelle", "feed.system.added.en_discussion");
+            verify(reservationEventPublisher, never()).publishAddedByOrganizer(any());
+        }
+
+        @Test
+        void givenActivatedPrestataire_whenCreateExternal_thenNotifiesThePrestataire() {
+            when(reservationRepository.save(any(Reservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            Prestataire prestataire = Prestataire.builder().name("DJ Max").build();
+
+            Reservation reservation = reservationService.createExternal(Evenement.builder().build(), prestataire,
+                    Utilisateur.builder().build(), LocalDate.now(), "autre", ReservationStatus.CONFIRMED, true);
+
+            verify(reservationEventPublisher).publishAddedByOrganizer(reservation);
+        }
+    }
+
+    @Nested
+    class RecordExternalInvitationFailure {
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenFlagsTheReservation() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.EMAIL_UNAVAILABLE);
+
+            assertThat(reservation.isInvitationFailed()).isTrue();
+            verify(reservationRepository).save(reservation);
+        }
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenWarnsTheOrganizer() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.TECHNICAL_ERROR);
+
+            verify(reservationEventPublisher).publishInvitationFailed(reservation);
+        }
+
+        @Test
+        void givenFailure_whenRecordExternalInvitationFailure_thenAddsAPersonalSystemNoteWithTheEmail() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+            Utilisateur organisateur = Utilisateur.builder().id(UUID.randomUUID()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, organisateur, "dj@exemple.fr", ExternalInvitationFailure.EMAIL_UNAVAILABLE);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            Note note = noteCaptor.getValue();
+            assertThat(note.getGeneratedKey()).isEqualTo("feed.system.invitation-failed.email-unavailable");
+            assertThat(note.getTitle()).isEqualTo("DJ Max");
+            assertThat(note.getContent()).isEqualTo("dj@exemple.fr");
+            assertThat(note.getIsPersonal()).isTrue();
+            assertThat(note.getUtilisateur()).isEqualTo(organisateur);
+            assertThat(note.getReservation()).isEqualTo(reservation);
+        }
+
+        @Test
+        void givenTechnicalError_whenRecordExternalInvitationFailure_thenUsesTheTechnicalKey() {
+            Reservation reservation = Reservation.builder()
+                    .prestataire(Prestataire.builder().name("DJ Max").build()).build();
+
+            reservationService.recordExternalInvitationFailure(
+                    reservation, Utilisateur.builder().build(), "dj@exemple.fr", ExternalInvitationFailure.TECHNICAL_ERROR);
+
+            ArgumentCaptor<Note> noteCaptor = ArgumentCaptor.forClass(Note.class);
+            verify(noteRepository).save(noteCaptor.capture());
+            assertThat(noteCaptor.getValue().getGeneratedKey()).isEqualTo("feed.system.invitation-failed.technical");
         }
     }
 
@@ -644,6 +764,38 @@ class ReservationServiceTest {
     // -------------------------------------------------------------------------
     // verifyProOwnershipByReservationId
     // -------------------------------------------------------------------------
+
+    @Nested
+    class IsReservationOfPrestataire {
+
+        private final UUID reservationId = UUID.randomUUID();
+        private final UUID prestataireId = UUID.randomUUID();
+
+        @Test
+        void givenReservationOfThePrestataire_whenIsReservationOfPrestataire_thenTrue() {
+            Prestataire prestataire = Prestataire.builder().id(prestataireId).build();
+            when(reservationRepository.findById(reservationId))
+                    .thenReturn(Optional.of(Reservation.builder().id(reservationId).prestataire(prestataire).build()));
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isTrue();
+        }
+
+        @Test
+        void givenReservationOfAnotherPrestataire_whenIsReservationOfPrestataire_thenFalse() {
+            Prestataire other = Prestataire.builder().id(UUID.randomUUID()).build();
+            when(reservationRepository.findById(reservationId))
+                    .thenReturn(Optional.of(Reservation.builder().id(reservationId).prestataire(other).build()));
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isFalse();
+        }
+
+        @Test
+        void givenUnknownReservation_whenIsReservationOfPrestataire_thenFalse() {
+            when(reservationRepository.findById(reservationId)).thenReturn(Optional.empty());
+
+            assertThat(reservationService.isReservationOfPrestataire(reservationId, prestataireId)).isFalse();
+        }
+    }
 
     @Nested
     class VerifyProOwnershipByReservationId {

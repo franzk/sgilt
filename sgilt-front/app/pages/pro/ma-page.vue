@@ -1,6 +1,8 @@
 <!--
   Onglet « Ma page » de l'espace prestataire (/pro/ma-page) : récap de la fiche publique (image
   hero, nom, baseline). Un clic sur le récap ouvre l'édition plein écran (/pro/page-edition).
+  Réservé au prestataire Sgilt (middleware pro-profile) : le prestataire externe (GUEST), sans
+  fiche publique, a « Mon profil » (/pro/mon-profil).
 -->
 <template>
   <div class="ma-page">
@@ -30,7 +32,8 @@ import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'
 import { ficheCoverImageRef } from '~/data/prestataire/ficheUtils'
 import { useMaFiche } from '~/data/prestataire/useMaFiche'
 
-definePageMeta({ layout: 'pro' })
+definePageMeta({ layout: 'pro', middleware: 'pro-profile' })
+useHead({ title: 'Ma page' })
 
 const currentUser = useCurrentUser()
 const { fiche: prestataire, loadMaFiche } = useMaFiche()

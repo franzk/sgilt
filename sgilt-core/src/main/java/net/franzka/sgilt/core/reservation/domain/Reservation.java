@@ -52,6 +52,14 @@ public class Reservation {
     @Column(name = "rubrique_key", nullable = false)
     private String rubriqueKey;
 
+    /**
+     * Prestataire externe ajouté sans son e-mail, faute d'avoir pu l'inviter : la note
+     * « Invitation impossible » du suivi l'explique à l'organisateur.
+     */
+    @Column(name = "invitation_failed", nullable = false)
+    @Builder.Default
+    private boolean invitationFailed = false;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 

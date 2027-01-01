@@ -18,11 +18,12 @@ export function mapReservationMeta(dto: ReservationMetaDto): ReservationMeta {
     id: dto.id,
     prestataireId: dto.prestataireId,
     prestataireName: dto.prestataireName,
-    prestataireSlug: dto.prestataireSlug,
+    prestataireSlug: dto.prestataireSlug ?? undefined,
     prestatairePhoto: dto.prestatairePhoto ?? undefined,
     category: dto.category,
     status: dto.status as ReservationMeta['status'],
     unreadNotesCount: dto.unreadNotesCount,
+    invitationFailed: dto.invitationFailed,
   }
 }
 
@@ -76,6 +77,8 @@ export function mapProReservationDetail(dto: ProReservationDetailDto): ProReserv
     category: dto.category,
     status: dto.statut as ProReservationDetail['status'],
     unreadNotesCount: 0,
+    // Seul l'organisateur voit qu'une invitation n'a pas pu partir : le prestataire, jamais
+    invitationFailed: false,
     event: mapProReservationDetailEvent(dto),
     clientInfo: mapProReservationDetailClientInfo(dto),
   }

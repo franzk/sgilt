@@ -25,7 +25,6 @@ useHead({ title: event.title })
 
 const { toUrl } = useImageUrl()
 useSeoMeta({
-  ogTitle: `${event.title} · Sgilt`,
   ogImage: toUrl(event.heroImage),
 })
 </script>

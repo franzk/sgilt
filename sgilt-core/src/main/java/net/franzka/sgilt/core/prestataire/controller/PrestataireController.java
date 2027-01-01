@@ -11,6 +11,7 @@ import net.franzka.sgilt.core.prestataire.dto.MediasPutRequest;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireDetailDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireSearchResponseDto;
 import net.franzka.sgilt.core.prestataire.dto.PrestataireUpdateDto;
+import net.franzka.sgilt.core.prestataire.dto.RenameMaFicheRequest;
 import net.franzka.sgilt.core.prestataire.service.CategorieService;
 import net.franzka.sgilt.core.prestataire.service.PrestataireService;
 import net.franzka.sgilt.core.security.CurrentUserService;
@@ -120,6 +121,23 @@ public class PrestataireController implements PrestataireApi {
         Utilisateur utilisateur = currentUserService.get();
         log.info("POST /prestataires/ma-fiche/submit — email={}", utilisateur.getEmail());
         prestataireService.submitMaFiche(utilisateur);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Renomme le prestataire externe connecté (nom saisi par l'organisateur qui l'a ajouté).
+     * Réservé au prestataire connecté (ROLE_PRO), et seulement s'il est externe (GUEST).
+     *
+     * @param body le nouveau nom
+     * @return 204 No Content
+     */
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ROLE_PRO')")
+    public ResponseEntity<Void> rename(RenameMaFicheRequest body) {
+        Utilisateur utilisateur = currentUserService.get();
+        log.info("PUT /prestataires/ma-fiche/name — email={}", utilisateur.getEmail());
+        prestataireService.renameMaFiche(utilisateur, body.name());
         return ResponseEntity.noContent().build();
     }
 

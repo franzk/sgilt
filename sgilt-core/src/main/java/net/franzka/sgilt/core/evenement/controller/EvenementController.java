@@ -4,6 +4,8 @@ import net.franzka.sgilt.core.evenement.dto.EventHorairesDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.evenement.api.EvenementApi;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationRequest;
+import net.franzka.sgilt.core.evenement.dto.AddExternalReservationResponse;
 import net.franzka.sgilt.core.evenement.dto.AddReservationRequest;
 import net.franzka.sgilt.core.evenement.dto.CoverSelectDto;
 import net.franzka.sgilt.core.evenement.dto.CoverUrlDto;
@@ -16,7 +18,11 @@ import net.franzka.sgilt.core.evenement.dto.EventMetaPatchDto;
 import net.franzka.sgilt.core.evenement.dto.JournalEvenementDto;
 import org.springframework.web.multipart.MultipartFile;
 import net.franzka.sgilt.core.evenement.service.EvenementService;
+import net.franzka.sgilt.core.evenement.service.ExternalReservationProvisioner;
 import net.franzka.sgilt.core.evenement.service.JournalEvenementService;
+import net.franzka.sgilt.core.keycloak.KeycloakException;
+import net.franzka.sgilt.core.prestataire.exception.GuestEmailUnavailableException;
+import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.security.CurrentUserService;
 import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import org.springframework.data.domain.Page;
@@ -38,6 +44,7 @@ public class EvenementController implements EvenementApi {
     private final EvenementService      evenementService;
     private final JournalEvenementService journalEvenementService;
     private final CurrentUserService    currentUserService;
+    private final ExternalReservationProvisioner externalReservationProvisioner;
 
     @Override
     @Transactional
@@ -112,5 +119,26 @@ public class EvenementController implements EvenementApi {
         log.info("POST /events/{}/reservations", eventId);
         evenementService.addReservation(eventId, utilisateur, body.prestataireId(), body.message());
         return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    /**
+     * Ajoute à l'événement un prestataire trouvé hors Sgilt : compte Keycloak pour un email inconnu,
+     * prestataire et réservation dans une transaction courte, invitation après commit (voir
+     * {@link ExternalReservationProvisioner}). Pas de {@code @Transactional} ici : la frontière
+     * transactionnelle démarre après l'appel Keycloak.
+     *
+     * @param eventId l'identifiant de l'événement
+     * @param body    la rubrique, le nom et l'email du prestataire, le statut de départ
+     * @return 201 Created avec l'identifiant de la réservation créée
+     * @throws GuestEmailUnavailableException si l'email est celui d'un compte Sgilt qui n'est pas un
+     *         prestataire (409)
+     * @throws KeycloakException si l'email est celui d'un compte Keycloak sans utilisateur en base :
+     *         incohérence technique, pas une erreur de saisie (500)
+     */
+    @Override
+    public ResponseEntity<AddExternalReservationResponse> addExternalReservation(UUID eventId, AddExternalReservationRequest body) {
+        log.info("POST /events/{}/reservations/externe", eventId);
+        Reservation reservation = externalReservationProvisioner.add(eventId, currentUserService::get, body);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new AddExternalReservationResponse(reservation.getId()));
     }
 }

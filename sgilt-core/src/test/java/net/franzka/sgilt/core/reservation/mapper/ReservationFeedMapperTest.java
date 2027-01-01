@@ -166,15 +166,26 @@ class ReservationFeedMapperTest {
         }
 
         @Test
-        void givenMultipleItems_whenToFeedItems_thenOnlyFirstIsMarkedAsMessageInitial() {
-            Note first = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
+        void givenInitialRequestThenNote_whenToFeedItems_thenOnlyInitialRequestIsMarkedAsMessageInitial() {
+            Note initial = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
             Note second = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
 
-            List<FeedItemDto> result = mapper.toFeedItems(List.of(first, second), reservationId);
+            List<FeedItemDto> result = mapper.toFeedItems(List.of(initial, second), reservationId);
 
             assertThat(result).hasSize(2);
             assertThat(result.get(0).isMessageInitial()).isTrue();
             assertThat(result.get(1).isMessageInitial()).isFalse();
+        }
+
+        @Test
+        void givenFeedOpeningOnSystemNote_whenToFeedItems_thenNoItemIsMarkedAsMessageInitial() {
+            Note statusNote = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false)
+                    .generatedKey("feed.system.added.confirmee").build();
+            Note note = Note.builder().id(UUID.randomUUID()).utilisateur(client).createdAt(Instant.now()).isPersonal(false).build();
+
+            List<FeedItemDto> result = mapper.toFeedItems(List.of(statusNote, note), reservationId);
+
+            assertThat(result).extracting(FeedItemDto::isMessageInitial).containsOnly(false);
         }
 
         @Test

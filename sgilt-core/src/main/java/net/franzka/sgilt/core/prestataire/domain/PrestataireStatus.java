@@ -12,5 +12,11 @@ public enum PrestataireStatus {
      * d'activation encore envoyé. Transitionne directement vers {@link #PUBLISHED}.
      */
     WAITING_FOR_CREATION_SERVICE,
-    PUBLISHED
+    PUBLISHED,
+    /**
+     * Prestataire externe, ajouté par un organisateur à son événement : jamais publié, sans
+     * catégorie ni sous-catégorie. Ajouté avec un email, il a un compte dès l'ajout (onboarding
+     * comme un prestataire provisionné) ; sans email (prestataire libre), il n'a pas d'utilisateur.
+     */
+    GUEST
 }

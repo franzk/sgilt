@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.franzka.sgilt.core.reservation.domain.FeedCaller;
 import net.franzka.sgilt.core.reservation.domain.Reservation;
 import net.franzka.sgilt.core.reservation.event.mapper.ReservationEventMapper;
+import net.franzka.sgilt.core.utilisateur.domain.Utilisateur;
 import net.franzka.sgilt.core.utilisateur.domain.UtilisateurStatus;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -16,7 +17,10 @@ import java.util.function.Supplier;
  * l'évènement via {@link ReservationEventMapper} et le publie (republié sur RabbitMQ après commit
  * par le listener dédié). Porte la règle commune aux évènements destinés au client : rien n'est
  * publié tant que son compte n'est pas {@link UtilisateurStatus#ACTIVE} — un client invité depuis
- * le BO ne reçoit rien avant l'envoi de son invitation.
+ * le BO ne reçoit rien avant l'envoi de son invitation. Et celle des évènements destinés au
+ * prestataire, la même : rien n'est publié vers un prestataire sans compte (prestataire libre) ou
+ * dont le compte n'est pas encore {@link UtilisateurStatus#ACTIVE} (prestataire externe invité,
+ * prestataire provisionné depuis le BO, pas encore activés).
  */
 @Component
 @RequiredArgsConstructor
@@ -32,7 +36,7 @@ public class ReservationEventPublisher {
      * @param reservation la réservation qui vient d'être créée
      */
     public void publishCreated(Reservation reservation) {
-        applicationEventPublisher.publishEvent(reservationEventMapper.toReservationCreatedEvent(reservation));
+        publishToPro(reservation, () -> reservationEventMapper.toReservationCreatedEvent(reservation));
     }
 
     /**
@@ -41,7 +45,17 @@ public class ReservationEventPublisher {
      * @param reservation la réservation confirmée qui vient d'être créée depuis le BO
      */
     public void publishAddedBySgilt(Reservation reservation) {
-        applicationEventPublisher.publishEvent(reservationEventMapper.toReservationAddedBySgiltEvent(reservation));
+        publishToPro(reservation, () -> reservationEventMapper.toReservationAddedBySgiltEvent(reservation));
+    }
+
+    /**
+     * Publie l'évènement « réservation ajoutée par l'organisateur » à destination du prestataire.
+     *
+     * @param reservation la réservation qui vient d'être créée par l'organisateur, chez un
+     *                    prestataire déjà activé sur Sgilt
+     */
+    public void publishAddedByOrganizer(Reservation reservation) {
+        publishToPro(reservation, () -> reservationEventMapper.toReservationAddedByOrganizerEvent(reservation));
     }
 
     /**
@@ -50,8 +64,8 @@ public class ReservationEventPublisher {
      * @param reservation la réservation dont le statut vient de changer (nouveau statut déjà affecté)
      */
     public void publishStatusChangedToPro(Reservation reservation) {
-        applicationEventPublisher.publishEvent(
-                reservationEventMapper.toStatusChangedEventForPro(reservation, reservation.getStatus()));
+        publishToPro(reservation,
+                () -> reservationEventMapper.toStatusChangedEventForPro(reservation, reservation.getStatus()));
     }
 
     /**
@@ -83,7 +97,7 @@ public class ReservationEventPublisher {
         if (caller == FeedCaller.PRESTATAIRE) {
             publishToClient(reservation, () -> reservationEventMapper.toFeedItemAddedEventForClient(reservation, itemType, itemCount));
         } else {
-            applicationEventPublisher.publishEvent(reservationEventMapper.toFeedItemAddedEventForPro(reservation, itemType, itemCount));
+            publishToPro(reservation, () -> reservationEventMapper.toFeedItemAddedEventForPro(reservation, itemType, itemCount));
         }
     }
 
@@ -97,11 +111,33 @@ public class ReservationEventPublisher {
         publishToClient(reservation, () -> reservationEventMapper.toContactReminderDueEvent(reservation));
     }
 
+    /**
+     * Publie l'avertissement à l'organisateur que son prestataire externe n'a pas pu être invité —
+     * si son compte est actif.
+     *
+     * @param reservation la réservation, créée sans l'e-mail du prestataire
+     */
+    public void publishInvitationFailed(Reservation reservation) {
+        publishToClient(reservation, () -> reservationEventMapper.toInvitationFailedEvent(reservation));
+    }
+
     // règle unique des évènements destinés au client : construits et publiés seulement si son compte est actif
     private void publishToClient(Reservation reservation, Supplier<?> event) {
         if (reservation.getUtilisateur().getStatus() != UtilisateurStatus.ACTIVE) {
             log.info("Évènement client non publié pour la réservation {} : client en statut {}",
                     reservation.getId(), reservation.getUtilisateur().getStatus());
+            return;
+        }
+        applicationEventPublisher.publishEvent(event.get());
+    }
+
+    // règle unique des évènements destinés au prestataire : rien vers un prestataire sans compte
+    // (prestataire libre) ou dont le compte n'est pas encore activé
+    private void publishToPro(Reservation reservation, Supplier<?> event) {
+        Utilisateur pro = reservation.getPrestataire().getUtilisateur();
+        if (pro == null || pro.getStatus() != UtilisateurStatus.ACTIVE) {
+            log.info("Évènement prestataire non publié pour la réservation {} : prestataire sans compte actif",
+                    reservation.getId());
             return;
         }
         applicationEventPublisher.publishEvent(event.get());

@@ -73,13 +73,41 @@
       "cancel": "Garder mon événement"
     },
     "types": {
-      "mariage": { "label": "Mariage", "tagline": "Le grand oui", "default-title": "Votre mariage" },
-      "anniversaire": { "label": "Anniversaire", "tagline": "Un an de plus à célébrer", "default-title": "Votre anniversaire" },
-      "soiree_privee": { "label": "Soirée privée", "tagline": "Entre amis ou en famille", "default-title": "Votre soirée privée" },
-      "fete_entreprise": { "label": "Fête d'entreprise", "tagline": "Vos équipes à l'honneur", "default-title": "Votre fête d'entreprise" },
-      "seminaire": { "label": "Séminaire", "tagline": "Une journée d'équipe", "default-title": "Votre séminaire" },
-      "evenement_public": { "label": "Événement public", "tagline": "Ouvert à tous", "default-title": "Votre événement public" },
-      "autre": { "label": "Autre", "tagline": "Dites-nous en plus", "default-title": "Votre événement" }
+      "mariage": {
+        "label": "Mariage",
+        "tagline": "Le grand oui",
+        "default-title": "Votre mariage"
+      },
+      "anniversaire": {
+        "label": "Anniversaire",
+        "tagline": "Un an de plus à célébrer",
+        "default-title": "Votre anniversaire"
+      },
+      "soiree_privee": {
+        "label": "Soirée privée",
+        "tagline": "Entre amis ou en famille",
+        "default-title": "Votre soirée privée"
+      },
+      "fete_entreprise": {
+        "label": "Fête d'entreprise",
+        "tagline": "Vos équipes à l'honneur",
+        "default-title": "Votre fête d'entreprise"
+      },
+      "seminaire": {
+        "label": "Séminaire",
+        "tagline": "Une journée d'équipe",
+        "default-title": "Votre séminaire"
+      },
+      "evenement_public": {
+        "label": "Événement public",
+        "tagline": "Ouvert à tous",
+        "default-title": "Votre événement public"
+      },
+      "autre": {
+        "label": "Autre",
+        "tagline": "Dites-nous en plus",
+        "default-title": "Votre événement"
+      }
     }
   },
   "commencer-picker": {
@@ -155,11 +183,11 @@
     "invites-exact-placeholder": "Ex. 85"
   },
   "evenement": {
-    "page-title": "Votre organisation - Sgilt",
+    "page-title": "Votre organisation",
     "rubriques-title": "Votre organisation",
     "settings-aria": "Paramètres de l'événement",
     "page-publique": {
-      "page-title": "Page publique - Sgilt",
+      "page-title": "Page publique",
       "title": "Page publique",
       "back": "Retour à mon événement",
       "retry": "Réessayer",
@@ -168,7 +196,7 @@
       },
       "preview": {
         "open": "Prévisualiser",
-        "page-title": "Aperçu de la page publique - Sgilt",
+        "page-title": "Aperçu de la page publique",
         "back": "Retour à ma page publique",
         "banner": "Aperçu : votre page telle que les visiteurs la verront, avec le contenu enregistré."
       },
@@ -269,7 +297,7 @@
       }
     },
     "billetterie": {
-      "page-title": "Billetterie - Sgilt",
+      "page-title": "Billetterie",
       "title": "Billetterie",
       "back": "Retour à mon événement",
       "retry": "Réessayer",
@@ -311,7 +339,7 @@
       }
     },
     "scan": {
-      "page-title": "Scanner les e-billets - Sgilt",
+      "page-title": "Scanner les e-billets",
       "title": "Scanner les e-billets",
       "close": "Fermer le scan et revenir à la billetterie",
       "tabs": {
@@ -346,7 +374,7 @@
       }
     },
     "settings": {
-      "page-title": "Paramètres de l'événement - Sgilt",
+      "page-title": "Paramètres de l'événement",
       "back": "Retour à mon événement",
       "back-reservation": "Retour à la réservation",
       "cover": "Changer l'image de couverture",
@@ -392,11 +420,6 @@
           "description": "Photographes, vidéastes, photobooths pour immortaliser le jour J."
         }
       },
-      "free-search": {
-        "title": "Vous savez déjà ce qu'il vous faut ?",
-        "description": "Parcourez tous les prestataires Sgilt, sans passer par une rubrique.",
-        "button": "Rechercher un prestataire"
-      },
       "inspirations": {
         "title": "Des idées pour vous inspirer",
         "see-all": "Voir tous les prestataires",
@@ -406,9 +429,52 @@
       }
     },
     "reservations": {
-      "page-title": "Réservations - Sgilt",
+      "page-title": "Réservations",
       "title": "Mes réservations",
       "empty": "Aucune réservation pour le moment."
+    },
+    "complete-organisation": {
+      "title": "Compléter mon organisation",
+      "add": "Ajouter mon prestataire",
+      "search": "Rechercher un prestataire",
+      "description": "Ajoutez vos propres prestataires, même s'ils ne sont pas sur Sgilt, ou explorez notre réseau."
+    },
+    "own-prestataire": {
+      "title": "Vous avez déjà votre prestataire ?",
+      "description": "Trouvé par vous-même, hors de Sgilt : ajoutez-le pour suivre toute votre organisation au même endroit.",
+      "button": "Ajouter mon prestataire"
+    },
+    "external-form": {
+      "page-title": "Ajouter mon prestataire",
+      "title": "Ajouter mon prestataire",
+      "subtitle": "Un prestataire trouvé par vous-même ? Ajoutez-le à votre événement pour tout suivre au même endroit.",
+      "name-label": "Nom du prestataire",
+      "name-placeholder": "Ex. : Traiteur Dupont, DJ Max…",
+      "email-label": "E-mail du prestataire",
+      "optional": "(facultatif)",
+      "email-placeholder": "{'contact@prestataire.fr'}",
+      "email-hint": "Avec son e-mail, nous l'inviterons à collaborer avec vous sur Sgilt : il pourra suivre la réservation, échanger avec vous et partager ses documents, gratuitement.",
+      "status-label": "Où en êtes-vous avec lui ?",
+      "statuses": {
+        "confirmee": {
+          "label": "C'est réservé",
+          "description": "Vous êtes d'accord, la date est retenue."
+        },
+        "en_discussion": {
+          "label": "On est en discussion",
+          "description": "Échanges, devis ou rendez-vous en cours."
+        },
+        "nouvelle": {
+          "label": "Je dois encore le contacter",
+          "description": "Vous le gardez sous le coude pour plus tard."
+        }
+      },
+      "rubrique-label": "Dans quelle rubrique ?",
+      "submit": "Ajouter à mon événement",
+      "error-choice": "Choisissez une option",
+      "error-submit": "Une erreur est survenue. Veuillez réessayer.",
+      "error-email-unavailable": "Cet e-mail est déjà utilisé sur Sgilt par un compte qui n'est pas un prestataire. Vérifiez-le, ou ajoutez votre prestataire sans e-mail.",
+      "error-own-email": "C'est votre propre adresse : saisissez celle de votre prestataire."
     },
     "banner": {
       "label": "Événement en cours de création",
@@ -436,11 +502,12 @@
       "state-to-define": "À définir"
     },
     "rubrique": {
-      "page-title": "{rubrique} - Sgilt",
+      "page-title": "{rubrique}",
       "back-aria": "Retour à mon événement",
       "reservations-title": "Mes réservations",
       "add": "Ajouter",
       "empty": "Aucune réservation pour le moment.",
+      "search-cta": "Trouver un prestataire",
       "inspirations-title": "Nos inspirations",
       "see-more": "Voir plus",
       "content": {
@@ -766,8 +833,21 @@
       "back": "Retour",
       "request-to": "Demande à {name}"
     },
+    "externe": {
+      "header": "Ajout de {name}",
+      "recap-subtitle": "Votre événement sera créé avec ces informations, et {name} ajouté à ses réservations.",
+      "coordonnees-title": "Créer votre événement",
+      "coordonnees-subtitle": "Vos coordonnées servent à créer votre compte Sgilt, où vous retrouverez votre événement et {name}.",
+      "contact-subtitle": "Pour créer votre compte et suivre votre événement.",
+      "submit": "Créer mon événement",
+      "error-prestataire-email": "C'est l'adresse de votre prestataire : saisissez la vôtre.",
+      "envoyee-page-title": "Plus qu'une étape",
+      "envoyee-text": "Cliquez sur le lien reçu par e-mail pour créer votre événement.",
+      "envoyee-then": "{name} y sera ajouté.",
+      "envoyee-eyebrow": "Votre prestataire"
+    },
     "envoyee": {
-      "page-title": "Demande envoyée - Sgilt",
+      "page-title": "Demande envoyée",
       "title": "Plus qu'une étape !",
       "text": "Cliquez sur le lien reçu par e-mail pour confirmer votre demande.",
       "text-then": "Elle sera ensuite transmise à {name}.",
@@ -1021,6 +1101,7 @@
     }
   },
   "reservation": {
+    "invitation-failed": "Invitation impossible",
     "statut": {
       "nouvelle": "Nouvelle demande",
       "en_discussion": "En discussion",
@@ -1052,6 +1133,22 @@
       "cancel": "Pas encore"
     },
     "mark-contacted-btn": "Le prestataire m'a contacté·e",
+    "external": {
+      "mark-contacted-dialog": {
+        "title": "Marquer comme contacté",
+        "body": "Confirmez-vous que le premier contact avec ce prestataire a eu lieu ?",
+        "confirm": "Oui, c'est fait",
+        "cancel": "Pas encore"
+      },
+      "mark-contacted-btn": "Le prestataire a été contacté",
+      "confirm-dialog": {
+        "title": "Marquer comme confirmée",
+        "body": "Confirmez-vous que la réservation avec ce prestataire est conclue ?",
+        "confirm": "Oui, c'est confirmé",
+        "cancel": "Pas encore"
+      },
+      "confirm-btn": "La réservation est confirmée"
+    },
     "status-step-error": {
       "ALREADY_ADVANCED": {
         "title": "Statut déjà mis à jour",
@@ -1157,6 +1254,10 @@
         "title": "Une réservation confirmée vous attend",
         "body": "Sgilt a ajouté la réservation de {clientFirstName} {clientLastName} pour le {eventDate}. Déposez-y vos documents."
       },
+      "added_by_organizer": {
+        "title": "{organizerFirstName} vous a ajouté à son événement",
+        "body": "{organizerFullName} organise son événement{eventDateLabel} avec Sgilt et vous a ajouté en tant que prestataire. Retrouvez cette réservation dans votre espace professionnel."
+      },
       "status": {
         "in_discussion": {
           "title": "Premier contact confirmé",
@@ -1203,6 +1304,10 @@
         "title": "{documentCount} nouveaux documents",
         "body": "{actorName} a déposé {documentCount} documents pour {eventTitle}."
       },
+      "invitation_failed": {
+        "title": "Invitation impossible pour {prestataireName}",
+        "body": "Nous n'avons pas pu l'inviter à rejoindre « {eventTitle} ». Ouvrez la réservation pour savoir pourquoi."
+      },
       "contact_reminder": {
         "title": "Où en est votre demande auprès de {prestataireName} ?",
         "body": "Si vous avez pu échanger avec le prestataire, pensez à mettre à jour le statut de votre réservation pour {eventTitle}."
@@ -1241,6 +1346,7 @@
     "menu": {
       "my-info": "Mes informations",
       "edit-my-page": "Modifier ma page Sgilt",
+      "become-sgilt": "Devenir prestataire Sgilt",
       "logout": "Déconnexion",
       "login": "Connexion",
       "how-it-works": "Comment ça marche ?",
@@ -1329,6 +1435,7 @@
       "empty-title": "Les premières demandes arrivent bientôt ✨",
       "empty-text": "Profitez-en pour {link} et mettre toutes les chances de votre côté.",
       "empty-link": "enrichir votre page Sgilt",
+      "guest-empty-title": "Aucune réservation pour l'instant",
       "error": "Vos réservations n'ont pas pu être chargées. Rechargez la page pour réessayer.",
       "filters": {
         "toutes": "Toutes",
@@ -1364,6 +1471,20 @@
     },
     "ma-page": {
       "edit": "Modifier ma page"
+    },
+    "become-sgilt": {
+      "title": "Devenir prestataire Sgilt",
+      "text": "Avec votre page sur Sgilt, d'autres organisateurs vous trouvent et vous contactent directement.",
+      "cta": "Découvrir l'offre pour les professionnels"
+    },
+    "guest-profile": {
+      "title": "Mon profil",
+      "name-label": "Votre nom",
+      "name-hint": "C'est le nom sous lequel les organisateurs vous voient.",
+      "name-required": "Indiquez votre nom.",
+      "save": "Enregistrer",
+      "saved": "Nom enregistré",
+      "save-error": "Le nom n'a pas pu être enregistré. Réessayez dans un instant."
     },
     "reservation-detail": {
       "back": "‹ Retour",
@@ -1419,7 +1540,20 @@
       "contacted": "Le premier contact est lancé !",
       "confirmed": "C'est confirmé !",
       "cancelled": "La réservation est annulée.",
-      "refused": "{name} a décliné la demande de réservation"
+      "refused": "{name} a décliné la demande de réservation",
+      "added": {
+        "title": "Réservation ajoutée",
+        "content": {
+          "nouvelle": "{name} a ajouté {prestataire} à son événement : à contacter",
+          "en_discussion": "{name} a ajouté {prestataire} à son événement : en discussion",
+          "confirmee": "{name} a ajouté {prestataire} à son événement : réservé"
+        }
+      },
+      "invitation-failed": {
+        "title": "Invitation impossible",
+        "email-unavailable": "Nous n'avons pas pu inviter {prestataire} : l'adresse {email} est déjà utilisée sur Sgilt par un compte qui n'est pas un prestataire. Pour l'inviter, annulez cette réservation et ajoutez-le à nouveau avec une autre adresse.",
+        "technical": "Nous n'avons pas pu inviter {prestataire} à l'adresse {email}, suite à une erreur technique. Pour l'inviter, annulez cette réservation et ajoutez-le à nouveau."
+      }
     },
     "title": "Notes & suivi",
     "subtitle": "Ajoutez des notes, documents ou informations utiles pour le suivi de votre réservation.",
@@ -1468,7 +1602,8 @@
     "to-follow": "À suivre",
     "reservations": "Réservations",
     "calendar": "Calendrier",
-    "my-page": "Ma page"
+    "my-page": "Ma page",
+    "my-profile": "Mon profil"
   },
   "texts": {
     "a-partir-de": "À partir de",
@@ -1738,7 +1873,8 @@
       "expires-at": "expire le {date}",
       "resend": "Renvoyer le mail",
       "resend-success": "Mail renvoyé, validité réinitialisée à 1 semaine.",
-      "resend-error": "Échec de l'envoi du mail."
+      "resend-error": "Échec de l'envoi du mail.",
+      "guest": "Invité par un organisateur"
     },
     "reservations": {
       "title": "Réservations",

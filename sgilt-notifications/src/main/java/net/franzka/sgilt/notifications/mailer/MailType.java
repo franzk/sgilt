@@ -49,5 +49,8 @@ public enum MailType {
     RESERVATION_CONTACT_REMINDER_EMAIL,
 
     /** Mail envoyé au prestataire quand Sgilt lui ajoute une réservation confirmée (client invité depuis le BO). */
-    RESERVATION_ADDED_BY_SGILT_EMAIL
+    RESERVATION_ADDED_BY_SGILT_EMAIL,
+
+    /** Mail envoyé au prestataire déjà activé quand un organisateur l'ajoute à son événement. */
+    RESERVATION_ADDED_BY_ORGANIZER_EMAIL
 }

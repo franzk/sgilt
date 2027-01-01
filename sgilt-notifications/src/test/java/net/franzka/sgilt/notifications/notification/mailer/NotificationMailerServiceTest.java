@@ -70,5 +70,19 @@ class NotificationMailerServiceTest {
 
             verify(mailerClient, never()).sendMail(any());
         }
+
+        @Test
+        void givenInAppOnlyMessageKey_whenSendNotificationEmail_thenDoesNotSendMail() {
+            Notification notification = Notification.builder()
+                    .recipientEmail("client@example.com")
+                    .messageKey("notification.reservation.invitation_failed")
+                    .params(Map.of())
+                    .href("/app/events/abc/reservations/def")
+                    .build();
+
+            service.sendNotificationEmail(notification);
+
+            verify(mailerClient, never()).sendMail(any());
+        }
     }
 }

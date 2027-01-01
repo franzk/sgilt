@@ -69,10 +69,12 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
 
     # Conséquence côté sgilt-notifications : le prestataire est prévenu par une notification dédiée
     # (pas le « X a confirmé la réservation » standard)
+    # Compte de test partagé avec d'autres parcours : on cherche la notification de cette réservation
+    * def notifOf = items => items.find(n => n.messageKey == 'notification.reservation.added_by_sgilt' && n.params.clientLastName == 'Invitée')
     Given url notificationsBaseUrl
     And path '/api/v1/notifications'
     And header Authorization = 'Bearer ' + tokenPrestataire
-    And retry until response.items[0].messageKey == 'notification.reservation.added_by_sgilt'
+    And retry until notifOf(response.items) != null
     When method GET
     Then status 200
 
@@ -149,8 +151,34 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
     When method POST
     Then status 200
     # La session SSO l'emmène directement sur sa réservation, retour vers l'event board
-    * def redirectUri = decodeURIComponent(response.loginUrl.split('redirect_uri=')[1].split('&')[0])
+    * def loginUrl = response.loginUrl
+    * def redirectUri = decodeURIComponent(loginUrl.split('redirect_uri=')[1].split('&')[0])
     And match redirectUri contains '/reservations/' + reservationId + '?from=invitation'
+
+    # La session SSO s'ouvre vraiment : Keycloak (SPI magic-link de la prod) valide le jeton et
+    # renvoie vers la page d'arrivée avec un code d'autorisation
+    * configure followRedirects = false
+    Given url loginUrl
+    When method GET
+    Then status 302
+    * def location = karate.response.header('location')
+    * match location.startsWith(redirectUri) == true
+    * match location contains 'code='
+
+    # Un jeton altéré est refusé : pas de session, pas de redirection vers la page d'arrivée (sans
+    # le cookie de la session qui vient de s'ouvrir, que le flow accepterait avant tout jeton) ;
+    # refus propre, pas une erreur : retour au formulaire de connexion de Keycloak
+    * configure cookies = null
+    Given url loginUrl.replace('magic_token=', 'magic_token=x')
+    When method GET
+    Then status 200
+    And match response contains 'kc-form-login'
+    * def location = karate.response.header('location')
+    * def sessionOpened = location != null && location.includes('code=')
+    * match sessionOpened == false
+    * configure followRedirects = true
+
+    Given url baseUrl
 
     # Le lien est consommé : il ne sert pas deux fois — 403, le front invite à se connecter
     Given path '/api/v1/onboarding/verify'
@@ -210,3 +238,61 @@ Feature: Parcours invitation client depuis le BO — création, silence, envoi, 
     When method GET
     Then status 200
     And match response.items[0].messageKey == 'notification.reservation.note_added'
+
+  Scenario: Client activé sans son lien (« mot de passe oublié ») — à sa connexion, son lien est clos, plus de mot de passe à rechoisir
+
+    * def Ctx = Java.type('net.franzka.sgilt.integration.IntegrationTestContext')
+    * def oubliEmail = 'clara.oubli@sgilt.test'
+
+    # L'admin crée l'invitation et l'envoie
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request
+      """
+      {
+        email: '#(oubliEmail)', firstName: 'Clara', lastName: 'Oubli', telephone: null,
+        eventType: 'anniversaire', eventDate: '2027-05-15', prestataireId: '#(prestataireId)'
+      }
+      """
+    When method POST
+    Then status 201
+    * def invitationId = response.id
+
+    Given path '/api/v1/admin/invitations/' + invitationId + '/send'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    And request {}
+    When method POST
+    Then status 204
+    * def actionToken = Ctx.buildActionTokenForEmail(oubliEmail)
+
+    # Elle ne suit pas son lien : elle choisit un mot de passe via Keycloak, puis se connecte
+    * Ctx.setPasswordForUser(oubliEmail, 'Oubli1234!')
+    * def clientToken = Ctx.fetchTokenForUser(oubliEmail, 'Oubli1234!')
+
+    # Avant sa première connexion, son lien est encore ouvert
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 200
+
+    # Première connexion : le front charge son profil
+    Given path '/api/v1/users/me'
+    And header Authorization = 'Bearer ' + clientToken
+    When method GET
+    Then status 200
+
+    # Son lien est désormais clos : rouvert, il est « déjà utilisé » ; aucun formulaire ne permet
+    # plus de rechoisir son mot de passe
+    Given path '/api/v1/onboarding/verify'
+    And param token = actionToken
+    When method GET
+    Then status 403
+
+    # Son mot de passe est intact, et elle n'est plus dans les invitations en cours du BO
+    * def stillLogsIn = Ctx.fetchTokenForUser(oubliEmail, 'Oubli1234!')
+    Given path '/api/v1/admin/invitations'
+    And header Authorization = 'Bearer ' + tokenAdmin
+    When method GET
+    Then status 200
+    * def pending = karate.filter(response, i => i.id == invitationId)
+    And match pending == '#[0]'
