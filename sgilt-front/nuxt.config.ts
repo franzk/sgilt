@@ -28,7 +28,6 @@ export default defineNuxtConfig({
     'reka-ui/nuxt',
     '@nuxtjs/google-fonts',
     '@vueuse/nuxt',
-    '@nuxt/image',
   ],
 
   /**
@@ -95,7 +94,10 @@ export default defineNuxtConfig({
     },
 
     // Tunnel de réservation (fête -> date -> commencer -> recherche) = utilitaire, pas indexé
+    // /fete : SPA, la page choisit onglets (mobile) ou sections (desktop) à la résolution, inconnue
+    // côté serveur (sinon Hydration node mismatch)
     '/fete': {
+      ssr: false,
       headers: {
         'X-Robots-Tag': 'noindex, nofollow',
       },
@@ -131,6 +133,15 @@ export default defineNuxtConfig({
     // pas de SEO. La fiche /e/:slug reste en SSR + SEO. Confirmation et e-billet portent l'id de
     // la commande dans l'URL, qui donne accès à l'e-billet : jamais transmise en Referer (images,
     // liens sortants), jamais indexée ni archivée.
+    // Demande à un prestataire (/:slug/demande) = SPA, l'événement vient du localStorage
+    // (useLocalEvent), inconnu côté serveur (sinon Hydration node mismatch), pas de SEO
+    '/*/demande': {
+      ssr: false,
+      headers: {
+        'X-Robots-Tag': 'noindex, nofollow',
+      },
+    },
+
     '/e/*/commande': {
       ssr: false,
       headers: {
@@ -237,10 +248,6 @@ export default defineNuxtConfig({
       },
       Inter: [400, 500, 600, 900],
     },
-  },
-
-  image: {
-    domains: ['images.unsplash.com', 'picsum.photos'],
   },
 
   css: ['@/assets/styles/base.scss'],

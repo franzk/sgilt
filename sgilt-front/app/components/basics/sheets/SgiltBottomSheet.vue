@@ -1,3 +1,10 @@
+<!--
+  Bottom sheet commun (vaul-vue) : titre accessible, poignée, en-tête et corps ; le bouton retour du
+  navigateur ferme le sheet au lieu de quitter la page. Utilisé par SgiltDialog et SgiltInlinePanel
+  (sur mobile) et par SgiltSelectMobile.
+  Sans description, aria-describedby est retiré du contenu : sinon reka-ui pointe vers une
+  description absente et lève « Missing `Description` or `aria-describedby="undefined"` ».
+-->
 <template>
   <DrawerRoot v-model:open="isOpen">
     <DrawerTrigger v-if="$slots.trigger" as-child>
@@ -9,6 +16,7 @@
       <DrawerContent
         class="sgilt-sheet__content"
         :class="{ 'sgilt-sheet__content--fullscreen': fullscreen }"
+        v-bind="description ? {} : { 'aria-describedby': undefined }"
       >
         <!-- Accessibilité -->
         <DrawerTitle class="sr-only">{{ title }}</DrawerTitle>

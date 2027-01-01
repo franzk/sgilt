@@ -38,11 +38,9 @@ useSeoMeta({
 
   ogImage: 'https://sgilt.alsace/images/sgilt-social.jpeg',
 
+  // Titre, description et image pour X : repris des balises Open Graph ci-dessus. Seul le format de
+  // carte n'a pas d'équivalent Open Graph (sans lui, X affiche la petite carte).
   twitterCard: 'summary_large_image',
-  twitterTitle: 'Organisez votre événement en Alsace avec Sgilt',
-  twitterDescription:
-    'Trouvez les bons prestataires et suivez vos réservations au même endroit.',
-  twitterImage: 'https://sgilt.alsace/images/sgilt-social.jpeg',
 })
 </script>
 
