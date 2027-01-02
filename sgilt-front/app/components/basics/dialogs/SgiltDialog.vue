@@ -1,52 +1,60 @@
+<!--
+  Fenêtre commune de l'appli : bottom sheet sur mobile, modale centrée sur desktop. Le choix se fait
+  à la résolution (useDevice), inconnue côté serveur : le tout est rendu dans <ClientOnly>, sinon le
+  serveur (ni mobile ni desktop) et le client divergent à l'hydratation (Hydration node mismatch).
+  La fenêtre étant fermée au chargement, le HTML serveur n'y perd rien.
+-->
 <template>
-  <!-- ── Mobile : bottom sheet ────────────────────────────────────────────────── -->
-  <SgiltBottomSheet
-    v-if="isMobile"
-    v-model:open="open"
-    v-model:confirmed="confirmed"
-    :title="title"
-    :description="description"
-    :fullscreen="props.fullscreen"
-    overlay
-  >
-    <slot />
-  </SgiltBottomSheet>
+  <ClientOnly>
+    <!-- ── Mobile : bottom sheet ────────────────────────────────────────────────── -->
+    <SgiltBottomSheet
+      v-if="isMobile"
+      v-model:open="open"
+      v-model:confirmed="confirmed"
+      :title="title"
+      :description="description"
+      :fullscreen="props.fullscreen"
+      overlay
+    >
+      <slot />
+    </SgiltBottomSheet>
 
-  <!-- ── Desktop : modal centrée ──────────────────────────────────────────────── -->
-  <Teleport v-if="isDesktop" to="body">
-    <Transition name="sgilt-dialog">
-      <div
-        v-if="open"
-        class="sgilt-dialog"
-        :class="{ 'is-fullscreen': props.fullscreen }"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="title"
-        @mousedown.self="open = false"
-      >
+    <!-- ── Desktop : modal centrée ──────────────────────────────────────────────── -->
+    <Teleport v-if="isDesktop" to="body">
+      <Transition name="sgilt-dialog">
         <div
-          class="panel"
-          :class="{ fullscreen: props.fullscreen }"
-          :style="props.maxWidth ? { maxWidth: props.maxWidth } : {}"
+          v-if="open"
+          class="sgilt-dialog"
+          :class="{ 'is-fullscreen': props.fullscreen }"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+          @mousedown.self="open = false"
         >
-          <div class="header">
-            <span class="title">{{ title }}</span>
-            <button
-              class="close"
-              type="button"
-              :aria-label="`Fermer ${title}`"
-              @click="open = false"
-            >
-              ✕
-            </button>
-          </div>
-          <div class="body">
-            <slot />
+          <div
+            class="panel"
+            :class="{ fullscreen: props.fullscreen }"
+            :style="props.maxWidth ? { maxWidth: props.maxWidth } : {}"
+          >
+            <div class="header">
+              <span class="title">{{ title }}</span>
+              <button
+                class="close"
+                type="button"
+                :aria-label="`Fermer ${title}`"
+                @click="open = false"
+              >
+                ✕
+              </button>
+            </div>
+            <div class="body">
+              <slot />
+            </div>
           </div>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+      </Transition>
+    </Teleport>
+  </ClientOnly>
 </template>
 
 <script setup lang="ts">

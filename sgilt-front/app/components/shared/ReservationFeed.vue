@@ -105,7 +105,7 @@
 <script setup lang="ts">
 import { StickyNoteAddIcon } from '@remixicons/vue/line'
 import DocumentUploadButton from '~/components/shared/DocumentUploadButton.vue'
-import type { FeedItem } from '~/types/event'
+import type { FeedItem } from '~/data/reservation/domain/FeedItem'
 import FeedEntry from '~/components/shared/FeedEntry.vue'
 import SgiltDialog from '~/components/basics/dialogs/SgiltDialog.vue'
 import SgiltButton from '~/components/basics/buttons/SgiltButton.vue'

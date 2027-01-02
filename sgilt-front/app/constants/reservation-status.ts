@@ -2,7 +2,7 @@
  * Constantes des statuts de réservation : liste des statuts, filtres de l'espace prestataire et
  * couleurs par statut (côté prestataire et côté client).
  */
-import type { ReservationStatus } from '~/types/event'
+import type { ReservationStatus } from '~/data/reservation/domain/ReservationStatus'
 
 // ── Statuts valides ───────────────────────────────────────────────────────────
 

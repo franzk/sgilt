@@ -114,7 +114,13 @@
     "title": "Vous avez l'idée,",
     "title-highlight": "On vous aide à construire la suite.",
     "photo-alt": {
-      "mariage": "Un dîner en plein air, à la tombée du jour"
+      "mariage": "Un dîner en plein air, à la tombée du jour",
+      "anniversaire": "Un cierge magique allumé devant un gâteau d'anniversaire",
+      "soiree_privee": "Des coupes de champagne levées sous une pluie de confettis",
+      "fete_entreprise": "Une fête d'entreprise avec concert dans une salle vitrée face aux vignes",
+      "seminaire": "Un atelier de séminaire en plein air, au pied des montagnes",
+      "evenement_public": "Un festival en plein air avec food truck et scène de concert",
+      "autre": "Une boussole sur une table en bois, devant une fête en plein air"
     },
     "search-cta": {
       "label": "Je cherche un prestataire",
